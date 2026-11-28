@@ -207,3 +207,10 @@ async def test_livekit_reads_the_reply_through_the_transform_and_keeps_markdown_
 
     f.played = True
     assert "".join([c async for c in _apply_text_transforms(llm(), transforms)]).strip() == "I'm up at four."
+
+
+def test_a_silent_turn_lets_the_same_clip_come_again():
+    f = made(clip("breath"))
+    assert f.choose(moment()).id == "breath"
+    assert f.choose(moment()) is None  # not on two turns in a row
+    assert f.choose(moment()).id == "breath"

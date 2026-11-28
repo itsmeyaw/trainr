@@ -85,7 +85,7 @@ class Fillers:
                  rng: random.Random) -> None:
         self.clips, self.hard_topics, self.never_on = clips, hard_topics, never_on
         self.sample_rate, self.rng = sample_rate, rng
-        self.last: str | None = None  # the clip played last, never played twice in a row
+        self.last: str | None = None  # the clip of the previous turn, never played on two turns in a row
         self.played = False  # a clip was played for the turn being answered
         self._reply_started = False  # reply text reached the TTS since the student last started speaking
         self._source: rtc.AudioSource | None = None
@@ -114,6 +114,7 @@ class Fillers:
             if self.rng.random() < c.p:
                 self.last = c.id
                 return c
+        self.last = None  # a silent turn in between: the same clip may come next time
         return None
 
     # ------------------------------------------------------------------ playing
