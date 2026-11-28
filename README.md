@@ -2,7 +2,7 @@
 
 Scores a medical student's communication in a recorded mock video consultation with an AI-simulated patient, and explains every score with timestamped evidence. Research proof of concept, first aimed at psychiatric interviews.
 
-The design is in [`docs/design.md`](docs/design.md), the key decisions and why in [`docs/adr/`](docs/adr/), the project's terms in [`GLOSSARY.md`](GLOSSARY.md) and rejected ideas in [`.out-of-scope/`](.out-of-scope/); the research it rests on is in [`docs/research/`](docs/research/) (01–10, with a fact-check in 08); the rater guide generated from the rubric is [`docs/rubric.md`](docs/rubric.md).
+The design is in [`docs/design.md`](docs/design.md), the key decisions and why in [`docs/adr/`](docs/adr/) (the web app: ADR-0009), the project's terms in [`GLOSSARY.md`](GLOSSARY.md) and rejected ideas in [`.out-of-scope/`](.out-of-scope/); the research it rests on is in [`docs/research/`](docs/research/) (01–10, with a fact-check in 08); the rater guide generated from the rubric is [`docs/rubric.md`](docs/rubric.md).
 
 **Status** ([`docs/results.md`](docs/results.md)): on 13 scripted synthetic sessions every planted behaviour was found (F1 1.00, 7 types), 99% of labelled checks and 93% of levels matched the scripts, and five independent reruns agreed on 97% of levels (never a 2-level swing). On real speech (PriMock57) transcription error was 9% with fillers kept and reruns agreed on 93%. A blind audit found 96% of cited evidence supports its finding, and on expert-coded counselling transcripts (AnnoMI) the scores separate high- from low-quality sessions (AUC 0.93). **Not yet shown:** agreement with expert raters, which needs the rated pilot, and non-verbal accuracy on real student webcams.
 
@@ -19,6 +19,25 @@ session folder ─▶ measure ─▶ timeline ─▶ LLM checks ×3 ─▶ verif
 5. **Report**: per-criterion level, the anchor met, each check with evidence buttons that jump to that moment in the video, and the three next steps worth practising.
 
 It never infers emotions: it reports behaviour ("smiled at 00:43 while the patient described hopelessness"), as required for scientific validity and by EU AI Act Art. 5(1)(f)/Recital 18 (`docs/research/05`).
+
+## Web app
+
+A student holds a 15-minute video consultation with a live AI patient, writes a psychiatric assessment note, and gets two grades: the interview (the pipeline below, on their own recording) and the record (two-stage grader with a safety cap). Design: [`docs/adr/0009`](docs/adr/0009-simulated-encounters-and-record-grading.md).
+
+```
+browser (web/, Next.js) ──LiveKit Cloud──▶ agent/ (patient: ElevenLabs STT → controller + Decisions API → Claude Haiku → ElevenLabs TTS → Simli avatar)
+        │                                        │ posts every turn
+        └──────────── api (server/, FastAPI) ◀───┘──▶ Postgres ◀── worker (trainr ingest + score, record grader)
+```
+
+```sh
+cp .env.example .env          # OpenAI, ElevenLabs (the sk_ secret), LiveKit Cloud, Simli keys and an INTERNAL_TOKEN
+docker compose up --build     # http://localhost:3000; Bedrock credentials come from ~/.aws
+```
+
+Wear wired headphones (the patient's voice must not reach the microphone) and use Chrome or Edge. Recordings and session folders land in `data/app/`, so `uv run trainr score data/app/sessions/<id>` works on them too. For a public demo on one EC2 instance (x86, 8 vCPU, ports 80 and 443): `SITE_ADDRESS=<ip-with-dashes>.sslip.io docker compose -f compose.yaml -f compose.ec2.yaml up --build -d` gives HTTPS through Caddy. `scripts/agent_smoke.py` talks to a running patient with a synthetic voice and prints its response delays. Tests: `uv run pytest` in the repo root, `server/` and `agent/`.
+
+Cases are playable when their file has a knowledge graph (`facts`, `icd10`, `risk`, `record`, as in `scenarios/cases/depression_risk.yaml`).
 
 ## Setup
 
@@ -67,6 +86,9 @@ uv run trainr eval data/sessions/<...> --reruns 2 --out data/eval.json         #
 
 ```
 src/trainr/   session, audio, video, timeline, judge, verify, rules, score, report, rubric.yaml, ingest, synth, evaluate, cli
+server/       web app API (FastAPI), grading worker and record grader (record_rubric.yaml)
+agent/        the live patient: LiveKit agent and its controller
+web/          Next.js front end
 kit/          LiveKit recording kit: student page, scripted patient, server, self-test
 scenarios/    cases/ (case files) and scripts/ (scripted role-plays with planted behaviours and expected labels)
 scripts/      public-data checks (PriMock57, AnnoMI)
