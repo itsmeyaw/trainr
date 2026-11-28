@@ -140,7 +140,7 @@ The priorities below are ranked by how directly they hit the gaps in section 1.
 
 ## 5. What this means for trainr
 
-These are suggestions. None has been decided.
+These are suggestions. None has been decided. The team's choice from section 4, its order and what each item needs are in [psychiatry-priorities.md](psychiatry-priorities.md).
 
 - **The brief's problem is real but small.** Actor scarcity sits in the area students are already best prepared for: talking and history-taking. The larger gap is deciding and acting.
 - **trainr already aims at the highest-stakes psychiatric conversation.** Its safety gate caps the grade at D when a risk inquiry is missed. The steps below build on that, most valuable first:
