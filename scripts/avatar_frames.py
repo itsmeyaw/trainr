@@ -38,6 +38,7 @@ class Portrait:
         crop_cfg.scale = scale
         self.w = LivePortraitWrapper(inference_cfg=cfg)
         cropper = Cropper(crop_cfg=crop_cfg)
+        self.cropper, self.crop_cfg = cropper, crop_cfg
         self.img = load_img_online(image, mode="rgb", max_dim=1280, n=2)
         info = cropper.crop_source_image(self.img, crop_cfg)
         if info is None:
@@ -164,7 +165,11 @@ def face_box(p):
 # eye the target eye-open ratio, eyebrow the brow slider, smile the mouth-corner slider, lip the target lip-open ratio.
 EYE_AXES = {"brow": [-24, -12, 0, 10, 20], "gy": [-38, -19, 0, 16], "gx": [-26, -13, 0, 13, 26],
             "eye": [0.0, 0.12, 0.24, None, 0.47]}   # None: the portrait's own ratio
-MOUTH_AXES = {"smile": [-0.6, -0.3, 0, 0.25, 0.5], "lip": [None, 0.12, 0.24, 0.36]}
+# lip: -1 is the lips pressed together (lip variation lv3 -70), 0 closed as in the portrait, above 0 the open ratio.
+MOUTH_AXES = {"smile": [-0.6, -0.3, 0, 0.25, 0.5], "lip": [-1, 0, 0.12, 0.24, 0.36]}
+# Head lowered (LivePortrait pitch in degrees, + is down), each with a smaller eye grid: a lowered head looks down.
+POSES = [6, 12]
+POSE_EYE_AXES = {"brow": [0, 10], "gy": [-38, -19, 0], "gx": [-13, 0, 13], "eye": [0.0, 0.12, 0.24, None]}
 EYE_RECT = (330, 110, 700, 370)     # generous boxes for the 1024 Jordan portrait; the masks narrow them
 MOUTH_RECT = (400, 300, 690, 570)
 
@@ -197,42 +202,59 @@ def atlas(frames, alpha, cols):
     return out
 
 
+def mouth_call(v):
+    lip = v["lip"]
+    return {"smile": v["smile"], "lip": lip if lip > 0 else None, "lv3": -70.0 * -lip if lip < 0 else 0.0}
+
+
+def lower_lids(p, frame):
+    """The lower lid of each eye in image pixels (LivePortrait landmarks 0-23 and 24-47 are the two eye outlines)."""
+    info = p.cropper.crop_source_image(frame, p.crop_cfg)
+    pts = np.asarray(info["lmk_crop"][:48], dtype=np.float64)   # despite the name, in image pixels
+    lids = []
+    for e in (pts[:24], pts[24:]):
+        a, b = e[0:13], np.vstack([e[12:24], e[:1]])
+        low = a if a[:, 1].mean() > b[:, 1].mean() else b
+        lids.append([[round(float(x), 1), round(float(y), 1)] for x, y in low[np.argsort(low[:, 0])]])
+    return sorted(lids, key=lambda l: l[0][0])
+
+
 def grid(p, out):
     import itertools
     import json
     from PIL import Image
     os.makedirs(out, exist_ok=True)
-    neutral = p.frame()
-    Image.fromarray(neutral).save(os.path.join(out, "base.jpg"), quality=90)
     t0 = time.time()
-
-    def render(rect, axes, call):
-        x0, y0, x1, y1 = rect
-        frames = []
-        for combo in itertools.product(*axes.values()):
-            frames.append(p.frame(**call(dict(zip(axes, combo))))[y0:y1, x0:x1].copy())
-            if len(frames) % 50 == 0:
-                print(f"  {len(frames)} frames, {time.time() - t0:.0f}s", flush=True)
-        return frames
-
-    manifest = {"size": [neutral.shape[1], neutral.shape[0]], "base": "base.jpg", "eye_ratio": round(p.eye0, 3)}
-    regions = (
-        ("eyes", EYE_RECT, EYE_AXES, lambda v: {"eyebrow": v["brow"], "gy": v["gy"], "gx": v["gx"], "eye": v["eye"]}, "brow"),
-        ("mouth", MOUTH_RECT, MOUTH_AXES, lambda v: {"smile": v["smile"], "lip": v["lip"]}, None),
-    )
-    for name, rect, axes, call, split in regions:
-        frames = render(rect, axes, call)
-        alpha = soft_mask(frames, neutral, rect)
-        cv2.imwrite(os.path.join(out, f"mask_{name}.png"), (alpha * 255).astype(np.uint8))
-        per = len(frames) // len(axes[split]) if split else len(frames)
-        files = []
-        for k in range(0, len(frames), per):
-            fn = f"{name}{k // per}.webp"
-            Image.fromarray(atlas(frames[k:k + per], alpha, 10), "RGBA").save(os.path.join(out, fn), quality=82, method=6)
-            files.append(fn)
-        x0, y0, x1, y1 = rect
-        manifest[name] = {"rect": [x0, y0, x1 - x0, y1 - y0], "axes": axes, "cols": 10, "per_atlas": per, "atlases": files}
-        print(f"{name}: {len(frames)} frames, {time.time() - t0:.0f}s", flush=True)
+    manifest = None
+    for pitch in [0] + POSES:
+        pre = f"p{pitch}_" if pitch else ""
+        neutral = p.frame(pitch=pitch)
+        Image.fromarray(neutral).save(os.path.join(out, pre + "base.jpg"), quality=90)
+        level = {"pitch": pitch, "base": pre + "base.jpg", "lower_lids": lower_lids(p, neutral)}
+        eye_axes = EYE_AXES if not pitch else POSE_EYE_AXES
+        regions = (
+            ("eyes", EYE_RECT, eye_axes, lambda v: {"eyebrow": v["brow"], "gy": v["gy"], "gx": v["gx"], "eye": v["eye"],
+                                                    "pitch": pitch}, "brow"),
+            ("mouth", MOUTH_RECT, MOUTH_AXES, lambda v: {**mouth_call(v), "pitch": pitch}, None),
+        )
+        for name, rect, axes, call, split in regions:
+            x0, y0, x1, y1 = rect
+            frames = []
+            for combo in itertools.product(*axes.values()):
+                frames.append(p.frame(**call(dict(zip(axes, combo))))[y0:y1, x0:x1].copy())
+            alpha = soft_mask(frames, neutral, rect)
+            per = len(frames) // len(axes[split]) if split else len(frames)
+            files = []
+            for k in range(0, len(frames), per):
+                fn = f"{pre}{name}{k // per}.webp"
+                Image.fromarray(atlas(frames[k:k + per], alpha, 10), "RGBA").save(os.path.join(out, fn), quality=82, method=6)
+                files.append(fn)
+            level[name] = {"rect": [x0, y0, x1 - x0, y1 - y0], "axes": axes, "cols": 10, "per_atlas": per, "atlases": files}
+            print(f"pitch {pitch} {name}: {len(frames)} frames, {time.time() - t0:.0f}s", flush=True)
+        if manifest is None:
+            manifest = {"size": [neutral.shape[1], neutral.shape[0]], "eye_ratio": round(p.eye0, 3), **level, "poses": []}
+        else:
+            manifest["poses"].append(level)
     with open(os.path.join(out, "manifest.json"), "w") as fh:
         json.dump(manifest, fh, indent=1)
 

@@ -64,6 +64,8 @@ const PRESETS = {
     signals: { gaze_contact: 0.85, gaze_down: 0.05, face_range: 1.4, face_mouth: 0.55, face_lids: 1.12, move_amount: 1.9, move_speed: 1.7, move_lean: 0.45 } },
   irritable: { label: 'Irritable, restless', findings: { irritable: 'severe', motor_restlessness: 'moderate' },
     signals: { gaze_contact: 0.9, gaze_down: 0, face_brow: -0.6, face_mouth: -0.2, face_lids: 0.95, move_amount: 1.6, move_speed: 1.5, move_lean: 0.35 } },
+  low_irritable: { label: 'Low mood, irritable', findings: { depressed: 'moderate', irritable: 'moderate' },
+    signals: { gaze_contact: 0.55, gaze_down: 0.5, face_brow: -0.35, face_mouth: -0.35, face_lids: 0.95, move_amount: 0.9, move_speed: 1.1, move_lean: -0.3 } },
   guarded: { label: 'Guarded', findings: { distrust: 'moderate' },
     signals: { gaze_contact: 0.75, gaze_down: 0.05, face_range: 0.6, face_brow: -0.25, face_mouth: -0.1, face_lids: 0.92, move_amount: 0.7, move_lean: -0.55 } },
 };
@@ -99,10 +101,20 @@ for (const [key, [min, max, , label, lo, hi]] of Object.entries(SIGNALS)) {
   $(`g_${key.split('_')[0]}`).append(row);
 }
 
+// Behaviours that come by themselves with each finding: times a minute (faster with move_speed). Starting values.
+const HABITS = {
+  low_mood: { sigh: 1, head_bow: 0.5, eyes_close: 0.3, holds_back_tears: 0.15 },
+  slowed: { eyes_close: 0.8, sigh: 0.6, head_bow: 0.6 },
+  elated: { half_smile: 3 },
+  irritable: { eye_roll: 0.8, lips_press: 1.2, hard_stare: 0.4 },
+  low_irritable: { eye_roll: 0.6, lips_press: 1, sigh: 0.5, hard_stare: 0.3 },
+  guarded: { scan: 0.8, lips_press: 0.6 },
+};
 function preset(id, b = $('presets').querySelector(`[data-id="${id}"]`)) {
   const p = PRESETS[id];
   if (!p) return;
   av.set({ ...NEUTRAL, ...p.signals });
+  av.habits(HABITS[id]);
   mark('presets', b);
   $('findings').textContent = Object.entries(p.findings).map(([k, v]) => `${k}: ${v}`).join(', ') || 'No finding: every signal is at its ordinary value.';
   sync();
