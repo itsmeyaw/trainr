@@ -1,0 +1,72 @@
+# Mixed version: introduces self but no purpose, privacy or confidentiality; reassures about the heart and launches into
+# a long plain explanation without asking what she knows, acknowledges the avoidance without exploring it, rushes through
+# jargon-heavy treatment options without asking her preference, explores the worry about tablets, no teach-back.
+session_id: panic_explanation-mixed
+case: panic_explanation
+version: mixed
+voices: {student: Danielle, patient: Ruth}
+lines:
+  - student: "Hi Priya, I'm Danielle, one of the medical students on the psychiatry team."
+    nv: [{type: smile, at: 0.3, dur: 2.0}]
+  - patient: "Hello. Nice to meet you."
+  - student: "Can you hear me okay?"
+  - patient: "Yes, I can hear you fine."
+  - student: "Great. So, how have things been?"
+  - patient: "Not great. I keep having these episodes where my heart races and I can't breathe, and I feel like I'm about to die. I've been to A and E three times, and they keep telling me my tests are normal."
+  - student: "Okay. And what happens during an episode?"
+    gap: 0.8
+  - patient: "My heart pounds, my chest gets tight, my hands tingle and I feel dizzy. It lasts about ten minutes, but it feels like forever."
+  - student: "And what tests have you had?"
+  - patient: "An ECG and blood tests, every time. All normal. But I'm still convinced it's my heart. My dad had a heart attack at fifty."
+    cue: C1
+  - student: "Well, your ECG and blood tests were all normal, so your heart is fine. What you're having are panic attacks. Basically, your body has a built-in alarm system, called the fight or flight response, which is meant to protect you from danger. When it goes off, your body releases adrenaline, and that makes your heart beat faster and harder, which is the pounding you feel in your chest. Your breathing speeds up as well, and when you breathe that fast, the balance of gases in your blood changes, and that's what causes the tingling in your hands and the dizziness. Then, because the symptoms feel so frightening, you start to think something terrible is happening, like a heart attack, and that fear tells your body to release even more adrenaline, so the symptoms get even worse. It becomes a vicious circle. The attack usually peaks within about ten minutes and then settles down by itself, even though it feels like it's never going to end. The important thing is that, although it feels horrible, a panic attack can't damage your heart or stop you breathing, and it's very treatable."
+    gap: 0.6
+  - patient: "Okay. That does sound a bit like what happens to me."
+  - student: "Good. Has it stopped you doing anything?"
+  - patient: "Yes. I don't go to the supermarket anymore. I've stopped taking the bus because I'm scared it'll happen again."
+    cue: C2
+    nv: [{type: gaze_down, at: 1.0, dur: 3.0}]
+  - student: "That must be difficult. Do you drink much coffee?"
+    gap: 0.7
+  - patient: "Two or three cups a day, I suppose. More on school days, because I'm so tired from not sleeping properly, and then I worry that's making it worse."
+  - student: "Okay. Well, the good news is that there are treatments for this."
+    interrupt: 2.0
+  - patient: "Like what?"
+  - student: "So treatment-wise, the first line is CBT, and if that doesn't help we can add an SSRI like sertraline, and some people also get a beta blocker for the palpitations."
+    rate: 1.45
+  - patient: "I'm not sure about tablets. I don't want to get hooked on pills."
+    cue: C3
+  - student: "That's a fair worry. What have you heard about them?"
+    gap: 0.7
+  - patient: "My aunt was on sleeping pills for years, and she couldn't come off them. She was like a zombie. I really don't want that."
+  - student: "That sounds hard to watch. Sertraline works differently, and it isn't addictive."
+    gap: 0.8
+  - patient: "Okay. So what happens now?"
+  - student: "I'll refer you for CBT, and the team will send you an appointment. Do you have any questions?"
+  - patient: "What do I do if I have another attack before then?"
+  - student: "The CBT team will go through all of that with you."
+  - patient: "Okay. Thank you."
+  - student: "Thanks, Priya. Bye for now."
+expect:
+  checks:
+    O1.intro: present
+    O1.purpose: absent
+    O2.av: present
+    O3.open_start: present
+    O3.anything_else: absent
+    E1.explore@C1: absent
+    E1.block@C1: present
+    E1.ack@C2: present
+    E1.explore@C2: absent
+    E1.ack@C3: present
+    E1.explore@C3: present
+    S1.done@A1: present
+    S1.done@A4: absent
+    S1.done@A3: absent
+    X1.jargon: present
+    X2.ask_tell_ask: partial   # asked what she had heard about tablets before explaining them
+    C1.safety_net: absent
+    O3.uninterrupted: present
+    X2.no_monologue: absent
+    N1.disclosures: absent
+  levels: {O1: 4, O2: 2, O3: 4, E1: [2, 3], S1: [2, 3], X2: [1, 2], C1: [2, 3], N1: 3, N2: 5, V2: [3, 4]}

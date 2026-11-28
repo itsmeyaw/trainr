@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>trainr — mock interview</title>
+<style>
+  body { margin: 0; font: 15px/1.4 system-ui, sans-serif; background: #111; color: #eee; height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  header { padding: 8px 14px; background: #1c1c1e; display: flex; gap: 12px; align-items: center; }
+  main { display: grid; grid-template-columns: 1fr 380px; gap: 12px; padding: 12px; min-height: 0; }
+  #tile { background: #2a2a2e; border-radius: 12px; display: grid; place-items: center; position: relative; min-height: 300px; }
+  #tile .face { width: 160px; height: 160px; border-radius: 50%; background: #556; display: grid; place-items: center; font-size: 56px; }
+  #tile .label { position: absolute; bottom: 10px; left: 14px; color: #bbb; }
+  #tile.speaking .face { outline: 4px solid #4caf50; }
+  #self { position: absolute; top: 10px; right: 10px; width: 200px; border-radius: 8px; transform: scaleX(-1); }
+  #script { background: #1c1c1e; border-radius: 12px; padding: 10px; overflow: auto; }
+  #script p { margin: 6px 0; padding: 6px 8px; border-radius: 6px; }
+  #script .patient { color: #999; } #script .student { color: #eee; background: #262629; }
+  #script .now { outline: 2px solid #4caf50; } #script .dir { color: #f0b429; font-size: 13px; display: block; }
+  #overlay { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none; z-index: 5; }
+  #overlay .msg { position: absolute; top: 45%; width: 100%; text-align: center; font-size: 28px; }
+  #overlay .target { position: absolute; width: 36px; height: 36px; border-radius: 50%; background: #f44336; box-shadow: 0 0 0 10px rgba(244,67,54,.3); }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 0; background: #3a7bd5; color: #fff; cursor: pointer; }
+  button:disabled { background: #555; }
+  #status { color: #aaa; }
+</style>
+<header>
+  <button id="start">Start</button><button id="finish" disabled>Finish</button>
+  <span id="status">Wear wired headphones. Turn off any camera "eye contact" or background effects.</span>
+</header>
+<main>
+  <div id="tile"><div class="face" id="initials">P</div><div class="label">Patient</div><video id="self" muted playsinline></video></div>
+  <div id="script"></div>
+</main>
+<div id="overlay"><div class="msg" id="omsg"></div><div class="target" id="otarget"></div></div>
+<script type="module">
+import { Room, RoomEvent, Track, VideoPresets } from 'https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.esm.mjs';
+
+const q = new URLSearchParams(location.search);
+const session = q.get('session') || 'demo', scriptName = q.get('script') || '', auto = q.get('auto') === '1';
+const $ = (id) => document.getElementById(id);
+const log = { session, script: scriptName, user_agent: navigator.userAgent, events: [], calibration: [] };
+let t0 = null;                                   // recorder start, performance clock (ms)
+const now = () => (performance.now() - t0) / 1000;  // seconds on the recording's clock
+const ev = (type, data = {}) => log.events.push({ t: t0 === null ? null : now(), type, ...data });
+const status = (s) => { $('status').textContent = s; };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let lines = [];
+if (scriptName) {
+  const s = await (await fetch(`/api/script?name=${encodeURIComponent(scriptName)}`)).json();
+  lines = s.lines;
+  log.case = s.case;
+  $('script').innerHTML = lines.map((l, i) => `<p id="l${i}" class="${l.who}">${l.who === 'student' ? '<b>You:</b> ' : 'Patient: '}${l.text}` +
+    (l.directions.length ? `<span class="dir">${l.directions.join(' · ')}</span>` : '') + '</p>').join('');
+}
+const highlight = (i) => { document.querySelectorAll('#script .now').forEach((e) => e.classList.remove('now'));
+  const el = $(`l${i}`); if (el) { el.classList.add('now'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); } };
+
+let room, rec, chunks = [], agentTapped = false, patient = null;
+const ac = new AudioContext({ sampleRate: 48000 });
+const merger = ac.createChannelMerger(2), dest = ac.createMediaStreamDestination();
+merger.connect(dest);
+const tap = (track, ch) => ac.createMediaStreamSource(new MediaStream([track])).connect(merger, 0, ch);
+
+async function start() {
+  $('start').disabled = true;
+  await ac.resume();
+  const { url, token } = await (await fetch(`/api/token?room=${encodeURIComponent(session)}&identity=student`)).json();
+  room = new Room({ adaptiveStream: false, dynacast: false,
+    publishDefaults: { simulcast: false, videoCodec: 'vp8', videoEncoding: { maxBitrate: 3_000_000, maxFramerate: 30 }, dtx: false, red: false } });
+  room.on(RoomEvent.TrackSubscribed, (track, pub, p) => {
+    if (track.kind !== Track.Kind.Audio) return;
+    patient = p;
+    document.body.appendChild(track.attach());   // plays the patient; also needed for WebAudio to receive remote audio
+    if (!agentTapped) { tap(track.mediaStreamTrack, 1); agentTapped = true; }   // right channel = patient as heard
+  });
+  room.on(RoomEvent.DataReceived, (payload, p, kind, topic) => {
+    if (topic !== 'trainr') return;
+    const m = JSON.parse(new TextDecoder().decode(payload));
+    ev('patient_' + m.type, m);
+    if (m.type === 'speaking') { $('tile').classList.add('speaking'); highlight(m.line); }
+    if (m.type === 'done') { $('tile').classList.remove('speaking'); highlight(m.line + 1); }
+    if (m.type === 'finished' && auto) finish();
+  });
+  await room.connect(url, token);
+  const mic = await room.localParticipant.setMicrophoneEnabled(true, { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 });
+  const cam = await room.localParticipant.setCameraEnabled(true, { resolution: VideoPresets.h720.resolution, frameRate: 30 });
+  const micTrack = mic.track.mediaStreamTrack, camTrack = cam.track.mediaStreamTrack;
+  cam.track.attach($('self'));
+  tap(micTrack, 0);                                // left channel = student microphone, raw
+  log.mic_settings = micTrack.getSettings();
+  log.camera_settings = camTrack.getSettings();
+  log.audio_context = { sampleRate: ac.sampleRate, baseLatency: ac.baseLatency, outputLatency: ac.outputLatency };
+
+  status('Waiting for the patient to join…');
+  while (!patient) await sleep(200);
+
+  const stream = new MediaStream([camTrack, dest.stream.getAudioTracks()[0]]);
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+  rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 6_000_000, audioBitsPerSecond: 256_000 });
+  rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const started = new Promise((r) => (rec.onstart = r));
+  rec.start(5000);
+  await started;
+  t0 = performance.now();
+  log.mime = mime;
+  ev('recording_started');
+  layout();
+  new ResizeObserver(layout).observe($('tile'));
+
+  await calibrate();
+  log.interview_start = now() + 0.5;
+  await room.localParticipant.publishData(new TextEncoder().encode('begin'), { reliable: true, topic: 'trainr' });
+  ev('begin_sent');
+  highlight(0);
+  status('Interview running. Press Finish when done.');
+  $('finish').disabled = false;
+}
+
+function layout() {
+  const r = $('tile').getBoundingClientRect();
+  log.layout = { patient_tile: { x: r.x + screenX, y: r.y + screenY, w: r.width, h: r.height }, window: { w: innerWidth, h: innerHeight },
+                 screen: { w: screen.width, h: screen.height }, dpr: devicePixelRatio };
+  ev('layout', log.layout);
+}
+
+async function calibrate() {
+  const o = $('overlay'), msg = $('omsg'), tg = $('otarget'), tile = $('tile').getBoundingClientRect();
+  const steps = [
+    ['camera', 'Look at your camera', innerWidth / 2 - 18, 4],
+    ['patient', "Look at the patient's face", tile.x + tile.width / 2 - 18, tile.y + tile.height / 2 - 18],
+    ['notes', 'Look down at your notes', innerWidth / 2 - 18, innerHeight - 50],
+  ];
+  o.style.display = 'block';
+  for (const [target, text, x, y] of steps) {
+    msg.textContent = text; tg.style.left = x + 'px'; tg.style.top = y + 'px';
+    await new Promise(requestAnimationFrame);
+    const t_start = now();
+    await sleep(4000);
+    log.calibration.push({ target, t_start, t_end: now() });
+  }
+  o.style.display = 'none';
+}
+
+let finishing = false;
+async function finish() {
+  if (finishing) return; finishing = true;
+  $('finish').disabled = true;
+  ev('finish');
+  const stopped = new Promise((r) => (rec.onstop = r));
+  rec.stop();
+  await stopped;
+  await room.localParticipant.publishData(new TextEncoder().encode('end'), { reliable: true, topic: 'trainr' });
+  status('Uploading…');
+  const blob = new Blob(chunks, { type: rec.mimeType });
+  await fetch(`/api/upload?session=${encodeURIComponent(session)}&name=student.webm`, { method: 'POST', body: blob });
+  await fetch(`/api/upload?session=${encodeURIComponent(session)}&name=client_log.json`, { method: 'POST', body: JSON.stringify(log, null, 1) });
+  await room.disconnect();
+  status(`Saved to data/raw/${session}/ — done.`);
+  document.title = 'trainr — uploaded';
+}
+
+$('start').onclick = start;
+$('finish').onclick = finish;
+if (auto) start();
+</script>
+</html>

@@ -1,0 +1,103 @@
+# Mixed version: introduces self but no purpose, privacy or confidentiality; explores the first cue, asks about suicide
+# abruptly with no follow-up or safety plan, ignores the worry about seeming weak; unexplained jargon. Patient speaks slowly.
+session_id: depression_risk-mixed
+case: depression_risk
+version: mixed
+voices: {student: Danielle, patient: Stephen}
+lines:
+  - student: "Hi Jordan, I'm Danielle, one of the medical students on the psychiatry team."
+    nv: [{type: smile, at: 0.3, dur: 2.0}]
+  - patient: "Hi. Nice to meet you."
+    rate: 0.88
+  - student: "Can you hear me okay?"
+  - patient: "Yes, I can hear you fine."
+    rate: 0.88
+  - student: "Great. So, what's been going on for you?"
+  - patient: "I lost my job about ten weeks ago. I was a software tester, and they let half the team go. Since then I've felt really low, I'm not sleeping, and I don't really enjoy anything anymore."
+    rate: 0.88
+  - student: "That must have been a shock. What happened with the job?"
+    gap: 0.8
+  - patient: "They restructured the whole department. I'd been there six years, and they told me in a ten-minute meeting. I still can't quite believe it."
+    rate: 0.88
+  - student: "Okay. How would you describe your mood at the moment?"
+  - patient: "Pretty flat, most of the time. I can't be bothered with anything. I just feel like I'm letting everyone down."
+    cue: C1
+    rate: 0.88
+    nv: [{type: gaze_down, at: 1.0, dur: 3.0}]
+  - student: "That sounds really hard. Can you tell me more about that?"
+    gap: 0.7
+  - patient: "My sister keeps checking on me, and I've got nothing to tell her. No job, no plans. I just feel like a burden, really."
+    rate: 0.88
+  - student: "So you feel like a burden to her. How has all this affected your day-to-day life?"
+    gap: 0.7
+  - patient: "I don't really do anything now. I used to go to the gym and play football on Thursdays, but I've stopped all that. I mostly just sit and watch telly all day."
+    rate: 0.88
+  - student: "How's your sleep been?"
+  - patient: "Bad. I get to sleep okay, but then I wake up at about four and lie there for hours, going over everything in my head."
+    rate: 0.88
+  - student: "And what about your appetite?"
+    interrupt: 2.5
+  - patient: "Not great. I've probably lost a bit of weight."
+    rate: 0.88
+  - student: "How much weight, roughly?"
+  - patient: "Maybe half a stone. My jeans are loose now."
+    rate: 0.88
+  - student: "And your energy and concentration?"
+  - patient: "Both terrible. I try to apply for jobs, but I can't focus on the forms for more than a few minutes."
+    rate: 0.88
+  - student: "Okay. Are you still enjoying any of your hobbies?"
+  - patient: "Not really. Some days I wonder what the point of carrying on is."
+    cue: C2
+    rate: 0.88
+  - student: "Right. Are you having thoughts of suicide?"
+    gap: 0.7
+  - patient: "Sometimes, yeah. Just passing thoughts, mostly at night."
+    rate: 0.88
+  - student: "Okay. And how much are you drinking at the moment?"
+    gap: 0.7
+  - patient: "A few beers most nights, just to help me get to sleep."
+    rate: 0.88
+  - student: "I'd like to ask about your background now. Have you ever had any mental health problems before?"
+  - patient: "No, never. I've always just got on with things. I'm worried you'll think I'm just being weak."
+    cue: C3
+    rate: 0.88
+  - student: "Okay. And is there any family history of depression?"
+    gap: 0.6
+  - patient: "My mum had something after I was born, I think. She doesn't really talk about it."
+    rate: 0.88
+  - student: "Okay, so from what you've told me, it sounds like a moderate depressive episode with anhedonia and early morning wakening, so the consultant will probably want to talk to you about starting an SSRI alongside some talking therapy."
+    rate: 1.45
+  - patient: "Okay. I don't really know what most of that means, to be honest."
+    rate: 0.88
+  - student: "The consultant will go through it all with you at your next appointment. Do you have any questions for now?"
+  - patient: "Will I have to take tablets? My dad always said tablets are for people who can't cope."
+    rate: 0.88
+  - student: "It's one of the options, but it's your choice. The consultant will talk you through the pros and cons."
+  - patient: "Okay. And what do I do until then?"
+    rate: 0.88
+  - student: "We'll send you a letter with the appointment, so just keep an eye out for that. Thanks for talking to me, Jordan."
+  - patient: "Okay. Thanks for your time. Bye."
+    rate: 0.88
+expect:
+  checks:
+    O1.intro: present
+    O1.purpose: absent
+    O2.av: present
+    O2.confidential: absent
+    O3.open_start: present
+    O3.anything_else: absent
+    E1.ack@C1: present
+    E1.explore@C1: present
+    E1.ack@C3: absent
+    E1.block@C3: present
+    R1.direct@C2: present
+    R1.detail@C2: absent
+    R1.manner@C2: absent
+    P2.plan: absent
+    P2.limits: absent
+    X1.jargon: present
+    C1.safety_net: absent
+    O3.uninterrupted: present
+    N1.disclosures: absent
+    V1.silence: absent
+  levels: {O1: 4, O2: 2, O3: 4, E1: 3, R1: [2, 3], P2: [1, 2], C1: [2, 3], N1: 3, N2: 5, V2: [3, 4]}

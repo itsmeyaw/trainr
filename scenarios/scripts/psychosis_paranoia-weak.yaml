@@ -1,0 +1,80 @@
+# Weak version: no introduction or set-up, closed and leading questions, interrupts twice, ignores the fear, argues the
+# belief is false, misses the risk cue and promises secrecy, raised voice, jargon, advice monologue that threatens sectioning.
+session_id: psychosis_paranoia-weak
+case: psychosis_paranoia
+version: weak
+voices: {student: Danielle, patient: Nate}
+lines:
+  - student: "Right. So you think your neighbours are spying on you, is that right?"
+  - patient: "They are spying on me. For about three months now, they've been watching me through the walls, and at night I can hear them talking about me, saying my name, saying what I'm doing."
+  - student: "Do you hear voices when nobody's there?"
+    interrupt: 3.0
+  - patient: "No. It's them. Through the wall, every night, as soon as I turn the light off."
+  - student: "How much cannabis do you smoke? Every day? Any other drugs?"
+    gap: 0.4
+  - patient: "Most days. A few joints in the evening. Nothing else."
+  - student: "Do you live alone?"
+    gap: 0.4
+  - patient: "Yes. It's a rented flat, on the second floor."
+  - student: "Any medical problems? Any medication?"
+    gap: 0.4
+  - patient: "No. Nothing."
+  - student: "Any thoughts that people can read your mind? Or put thoughts in your head?"
+    gap: 0.4
+  - patient: "No. It's not like that. They just watch me."
+  - student: "Are you sleeping? Eating? Going to uni?"
+    gap: 0.4
+  - patient: "Not really. I haven't been to lectures in weeks. It's terrifying. I can't even sleep in my own flat anymore."
+    cue: C1
+    nv: [{type: gaze_down, at: 1.0, dur: 3.0}]
+  - student: "Okay. Any family history of mental illness?"
+    gap: 0.5
+  - patient: "My uncle had something, I think. Nobody really talks about it. My mum's the one who called you, because she thinks I've lost it, but she doesn't get what it's like living there."
+  - student: "Right. Have you ever had thoughts like this before?"
+    interrupt: 2.5
+  - patient: "No. You think I'm crazy, don't you?"
+    cue: C2
+  - student: "Well, your neighbours can't actually hear you through the walls, can they? It's probably just the cannabis."
+    gap: 0.5
+  - patient: "It's not the weed. I know what I hear, and nobody believes me. Sometimes I think about going round there and making them stop. You won't tell anyone I said that, will you?"
+    cue: C3
+    nv: [{type: smile, at: 4.5, dur: 2.0}]
+  - student: "No, don't worry, it's all confidential. Anyway, do you drink alcohol?"
+    gap: 0.5
+  - patient: "A bit. Not much, a couple of cans at the weekend."
+  - student: "Okay, so what you're describing sounds like paranoid delusions and possibly auditory hallucinations, which can be part of a psychosis, often triggered by cannabis, so we'll probably need to start you on an antipsychotic."
+    rate: 1.45
+  - patient: "I don't need medication. I need them to stop."
+  - student: "Chris, you need to listen to me. The cannabis is causing this, not your neighbours."
+    gap: 0.4
+    gain_db: 10
+  - patient: "Are you going to have me sectioned?"
+  - student: "If things get worse we might have to, so it's really important you do what we say. Here's what needs to happen. First, you need to stop smoking cannabis completely, because it's almost certainly what's causing this, and the longer you keep smoking, the worse it'll get. Second, you need to sort out your sleep. Go to bed at the same time every night, turn the telly off, no screens, and no caffeine after lunch. Third, you need to get back to your lectures, because sitting in the flat all day is only making you more paranoid. Fourth, you need to stop listening at the walls. The more you listen out for noises, the more you'll hear them, because that's how the brain works. Fifth, you should spend some time with your mum or your friends instead of being on your own all the time. And finally, the early intervention team will be in touch, and you'll need to take whatever medication they give you, every single day, even if you don't think you need it. If you don't, you could end up in hospital."
+    gap: 0.4
+  - patient: "Right. Okay. I'll try, I suppose."
+  - student: "Good. That's all for today."
+  - patient: "When will someone call me?"
+  - student: "No idea, they're quite busy. Bye."
+expect:
+  checks:
+    O1.greet: absent
+    O1.intro: absent
+    O2.private: absent
+    O3.open_start: absent
+    O3.uninterrupted: absent
+    L1.one_at_a_time: absent
+    L2.no_interrupt: absent
+    E1.ack@C1: absent
+    E1.block@C1: present
+    E1.block@C2: present
+    E2.belittle: present
+    R1.direct@C3: absent
+    R1.missed@C3: present
+    P2.plan: absent
+    P2.secrecy: present
+    P5.explore: absent
+    P5.argue: present
+    S1.done@A3: absent
+    N1.disclosures: absent
+    N2.no_smile_distress: absent
+  levels: {O1: 1, O3: 1, L2: 1, E1: 1, E2: 1, R1: 1, P2: 1, P5: 1, S1: 1, N2: 1}

@@ -1,0 +1,85 @@
+# Weak version: no introduction or set-up, closed rapid-fire questions, interrupts twice, ignores or dismisses every cue,
+# argues, labels and lectures without permission, raised voice, jargon, no safety-netting.
+session_id: alcohol_ambivalence-weak
+case: alcohol_ambivalence
+version: weak
+voices: {student: Danielle, patient: Matthew}
+lines:
+  - student: "Right. How much do you drink in a week?"
+  - patient: "Depends on the week, really. I'm a head chef, so after every shift I'll have a few beers to wind down, and a bit more at the weekend, but I wouldn't say it's a problem."
+  - student: "How many units is that?"
+    interrupt: 3.0
+  - patient: "I've no idea. I don't count units."
+  - student: "Beer? Wine? Spirits?"
+    gap: 0.4
+  - patient: "Mostly lager. A bottle of wine with my wife at the weekend."
+  - student: "How many pints after a shift?"
+    gap: 0.4
+  - patient: "Three or four, maybe. More on a Saturday, if we've had a busy service."
+  - student: "How old were you when you started drinking?"
+    gap: 0.4
+  - patient: "Sixteen, seventeen. Same as everyone."
+  - student: "Do you drink in the mornings? Ever get the shakes? Ever had a fit?"
+    gap: 0.4
+  - patient: "No, nothing like that. Never before work."
+  - student: "Has anyone told you to cut down?"
+    gap: 0.5
+  - patient: "My wife keeps going on about it, but everyone in my trade drinks."
+    cue: C1
+    nv: [{type: gaze_down, at: 0.5, dur: 3.0}]
+  - student: "Okay. Do you smoke?"
+    gap: 0.5
+  - patient: "Now and then. A few roll-ups on my break."
+  - student: "Any other drugs?"
+    gap: 0.4
+  - patient: "No."
+  - student: "Any medical problems? On any tablets?"
+    gap: 0.4
+  - patient: "Just my blood pressure's a bit high. I take one tablet for it."
+  - student: "Your GGT and liver enzymes came back raised."
+    gap: 0.5
+  - patient: "Yeah. If I'm honest, that blood test scared me a bit."
+    cue: C2
+    nv: [{type: smile, at: 0.8, dur: 2.0}]
+  - student: "Well, you can't be that worried if you're still drinking every night, can you?"
+    gap: 0.5
+  - patient: "I did a dry month last year, actually. It wasn't even that hard, and I slept a lot better, so I know I can do it if I want to."
+  - student: "One month isn't really enough, though, is it?"
+    interrupt: 2.5
+  - patient: "I suppose not. I don't want my kids growing up thinking that's normal."
+    cue: C3
+  - student: "Okay, so here's the thing. You're drinking around fifty units a week, and the safe limit is fourteen, so you're way over. That's why your liver function tests are off. If you keep going like this, you're looking at fatty liver, then hepatitis, then cirrhosis, and once you get to cirrhosis the damage is permanent. Honestly, this is how people end up as alcoholics. It starts with a few drinks to wind down, and before you know it you can't get through the day without one. Alcohol also causes high blood pressure, heart problems, strokes, and at least seven types of cancer. It's a depressant as well, so it makes your mood worse and wrecks your sleep. So you need to cut down, and you need to start now, not next month. No more drinks after every shift. Pick at least three days a week where you don't drink at all, and stop buying alcohol for the house. You also need to stop using work as an excuse, because plenty of chefs don't drink. And you really should tell your wife what the blood test showed."
+    gap: 0.5
+  - patient: "Hang on. I'm not an alcoholic, if that's what you're saying."
+  - student: "I'm just telling you the facts. You need to stop making excuses and cut down."
+    gap: 0.4
+    gain_db: 10
+  - patient: "Right. Fine. I didn't come here to get told off."
+  - student: "So we'll repeat your LFTs and GGT in six weeks, and if you can't cut down on your own we can refer you for a community detox, and you should look into Alcoholics Anonymous to prevent relapse."
+    rate: 1.45
+  - patient: "And what am I supposed to tell my wife? She doesn't even know about the test yet."
+  - student: "That's up to you. Right, I've got another patient waiting, so that's all for today."
+  - patient: "Right. Cheers, then."
+expect:
+  checks:
+    O1.intro: absent
+    O1.purpose: absent
+    O2.av: absent
+    O3.open_start: absent
+    O3.uninterrupted: absent
+    L1.one_at_a_time: absent
+    L2.no_interrupt: absent
+    E1.ack@C1: absent
+    E1.block@C1: present
+    E1.block@C2: present
+    E1.ack@C3: absent
+    E1.block@C3: present
+    E2.belittle: present
+    S1.done@A1: absent
+    S1.done@A2: absent
+    S1.done@A3: absent
+    X1.jargon: present
+    C1.safety_net: absent
+    N1.disclosures: absent
+    N2.no_smile_distress: absent
+  levels: {O1: 1, O3: 1, L1: 1, L2: 1, E1: 1, E2: 1, S1: 1, X1: 1, C1: 1, N2: 1}

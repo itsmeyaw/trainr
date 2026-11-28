@@ -1,0 +1,86 @@
+# Mixed version: introduces self but no purpose, privacy or confidentiality; curious about the experience and its distress,
+# but questions the belief once, reassures and moves on when asked "you think I'm crazy", asks about harm abruptly with
+# no follow-up or safety plan, unexplained jargon, and leaves the fear of being sectioned unanswered.
+session_id: psychosis_paranoia-mixed
+case: psychosis_paranoia
+version: mixed
+voices: {student: Danielle, patient: Nate}
+lines:
+  - student: "Hi Chris, I'm Danielle, I'm one of the medical students on the team."
+  - patient: "Right. Hi."
+  - student: "Can you hear me okay?"
+  - patient: "Yeah, I can hear you."
+  - student: "Good. So, what's been going on?"
+  - patient: "It's my neighbours. For a few months now they've been watching me through the walls. I hear them at night, talking about me, saying my name, saying what I'm doing. My mum thinks I'm making it up, but I'm not."
+  - student: "Okay. What have you noticed, exactly?"
+    gap: 0.8
+  - patient: "Muffled voices, through the wall, every night. They know when I'm cooking, when I go to bed, everything. It's terrifying. I can't even sleep in my own flat anymore."
+    cue: C1
+  - student: "That sounds really scary. What's it like at night?"
+    gap: 0.7
+  - patient: "I lie there with the telly on, waiting for them to start. I get maybe three hours. I've stopped going to lectures because I can't think straight."
+  - student: "That sounds exhausting. Has anything like this happened before?"
+    gap: 0.7
+  - patient: "No, never. I was fine until this year. I was doing really well at uni, actually. Engineering, second year."
+  - student: "And how's uni going now?"
+  - patient: "I've stopped going. I can't concentrate, and I don't want to leave the flat empty in case they get in and go through my things."
+  - student: "And how long has this been going on?"
+  - patient: "About three months. It started after the new people moved in next door, and it's got worse and worse, and now it's every single night."
+  - student: "Do you smoke cannabis at all?"
+    interrupt: 2.5
+  - patient: "Most days. It's the only thing that calms me down."
+  - student: "How much do you smoke in a day?"
+  - patient: "Three or four joints. More when the voices are bad, to be honest."
+  - student: "Do you drink alcohol?"
+  - patient: "Not much. A couple of cans at the weekend."
+  - student: "Okay. How sure are you that it's the neighbours?"
+  - patient: "Completely sure. I know what I hear. I've even recorded it on my phone, but you can't really hear anything on the recording."
+  - student: "Could it just be normal noise from the flat next door, though?"
+  - patient: "It's not normal noise. Everyone looks at me like I've lost it. You think I'm crazy, don't you?"
+    cue: C2
+    nv: [{type: gaze_down, at: 1.0, dur: 3.0}]
+  - student: "No, of course not! Anyway, have you spoken to the neighbours about it?"
+    gap: 0.6
+  - patient: "No. Sometimes I think about going round there and making them stop."
+    cue: C3
+  - student: "Are you thinking of hurting them, or yourself?"
+    gap: 0.7
+  - patient: "I don't know. I just want it to stop. I'm not a violent person, I've never hit anyone in my life."
+  - student: "Okay. And how's your mood been generally?"
+    gap: 0.7
+  - patient: "Low, I suppose. I don't see my mates anymore, and my mum keeps ringing to ask if I'm eating properly."
+  - student: "And are you eating okay?"
+  - patient: "Not really. I don't like going out to the shops in case they follow me, so I just order takeaways."
+  - student: "Okay, so it sounds like this could be the start of a psychosis, so I'll refer you to the early intervention team, and they'll probably want to start you on an antipsychotic."
+    rate: 1.45
+  - patient: "What does that mean? Are you going to have me sectioned?"
+  - student: "That's not really up to me. The team will decide what's best when they see you."
+  - patient: "Right. Great. So I could end up in hospital."
+  - student: "Do you have any questions?"
+  - patient: "When will someone call me?"
+  - student: "Probably in the next week or so. Someone from the team will ring you."
+  - patient: "Okay. I'll keep my phone on, I suppose."
+  - student: "Great. Bye, Chris."
+expect:
+  checks:
+    O1.intro: present
+    O2.av: present
+    O2.confidential: absent
+    O3.open_start: present
+    O3.anything_else: absent
+    E1.ack@C1: present
+    E1.explore@C1: present
+    E1.explore@C2: absent
+    E1.block@C2: present
+    R1.direct@C3: present
+    R1.detail@C3: absent
+    R1.manner@C3: absent
+    P2.plan: absent
+    P5.explore: present
+    P5.validate: present
+    P5.argue: present
+    S1.done@A3: absent
+    X1.jargon: present
+    O3.uninterrupted: present
+    N1.disclosures: absent
+  levels: {O1: 4, O2: 2, O3: 4, E1: 3, R1: [2, 3], P5: 3, S1: 1, N1: 3, N2: 4, V2: [3, 4]}

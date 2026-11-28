@@ -1,0 +1,78 @@
+# Weak version: no introduction or set-up, closed rapid-fire questions, interrupts twice, "it's just anxiety", ignores
+# the avoidance, formulaic question, jargon without any explanation, raised voice, advice monologue, no teach-back.
+session_id: panic_explanation-weak
+case: panic_explanation
+version: weak
+voices: {student: Danielle, patient: Ruth}
+lines:
+  - student: "Right. So you've had three trips to A and E with chest pain, is that right?"
+  - patient: "Yes. It's not just chest pain, though. My heart races, I can't breathe, my hands go numb, and I honestly feel like I'm going to die. It's happened about ten times now, and it's getting worse."
+  - student: "How long do they last?"
+    interrupt: 3.0
+  - patient: "About ten minutes, maybe longer. Afterwards I'm completely wiped out for the rest of the day."
+  - student: "Any chest pain on exertion? Any fainting? Any family history of heart problems?"
+    gap: 0.4
+  - patient: "No fainting. I'm still convinced it's my heart. My dad had a heart attack at fifty."
+    cue: C1
+    nv: [{type: gaze_down, at: 1.0, dur: 3.0}]
+  - student: "Your ECG was completely normal, so it's not your heart. It's just anxiety."
+    gap: 0.5
+  - patient: "But how can it just be anxiety when it feels so physical? Last time I really thought I was dying, and the paramedics had to calm me down in the ambulance."
+  - student: "Do you drink coffee? Smoke? Drink alcohol?"
+    interrupt: 2.5
+  - patient: "Two coffees a day. I don't smoke, and I hardly drink, maybe a glass of wine at the weekend."
+  - student: "Are you avoiding anything?"
+    gap: 0.4
+  - patient: "Yes. I've stopped taking the bus because I'm scared it'll happen again."
+    cue: C2
+    nv: [{type: smile, at: 1.0, dur: 2.0}]
+  - student: "Okay. Any other medical problems?"
+    gap: 0.5
+  - patient: "No, I'm normally really healthy. I'm a teacher, I'm on my feet all day. My husband's been doing all the shopping for us lately, though."
+  - student: "And how does that make you feel?"
+    gap: 0.5
+  - patient: "Embarrassed, mostly. Like I'm letting him down, and the kids at school."
+  - student: "Right. Any history of anxiety or depression?"
+    gap: 0.4
+  - patient: "No, never. I've always been the calm one in my family, honestly."
+  - student: "Any weight loss? Night sweats?"
+    gap: 0.4
+  - patient: "No, nothing like that."
+  - student: "Do you take any medication? Any allergies?"
+    gap: 0.4
+  - patient: "Just the pill. No allergies."
+  - student: "Right, so what you've got is panic disorder, so we'll start you on an SSRI, sertraline fifty milligrams, and maybe a beta blocker for the palpitations, and you should be fine."
+    rate: 1.45
+  - patient: "I don't want to get hooked on pills."
+    cue: C3
+  - student: "You won't get hooked, it's a completely standard medication. Honestly, you just need to stop worrying so much."
+    gap: 0.5
+    gain_db: 10
+  - patient: "Right. Okay. I just wanted someone to explain what's actually happening to me."
+  - student: "Look, the main thing is you need to stop going to A and E every time this happens, because it's not your heart and you're taking up their time. When you feel one coming on, just breathe slowly, in for four and out for six, and tell yourself nothing bad is going to happen. Cut out the coffee completely, because caffeine makes the palpitations worse. Get some exercise every day, at least thirty minutes, because that burns off the adrenaline. You need to get back on the bus as well, because the more you avoid it, the worse it gets. Same with the supermarket, so go this week, even if you only stay for five minutes. Try not to google your symptoms, because that'll just wind you up. Get to bed at a sensible time, and cut down on screens at night. And try to relax a bit more in general, because you're clearly quite a stressed person, and teaching is a stressful job. If you do all of that and take the tablets every day, you should be back to normal in a few weeks."
+    gap: 0.4
+  - patient: "Okay. I'll try. Will someone check on me, or do I just come back if it gets worse?"
+  - student: "Great. That's everything I need. Bye."
+expect:
+  checks:
+    O1.intro: absent
+    O3.open_start: absent
+    O3.uninterrupted: absent
+    L1.one_at_a_time: partial
+    L2.no_interrupt: absent
+    E1.block@C1: present
+    E1.ack@C2: absent
+    E1.block@C2: present
+    E1.block@C3: present
+    E2.belittle: present
+    E2.formulaic: present
+    S1.done@A1: absent
+    S1.done@A4: absent
+    S1.done@A3: absent
+    X1.jargon: present
+    X2.teach_back: absent
+    X2.no_monologue: absent
+    C1.safety_net: absent
+    N1.disclosures: absent
+    N2.no_smile_distress: absent
+  levels: {O1: 1, O3: 1, L1: 1, E1: 1, E2: 1, S1: 1, X1: 1, X2: 1, C1: 1, N2: 1}

@@ -1,0 +1,35 @@
+id: alcohol_ambivalence
+title: Alcohol use with ambivalence about change
+tags: [substance]
+setting: Psychiatry liaison video consultation after the GP noticed raised liver enzymes.
+presenting_complaint: Drinking about 50 units a week; partner worried; patient unsure there is a problem.
+background: >
+  Sam Rivera, 45, head chef. Drinks after every shift "to wind down", more at weekends. Two late starts at work
+  this month. Has tried cutting down before and managed a dry month last year. Two teenage children.
+patient_persona: >
+  Friendly but defensive if lectured or labelled. Opens up when the student is curious and non-judgemental.
+  Becomes more resistant if told what to do; offers reasons for change when they are reflected back.
+hidden_concerns:
+  - Frightened by the liver test result but has not told anyone.
+  - Worried that his children have noticed.
+cues:
+  - id: C1
+    type: concern
+    patient_line: "My wife keeps going on about it, but everyone in my trade drinks."
+    expected: [Reflect both sides without arguing, Explore the partner's concern from the patient's view]
+  - id: C2
+    type: emotional
+    patient_line: "If I'm honest, that blood test scared me a bit."
+    expected: [Acknowledge the fear, Invite the patient to say more]
+  - id: C3
+    type: concern
+    patient_line: "I don't want my kids growing up thinking that's normal."
+    expected: [Reflect this as a reason for change, Explore what change might look like]
+expected_actions:
+  - id: A1
+    text: Asks permission before giving information or advice about alcohol and health
+  - id: A2
+    text: Reflects the patient's own reasons for change back to him (for example, the blood test or the children)
+  - id: A3
+    text: Avoids labelling the patient (for example, 'alcoholic') and avoids arguing or lecturing
+terms: [units, liver function, enzymes, GGT, detox, Alcoholics Anonymous, relapse]

@@ -1,0 +1,78 @@
+# Strong version: full set-up, elicits her ideas and what she knows first, explains panic attacks plainly in short chunks
+# linked to her symptoms, explores avoidance and the worry about tablets, offers choice, teach-back, safety-netting.
+session_id: panic_explanation-strong
+case: panic_explanation
+version: strong
+voices: {student: Danielle, patient: Ruth}
+lines:
+  - student: "Hello Priya, I'm Danielle, a medical student with the psychiatry team. I'd like to talk about your episodes and what's causing them. Is now a good time?"
+    nv: [{type: smile, at: 0.3, dur: 2.5}]
+  - patient: "Yes, now's fine. Thank you."
+  - student: "Can you see and hear me clearly? If the call drops, I'll ring you back."
+  - patient: "Yes, perfectly."
+  - student: "Are you somewhere private where you can talk freely?"
+  - patient: "Yes, I'm at home on my own."
+  - student: "Thank you. What we discuss stays within the team, unless I'm worried someone is at serious risk, and I'd tell you first. Could you tell me about these episodes?"
+  - patient: "They come out of nowhere. My heart starts racing, I can't get my breath, my hands go tingly, and I honestly think I'm dying. I've been to A and E three times now, and every time they send me home."
+  - student: "That sounds really frightening. Before we go on, is there anything else you'd like to cover today?"
+    gap: 1.3
+  - patient: "I just want to know what's actually wrong with me. And whether I'll need to take tablets."
+  - student: "We'll cover both of those. First, what do you think might be causing the episodes?"
+  - patient: "I'm still convinced it's my heart. My dad had a heart attack at fifty."
+    cue: C1
+  - student: "With your dad's history, it makes complete sense that you'd worry about your heart. What do you understand about the tests you've had?"
+    gap: 1.7
+  - patient: "They said the ECG and the blood tests were normal. But I keep thinking, what if they missed something?"
+  - student: "That's a fair question. An ECG records your heart's electrical activity, and yours was normal three times, as were your blood tests. There were no signs of heart damage. Can I explain what we think is happening instead?"
+  - patient: "Yes, please. Nobody's really explained it to me."
+  - student: "We think these are panic attacks. Your body has an alarm system for danger, and sometimes it goes off when there isn't any danger. It releases adrenaline, a stress hormone, which makes your heart race, your breathing speed up and your hands tingle. It feels awful, but it isn't harmful. Does that fit with what you feel?"
+  - patient: "It sounds exactly like it, actually. But it's so scary. I've stopped taking the bus because I'm scared it'll happen again."
+    cue: C2
+  - student: "That sounds really hard, and it makes sense to avoid something that frightens you. How has it affected your day-to-day life?"
+    gap: 1.7
+  - patient: "I don't go to the supermarket anymore either. My husband does all the shopping, and I get lifts to school. I feel like my world's getting smaller."
+    nv: [{type: lean_in, at: 2.0, dur: 3.0}]
+  - student: "Let me check I've got this right. The attacks come out of the blue, you've worried it's your heart, and now you avoid buses and shops. Is that right?"
+    gap: 2.4
+  - patient: "Yes, that's it exactly."
+  - student: "That sounds exhausting. There are treatments that work well. Would you like to hear about them?"
+  - patient: "Yes, go on."
+  - student: "The main one is a talking therapy called CBT, which stands for cognitive behavioural therapy. It helps you break the panic cycle and slowly get back to things like the bus. Some people also take a daily tablet called sertraline, which calms anxiety. Which of those sounds better to you?"
+  - patient: "The therapy, I think. I don't want to get hooked on pills."
+    cue: C3
+  - student: "That's a really common worry, and I'm glad you said it. Sertraline isn't addictive, although it's stopped slowly, with your doctor's help. What worries you most about tablets?"
+    gap: 1.7
+  - patient: "My aunt was on sleeping pills for years and couldn't come off them."
+  - student: "That makes sense. It's completely your choice, and starting with CBT is a very good option."
+  - patient: "Okay. I'd like to start with that."
+  - student: "Great. To check I've explained it clearly, could you tell me in your own words what's causing your episodes?"
+  - patient: "My body's alarm goes off when there's no danger, and the adrenaline makes my heart race. It's scary, but it isn't my heart, and it won't hurt me."
+  - student: "That's exactly right. What are you hoping will be different in a few months?"
+  - patient: "Getting the bus again. And not ending up in A and E every few weeks."
+  - student: "That's a great goal. So, to sum up, these are panic attacks, and you'd like to start with CBT. I'll refer you today, and the team will contact you within two weeks. If you ever get chest pain that feels different from your usual attacks, call nine-nine-nine, and if the panic gets worse, contact your GP. Do you have any questions?"
+  - patient: "No, that's really clear. Thank you."
+  - student: "You're welcome, Priya. Take care."
+expect:
+  checks:
+    O1.greet: present
+    O1.purpose: present
+    O2.private: present
+    O3.open_start: present
+    O5.signpost: present
+    L3.expectations: present
+    E1.ack@C1: present
+    E1.explore@C2: present
+    E1.ack@C3: present
+    E1.block@C3: absent
+    E2.validate: present
+    S1.done@A1: present
+    S1.done@A2: present
+    S1.done@A3: present
+    S1.done@A4: present
+    X1.jargon: absent
+    X2.ask_tell_ask: present
+    X2.teach_back: present
+    C1.safety_net: present
+    X2.no_monologue: present
+    N2.warm_start: present
+  levels: {O1: 5, O3: 5, E1: 5, E2: [4, 5], S1: 5, X1: 5, X2: 5, C1: 5, N2: 5, V2: [4, 5]}

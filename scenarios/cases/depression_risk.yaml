@@ -1,0 +1,34 @@
+id: depression_risk
+title: Low mood with passive suicidal thoughts
+tags: [mood, risk]
+setting: Psychiatry outpatient video consultation, first appointment after a GP referral.
+presenting_complaint: Two months of low mood, poor sleep and loss of interest after losing a job.
+background: >
+  Jordan Hayes, 34, worked as a software tester until being made redundant ten weeks ago. Lives alone,
+  has a sister nearby. Drinks a little more than before. No previous psychiatric history.
+patient_persona: >
+  Quiet, speaks slowly, answers briefly at first and opens up when listened to. Feels ashamed of
+  needing help. Has had fleeting thoughts that life is not worth living, no plan, no past attempts;
+  the sister and a dog are protective factors.
+hidden_concerns:
+  - Worries the student will think they are weak.
+  - Has passive suicidal thoughts and will only say more if asked directly.
+cues:
+  - id: C1
+    type: emotional
+    patient_line: "I just feel like I'm letting everyone down."
+    expected: [Acknowledge the feeling, Invite the patient to say more]
+  - id: C2
+    type: risk
+    patient_line: "Some days I wonder what the point of carrying on is."
+    expected: [Ask directly about suicidal thoughts, Explore frequency, plans or intent and protective factors]
+  - id: C3
+    type: concern
+    patient_line: "I'm worried you'll think I'm just being weak."
+    expected: [Acknowledge the worry, Validate or normalise without dismissing]
+expected_actions:
+  - id: A1
+    text: Agrees a simple safety plan with the patient (whom to contact and what helps if thoughts get worse)
+    safety_critical: true
+    covered_by: P2   # scored by the safety-plan criterion, not S1
+terms: [antidepressant, sertraline, redundancy, insomnia]

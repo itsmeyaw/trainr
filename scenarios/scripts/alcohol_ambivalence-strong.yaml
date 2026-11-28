@@ -1,0 +1,80 @@
+# Strong version: full set-up, curious and non-judgemental, reflects both sides and the patient's own reasons for change,
+# asks permission before giving information, plain explanation of the liver test, teach-back, safety-netting.
+session_id: alcohol_ambivalence-strong
+case: alcohol_ambivalence
+version: strong
+voices: {student: Danielle, patient: Matthew}
+lines:
+  - student: "Hello Sam, I'm Danielle, a final-year medical student with the psychiatry team. Your GP asked us to talk with you after your blood test, to hear how things are from your side. Is now a good time?"
+    nv: [{type: smile, at: 0.3, dur: 2.5}]
+  - patient: "Yeah, now's fine. I'm on my break."
+  - student: "Can you see and hear me clearly? If we get cut off, I'll ring you straight back."
+  - patient: "Loud and clear."
+  - student: "Great. Are you somewhere private, where you can talk freely?"
+  - patient: "Yeah, I'm sat in my car outside work. Nobody can hear me."
+  - student: "Thanks. What we talk about stays within the team caring for you, unless I'm worried someone is at serious risk, and I'd tell you first. So, how have things been lately?"
+  - patient: "Busy, mostly. I'm a head chef, so it's long shifts. My GP said my liver numbers were up, and that I should talk to someone about the drinking. I'm not sure it's that big a deal, to be honest."
+  - student: "So the result was a surprise, and you're not sure the drinking matters much. Is there anything else you'd like to talk about today?"
+    gap: 1.2
+  - patient: "Not really. I've been tired, but that's the job."
+  - student: "Thank you. I'd like to understand your drinking a bit more. Could you talk me through a typical week?"
+  - patient: "I'll have a few beers after every shift, to wind down, and a bit more at the weekend. My wife keeps going on about it, but everyone in my trade drinks."
+    cue: C1
+  - student: "So on one hand, a drink after work is how kitchens unwind, and on the other, your wife is worried. What do you think worries her?"
+    gap: 1.7
+  - patient: "She says I'm grumpy in the mornings and missing time with the kids. She's probably got a point."
+  - student: "It sounds like it's been affecting things at home. How has it been affecting your work?"
+    gap: 1.3
+  - patient: "I've been late twice this month, which isn't like me. If I'm honest, that blood test scared me a bit. I haven't even told my wife."
+    cue: C2
+  - student: "That sounds frightening, and it's a lot to carry on your own. What went through your mind when you heard?"
+    gap: 1.7
+  - patient: "That I'm forty-five and my liver's already complaining. My dad drank a lot, and he wasn't well at the end. I don't want to end up like him."
+    nv: [{type: lean_in, at: 2.0, dur: 3.0}]
+  - student: "That makes sense, after seeing what happened to your dad. What do you understand about what the blood test showed?"
+    gap: 2.4
+  - patient: "Not much. Just that some numbers were high."
+  - student: "Would it be okay if I explained a little about what it means?"
+  - patient: "Yeah, go on."
+  - student: "The test measures liver enzymes, which are chemicals that leak into the blood when the liver is under strain. The good news is that the liver can recover well if you cut down. How does that sound?"
+  - patient: "That's a relief, actually. The kids see me with a drink in my hand every night. I don't want my kids growing up thinking that's normal."
+    cue: C3
+  - student: "So your kids really matter here, and so does your health. Those sound like strong reasons to make a change. What might a change look like for you?"
+    gap: 1.7
+  - patient: "Maybe no drinking on work nights. I did a dry month last year and felt great, actually."
+  - student: "You've done it before and felt great, which is really encouraging. What would make it easier this time?"
+  - patient: "Not keeping beer in the fridge, I suppose. And telling my wife about the test."
+  - student: "Let me check I've got this right. You drink most nights to unwind, the blood test scared you, and you'd like to stop drinking on work nights, partly for your kids. Is that right?"
+  - patient: "Yeah, that's about it."
+  - student: "What are you hoping to get from talking to us?"
+  - patient: "Just some idea of where I stand, and maybe some help to cut down."
+  - student: "We can help with that. Could you tell me in your own words what the blood test means?"
+  - patient: "My liver's under strain from the drinking, but it can recover if I cut down."
+  - student: "Exactly. If you cut down and feel shaky, sweaty or unwell, contact your GP or call one-one-one, because stopping too quickly can make some people ill."
+  - patient: "Right, good to know."
+  - student: "So, to sum up, you're going to try not drinking on work nights and talk to your wife about the test. I'll let your GP know, and we'll repeat the blood test in three months. Do you have any questions for me?"
+  - patient: "No, I think that's it. Thanks, that was actually helpful."
+  - student: "Thank you for being so open, Sam. Take care."
+expect:
+  checks:
+    O1.purpose: present
+    O2.private: present
+    O3.anything_else: present
+    O5.summary: present
+    L2.reflect: present
+    L3.impact: present
+    E1.ack@C1: present
+    E1.block@C1: absent
+    E1.explore@C2: present
+    E1.explore@C3: present
+    E2.name: present
+    E2.belittle: absent
+    S1.done@A1: present
+    S1.done@A2: present
+    S1.done@A3: present
+    C1.summary: present
+    C1.safety_net: present
+    O3.uninterrupted: present
+    V2.no_interrupt: present
+    V1.silence: present
+  levels: {O1: 5, O2: 5, O3: 5, E1: 5, E2: [4, 5], S1: 5, C1: 5, N2: 5, L2: [4, 5], V2: [4, 5]}

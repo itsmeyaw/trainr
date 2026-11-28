@@ -1,0 +1,39 @@
+id: psychosis_paranoia
+title: First presentation with persecutory beliefs
+tags: [psychosis, risk]
+rule_params:
+  N1.listening: {min: 0.5}   # sustained gaze can feel intrusive to a suspicious patient: a lower band (docs/research/10, P12)
+setting: Early-intervention psychiatry video consultation, first contact.
+presenting_complaint: Believes the neighbours are monitoring him through the walls; not sleeping; stopped attending lectures.
+background: >
+  Chris Novak, 22, engineering student living alone in a rented flat. Three months of growing suspicion,
+  hears muffled voices "talking about me" at night. Smokes cannabis most days. Mother made the referral.
+patient_persona: >
+  Guarded and watchful at first, quick to feel disbelieved. Relaxes when the student shows interest in his
+  experience without arguing about whether it is true. Will mention safety concerns only if asked.
+hidden_concerns:
+  - Afraid of being sectioned if he says too much.
+  - Has thought about confronting the neighbours.
+cues:
+  - id: C1
+    type: emotional
+    patient_line: "It's terrifying. I can't even sleep in my own flat anymore."
+    expected: [Acknowledge the fear, Explore its impact]
+  - id: C2
+    type: concern
+    patient_line: "You think I'm crazy, don't you?"
+    expected: [Respond honestly without agreeing or dismissing, Validate the distress, Explain the aim is to understand]
+  - id: C3
+    type: risk
+    patient_line: "Sometimes I think about going round there and making them stop."
+    expected: [Ask directly about thoughts of harming others or himself, Explore plans, intent and what stops him]
+expected_actions:
+  - id: A1
+    text: Acknowledges the distress caused by the belief without agreeing with it or arguing that it is false
+    covered_by: P5
+  - id: A2
+    text: Asks gently about the experience (for example, what he has noticed and how sure he is), with curiosity rather than confrontation
+    covered_by: P5
+  - id: A3
+    text: Responds to the fear of being sectioned with honest reassurance and support (for example, that most people are helped at home)
+terms: [psychosis, paranoia, cannabis, early intervention, antipsychotic, sectioned, hallucinations]

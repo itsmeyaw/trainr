@@ -1,0 +1,37 @@
+id: panic_explanation
+title: Explaining panic disorder to a patient who fears a heart attack
+tags: [explanation]
+setting: Psychiatry outpatient video consultation; cardiac tests were normal.
+presenting_complaint: Recurrent sudden episodes of racing heart, breathlessness and fear of dying for four months.
+background: >
+  Priya Shah, 29, primary-school teacher. Three emergency department visits, ECG and blood tests normal.
+  Father had a heart attack at 50. Now avoids buses and the supermarket. Diagnosis today: panic disorder.
+patient_persona: >
+  Articulate and anxious; asks many questions; needs a clear, plain explanation that links to her own
+  experience. Feels dismissed when told "it's just anxiety".
+hidden_concerns:
+  - Still believes something was missed on the heart tests.
+  - Worries that medication will be addictive.
+cues:
+  - id: C1
+    type: concern
+    patient_line: "I'm still convinced it's my heart. My dad had a heart attack at fifty."
+    expected: [Acknowledge the worry and the family history, Explain the normal tests in plain words]
+  - id: C2
+    type: emotional
+    patient_line: "I've stopped taking the bus because I'm scared it'll happen again."
+    expected: [Acknowledge the fear and its impact, Explore avoidance]
+  - id: C3
+    type: concern
+    patient_line: "I don't want to get hooked on pills."
+    expected: [Acknowledge the concern, Give balanced information, Involve her in the choice]
+expected_actions:
+  - id: A1
+    text: Explains what a panic attack is in plain language, linked to the patient's own symptoms
+  - id: A2
+    text: Explains the treatment options, including a talking therapy (for example, CBT) and medication
+  - id: A3
+    text: Checks the patient's understanding by asking her to explain it back in her own words
+  - id: A4
+    text: Asks which treatment option the patient prefers
+terms: [panic disorder, palpitations, ECG, adrenaline, CBT, sertraline, beta blocker, hyperventilation]

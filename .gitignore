@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.playwright-mcp/
+downloads/
+# media and run outputs (regenerable)
+data/
+!data/README.md
+models/
+out/
+node_modules/

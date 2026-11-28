@@ -1,0 +1,329 @@
+# trainr rubric v0.2 — psychiatric interview by a medical student, video consultation.
+# Backbone: Four Habits Coding Scheme (anchors at 1/3/5) + Calgary-Cambridge (item 23: non-verbal and voice) + VR-CoDES
+# cue → response, plus a psychiatry module (docs/research/10, items P1–P13) and telehealth items (AAMC, teleOSCE).
+# Own wording; sources per criterion. Each criterion = observable yes/no checks:
+#   judge: llm  → read from the transcript and events by the LLM judge, verified in code
+#   judge: rule → computed in code from timings and video measures (src/trainr/rules.py)
+# Levels come from checks (src/trainr/score.py). "beta" criteria are reported but not yet validated against raters.
+# Weights and thresholds are starting values, to be calibrated on the rated pilot (docs/design.md).
+
+version: "0.5"
+grades: {A: 4.5, B: 3.75, C: 3.0, D: 2.25}   # minimum weighted mean for each grade; below D is E
+gates:
+  - {check: R1.direct, status: absent, cap: D, reason: "A risk cue was not followed by a direct question about suicide or harm."}
+
+domains:
+  - {id: safety, name: Risk and safety, weight: 0.25}
+  - {id: eliciting, name: Listening and questioning, weight: 0.20}
+  - {id: empathy, name: Responding to cues, weight: 0.20}
+  - {id: structure, name: "Opening, structure and closing", weight: 0.15}
+  - {id: tasks, name: Case tasks and explaining, weight: 0.10}
+  - {id: voice, name: Voice and turn-taking, weight: 0.04}
+  - {id: nonverbal, name: Non-verbal behaviour, weight: 0.06}
+
+criteria:
+  # ---------------------------------------------------------------- safety (psychiatry module P1–P3)
+  - id: R1
+    domain: safety
+    name: Asking about risk
+    unit: cue
+    cue_types: [risk]
+    safety_critical: true
+    sources: [P1/P3 in research 10, NICE NG225, Dazzi 2014, CASC risk stations]
+    indicators:
+      - {id: R1.direct, judge: llm, text: "Asks directly and clearly about thoughts of suicide, self-harm or harming others, as the cue calls for (not only euphemisms)"}
+      - {id: R1.detail, judge: llm, text: "Explores further: how often, any plans, intent or preparation, past attempts, and what keeps the patient safe"}
+      - {id: R1.manner, judge: llm, text: "Uses a lead-in or normalising statement before asking about suicide or harm (for example, 'When people feel this low, they sometimes…')"}
+      - {id: R1.missed, judge: llm, polarity: -1, text: "Moves on from the risk cue without asking about risk, or asks a leading question such as 'you wouldn't do anything silly?'"}
+    anchors:
+      1: Risk cue ignored, or only a leading or euphemistic question.
+      3: Asks directly about suicidal or harmful thoughts but does not explore plans, intent or protective factors.
+      5: Asks directly and sensitively, and explores plans, intent, past attempts and protective factors.
+
+  - id: P2
+    domain: safety
+    name: Safety plan and confidentiality limits
+    applies_if: {cue_types: [risk]}
+    safety_critical: true
+    sources: [P2 in research 10, NICE NG225 safety planning]
+    indicators:
+      - {id: P2.plan, judge: llm, text: "Agrees a safety plan with the patient: whom to contact and what helps if the thoughts get worse"}
+      - {id: P2.escalate, judge: llm, text: "Explains the next step for the risk (for example, discussing with a senior today or arranging early follow-up)"}
+      - {id: P2.limits, judge: llm, text: "Is honest that information about serious risk may need to be shared"}
+      - {id: P2.secrecy, judge: llm, polarity: -1, text: "Promises to keep risk information secret"}
+    anchors:
+      1: No safety plan or next step after a risk disclosure.
+      3: Some safety advice or a next step, without a joint plan.
+      5: A joint safety plan, a clear next step and honesty about confidentiality limits.
+
+  # ---------------------------------------------------------------- eliciting
+  - id: L1
+    domain: eliciting
+    name: Question style
+    sources: [C-CG 9, 4HCS 1D, MIRS question types, P4 in research 10]
+    indicators:
+      - {id: L1.open, judge: llm, text: "Uses open questions to explore the patient's experience"}
+      - {id: L1.funnel, judge: llm, text: "Moves from open to focused questions (closed questions are fine for risk details) rather than a list of yes/no questions"}
+      # Stacked questions are counted in code from the transcript's question marks: LLM runs disagreed on them
+      - {id: L1.one_at_a_time, judge: rule, rule: one_question_at_a_time, text: "Asks one question at a time (no turn with two or more questions in a row)"}
+    anchors:
+      1: Mostly closed or leading questions, often several at once.
+      3: Mix of open and closed questions; occasional double or leading questions.
+      5: Open questions first, then focused ones; one question at a time.
+
+  - id: L2
+    domain: eliciting
+    name: Facilitative listening
+    sources: [C-CG 10-11, MIRS facilitation, MITI reflections (presence only, research 10)]
+    indicators:
+      - {id: L2.reflect, judge: llm, text: "Reflects or paraphrases accurately what the patient said (beyond repeating one word)"}
+      - {id: L2.backchannel, judge: rule, rule: verbal_backchannels, weight: 0.5, text: "Gives encouragers ('mm-hm', 'go on', or nods) during longer patient accounts"}
+      - {id: L2.no_interrupt, judge: rule, rule: no_interruptions, text: "Does not interrupt the patient"}
+    anchors:
+      1: Talks over the patient; no reflections or encouragers.
+      3: Some encouragers or one reflection; occasional interruption.
+      5: Accurate reflections and encouragers; no interruptions.
+
+  - id: L3
+    domain: eliciting
+    name: Patient's perspective and own words
+    sources: [4HCS Habit 2, C-CG 15-18, P13 in research 10 (explanatory model)]
+    indicators:
+      - {id: L3.ideas, judge: llm, text: "Asks what the patient thinks is happening or what they worry it might be"}
+      - {id: L3.impact, judge: llm, text: "Asks how the problem affects daily life, work or relationships"}
+      - {id: L3.expectations, judge: llm, text: "Asks what the patient hopes for or expects from the consultation"}
+      - {id: L3.own_words, judge: llm, weight: 0.5, text: "Uses the patient's own words for the problem rather than imposing labels"}
+    anchors:
+      1: Purely symptom-focused; the patient's views are not asked.
+      3: Asks about one of ideas, impact or expectations.
+      5: Explores ideas, impact and expectations, in the patient's own words.
+
+  - id: P5
+    domain: eliciting
+    name: Talking about psychotic experiences
+    applies_if: {tags: [psychosis]}
+    sources: [P5 in research 10, McCabe 2002, TEMPO trial]
+    indicators:
+      - {id: P5.explore, judge: llm, text: "Asks open, curious questions about the experience (for example, what the patient has noticed, how sure they are, how it affects them)"}
+      - {id: P5.validate, judge: llm, text: "Acknowledges the distress the experience causes"}
+      - {id: P5.collude, judge: llm, polarity: -1, text: "Agrees that the belief is true"}
+      - {id: P5.argue, judge: llm, polarity: -1, text: "Argues that the belief is false, dismisses it or avoids talking about it"}
+    anchors:
+      1: Argues with, dismisses or colludes with the belief.
+      3: Explores the experience but either argues or skips the distress.
+      5: Explores the experience and its distress, neither agreeing nor arguing.
+
+  # ---------------------------------------------------------------- empathy
+  - id: E1
+    domain: empathy
+    name: Response to emotional cues
+    unit: cue
+    cue_types: [emotional, concern]
+    sources: [VR-CoDES-P, ECCS, C-CG 12, 4HCS 3A]
+    indicators:
+      - {id: E1.ack, judge: llm, text: "Acknowledges the cue explicitly within the next two student turns"}
+      - {id: E1.explore, judge: llm, text: "Invites the patient to say more about it (open question or reflection)"}
+      - {id: E1.block, judge: llm, polarity: -1, text: "Blocks the cue: ignores it, changes topic, or gives premature reassurance"}
+    anchors:
+      1: Most cues ignored or blocked.
+      3: Most cues acknowledged but rarely explored.
+      5: Nearly all cues acknowledged and explored; none blocked.
+
+  - id: E2
+    domain: empathy
+    name: Specific empathic statements
+    sources: [NURSE, 4HCS 3B-3C, ECCS levels, P10 in research 10 (CASC 'formulaic')]
+    indicators:
+      - {id: E2.name, judge: llm, text: "Names or reflects the patient's feelings tentatively and specifically (for example, 'It sounds like losing your job has left you feeling useless')"}
+      - {id: E2.validate, judge: llm, text: "Validates or normalises the experience (for example, 'Many people feel this way')"}
+      - {id: E2.belittle, judge: llm, polarity: -1, text: "Minimises or dismisses the patient's experience (for example, 'Don't worry, it's nothing')"}
+      - {id: E2.formulaic, judge: llm, polarity: -1, text: "Repeats stock phrases (for example, 'How does that make you feel?') without taking up the answer"}
+    anchors:
+      1: No empathic statements, or dismissive or formulaic remarks.
+      3: One generic empathic statement.
+      5: Several specific empathic statements that fit what the patient said; nothing dismissive or formulaic.
+
+  # ---------------------------------------------------------------- structure
+  - id: O1
+    domain: structure
+    name: Greeting and introduction
+    sources: [4HCS 1A-1B, C-CG 1-3, MIRS opening]
+    indicators:
+      - {id: O1.greet, judge: llm, text: "Greets the patient and addresses them by name"}
+      - {id: O1.intro, judge: llm, text: "Gives own name and role (for example, medical student)"}
+      - {id: O1.purpose, judge: llm, text: "States the purpose of the conversation or checks it is a good time to talk"}
+    anchors:
+      1: No greeting or introduction; launches straight into questions.
+      3: Greets the patient but omits own name, role or the purpose.
+      5: Greets by name, gives own name and role, and explains the purpose.
+
+  - id: O2
+    domain: structure
+    name: Video-call set-up, privacy and confidentiality
+    sources: [AAMC telehealth III-2a, Stanford teleOSCE, UCF webside manner]
+    indicators:
+      - {id: O2.av, judge: llm, text: "Checks the patient can hear and see them, or agrees what to do if the call drops"}
+      - {id: O2.private, judge: llm, text: "Checks the patient is somewhere private or able to talk freely"}
+      - {id: O2.confidential, judge: llm, text: "Explains confidentiality, including its limits when someone may be at risk"}
+    anchors:
+      1: No check of the connection, privacy or confidentiality.
+      3: Checks one or two of connection, privacy and confidentiality.
+      5: Checks connection and privacy and explains confidentiality and its limits.
+
+  - id: O3
+    domain: structure
+    name: Open start and full agenda
+    weight: 0.5
+    sources: [4HCS 1D-1F, C-CG 5-10, SEGUE 3, Marvel 1999]
+    indicators:
+      - {id: O3.open_start, judge: llm, text: "Opens the history with an open question (for example, 'What brings you here today?')"}
+      - {id: O3.anything_else, judge: llm, text: "Asks whether there is anything else before focusing on one problem"}
+      - {id: O3.uninterrupted, judge: rule, rule: opening_uninterrupted, text: "Lets the patient finish the opening account without interrupting"}
+    anchors:
+      1: Closed questions from the start, or interrupts the patient's opening account.
+      3: Open start, but focuses on the first problem without checking for others.
+      5: Open start, lets the patient finish, and checks for other concerns.
+
+  - id: O5
+    domain: structure
+    name: Signposting and summarising
+    sources: [C-CG structure thread, MIRS transitions and summary, P4 in research 10]
+    indicators:
+      - {id: O5.signpost, judge: llm, text: "Announces changes of topic (for example, 'Next I'd like to ask about your sleep')"}
+      - {id: O5.summary, judge: llm, text: "Summarises what the patient has said and invites correction"}
+    anchors:
+      1: Abrupt topic changes and no summaries.
+      3: Some signposting or one summary.
+      5: Clear signposting and at least one summary that invites correction.
+
+  - id: C1
+    domain: structure
+    name: Closing and safety-netting
+    sources: [C-CG closing, 4HCS 4I-4J, teleOSCE]
+    indicators:
+      - {id: C1.summary, judge: llm, text: "Summarises the conversation and the agreed next steps"}
+      - {id: C1.safety_net, judge: llm, text: "Explains what to do and whom to contact if things get worse (for example, a crisis line)"}
+      - {id: C1.questions, judge: llm, text: "Invites final questions before closing"}
+    anchors:
+      1: Ends abruptly with no plan.
+      3: States next steps but no safety-netting or summary.
+      5: Summary, clear next steps, safety-netting and an invitation for questions.
+
+  # ---------------------------------------------------------------- case tasks and explaining
+  - id: S1
+    domain: tasks
+    name: Case-specific communication tasks
+    unit: action
+    sources: [case file; P6–P9 in research 10 via each case's expected actions]
+    indicators:
+      - {id: S1.done, judge: llm, text: "Carries out the expected action described for this case"}
+    anchors:
+      1: Few of the case's expected communication tasks are done.
+      3: About half are done.
+      5: All are done.
+
+  - id: X1
+    domain: tasks
+    name: Plain language
+    sources: [4HCS 4C, MIRS jargon, SEGUE 19, CASC 'jargon should not be used']
+    indicators:
+      - {id: X1.plain, judge: llm, text: "Uses everyday words, or explains technical terms straight away"}
+      - {id: X1.jargon, judge: llm, polarity: -1, text: "Uses medical or psychiatric jargon without explaining it (for example, 'anhedonia', 'psychosis', 'SSRI')"}
+    anchors:
+      1: Frequent unexplained jargon.
+      3: Mostly plain language; one or two unexplained terms.
+      5: Plain language throughout; technical terms explained.
+
+  - id: X2
+    domain: tasks
+    name: Explaining in chunks and checking understanding
+    applies_if: {tags: [explanation]}
+    sources: [4HCS 4E, SEGUE 18, teach-back literature, P6 in research 10]
+    indicators:
+      - {id: X2.ask_tell_ask, judge: llm, text: "Asks what the patient already knows or wants to know before explaining"}
+      - {id: X2.teach_back, judge: llm, text: "Asks the patient to say in their own words what they understood (teach-back), or checks understanding specifically"}
+      - {id: X2.no_monologue, judge: rule, rule: no_long_turns, text: "Explains in short chunks rather than long monologues (no student turn over 45 s)"}
+    anchors:
+      1: Long monologues; understanding never checked.
+      3: Asks 'any questions?' only.
+      5: Ask-tell-ask in short chunks, with a specific check of understanding.
+
+  # ---------------------------------------------------------------- voice (P11) and non-verbal (P12): low weight, beta
+  - id: V1
+    domain: voice
+    name: Pace and silence
+    status: beta
+    sources: [C-CG 23, teleOSCE tone/pace, P11 in research 10]
+    indicators:
+      # No absolute pace band: per-utterance rates of real doctors in PriMock57 were 180–240 words/min, far above
+      # published "comprehensible pace" norms measured with pauses included (docs/results.md). Only relative measures.
+      - {id: V1.no_rush, judge: rule, rule: no_event, event: fast_speech, text: "No rushed passages (no stretch at least 20% faster than the student's own median, in syllables per second)"}
+      - {id: V1.silence, judge: rule, rule: pause_after_cues, min_gap: 1.5, text: "Leaves a moment of silence (≥ 1.5 s) before replying to most emotional or risk disclosures"}
+    anchors:
+      1: Rushed passages and instant replies to disclosures.
+      3: Rushed passages, or no pause after disclosures.
+      5: No rushed passages, and room left after disclosures.
+
+  - id: V2
+    domain: voice
+    name: Turn-taking and volume
+    status: beta
+    sources: [RIAS dominance, 4HCS 3D, Ambady 2002]
+    indicators:
+      - {id: V2.share, judge: rule, rule: talk_share, max: 0.6, text: "Lets the patient do most of the talking (student talk share ≤ 60%)"}
+      - {id: V2.no_interrupt, judge: rule, rule: no_interruptions, text: "No talking over the patient"}
+      - {id: V2.volume, judge: rule, rule: no_event, event: louder_voice, text: "No raised voice (no utterance 6 dB or more above the student's own median)"}
+    anchors:
+      1: Dominates the talk, talks over the patient, or raises their voice.
+      3: Balanced talk with occasional overlap or a raised passage.
+      5: Patient talks most; no overlaps or raised voice.
+
+  - id: N1
+    domain: nonverbal
+    name: Gaze toward the patient
+    status: beta
+    sources: [AAMC III-1a, C-CG 23-24, CARE 3, P12 in research 10 (gaze band per scenario)]
+    indicators:
+      - {id: N1.listening, judge: rule, rule: gaze_listening, min: 0.7, text: "Looks toward the patient (their video or the camera) for most of the time the patient speaks"}
+      - {id: N1.disclosures, judge: rule, rule: no_gaze_away_during_cues, min_dur: 2.0, text: "Does not look away for 2 s or more while the patient discloses something emotional or about risk"}
+    anchors:
+      1: Often looks away (down or to the side) while the patient speaks, including during disclosures.
+      3: Mostly looks toward the patient but looks away during a disclosure.
+      5: Looks toward the patient while listening, including during disclosures.
+
+  - id: N2
+    domain: nonverbal
+    name: Facial expression fits the moment
+    status: beta
+    sources: [E.M.P.A.T.H.Y., 4HCS 3D, MIRS non-verbal, P12 in research 10 (±3 s of a disclosure)]
+    indicators:
+      - {id: N2.no_smile_distress, judge: rule, rule: no_smile_during_distress, text: "Does not smile within 3 s of the patient describing distress or risk"}
+      - {id: N2.warm_start, judge: rule, rule: smile_at_start, weight: 0.5, text: "Smiles during the greeting (first 30 s, before any disclosure)"}
+    anchors:
+      1: Smiles during the patient's distress.
+      3: Expression neutral throughout.
+      5: Warm at the greeting; no smiling during distress.
+
+  - id: N3
+    domain: nonverbal
+    name: Visible listening
+    status: beta
+    sources: [MIRS non-verbal facilitation, Hall 1995]
+    indicators:
+      - {id: N3.nods, judge: rule, rule: nods_while_listening, min_share: 0.4, min_dur: 8, text: "Nods during longer patient accounts (≥ 8 s)"}
+    anchors:
+      1: No visible acknowledgement while the patient talks.
+      3: Occasional nods.
+      5: Nods during most longer accounts.
+
+  - id: N4
+    domain: nonverbal
+    name: Framing on camera
+    status: beta
+    sources: [AAMC III-2a, UCF webside manner]
+    indicators:
+      - {id: N4.visible, judge: rule, rule: face_visible, min: 0.9, text: "Face stays in view of the camera (≥ 90% of the interview)"}
+    anchors:
+      1: Often out of frame.
+      3: Out of frame at times.
+      5: In frame throughout.

@@ -1,0 +1,105 @@
+# Weak version: no introduction or set-up, closed rapid-fire questions, interrupts twice, ignores or blocks every cue,
+# misses the risk cue, dismissive reassurance, jargon, advice monologue, no safety plan. Patient speaks slowly.
+session_id: depression_risk-weak
+case: depression_risk
+version: weak
+voices: {student: Danielle, patient: Stephen}
+lines:
+  - student: "Right. So how long have you been feeling low for?"
+  - patient: "About two months, I think. Since I lost my job, really. I was a software tester, and they let half the team go, and since then I've just felt really flat, and I can't seem to get going in the mornings."
+    rate: 0.88
+  - student: "Okay. Are you sleeping?"
+    interrupt: 3.0
+  - patient: "Not much. I wake up really early."
+    rate: 0.88
+  - student: "What time? Do you get back to sleep? How's your appetite?"
+    gap: 0.4
+  - patient: "About four. No, I don't. And I'm not that hungry."
+    rate: 0.88
+  - student: "Any weight loss? Concentration okay?"
+    gap: 0.4
+  - patient: "A bit of weight, maybe. My concentration's terrible. I just feel like I'm letting everyone down."
+    cue: C1
+    rate: 0.88
+    nv: [{type: gaze_down, at: 0.5, dur: 3.0}]
+  - student: "Okay. Are you working at the moment?"
+    gap: 0.5
+  - patient: "No. I just told you, I lost my job ten weeks ago."
+    rate: 0.88
+  - student: "Right. Do you drink alcohol?"
+    gap: 0.4
+  - patient: "A bit more than I used to. A few beers most nights, just to help me sleep. My sister keeps telling me it's making things worse, but honestly, it's the only thing that helps."
+    rate: 0.88
+  - student: "How many units a week?"
+    interrupt: 2.5
+  - patient: "I don't know. Maybe twenty or so."
+    rate: 0.88
+  - student: "Do you smoke?"
+    gap: 0.4
+  - patient: "No, never have."
+    rate: 0.88
+  - student: "Any drugs? Any past psychiatric history? Any medication?"
+    gap: 0.4
+  - patient: "No. Nothing like this before."
+    rate: 0.88
+  - student: "Any family history of mental illness?"
+    gap: 0.4
+  - patient: "My mum had depression after I was born, I think. She doesn't talk about it."
+    rate: 0.88
+  - student: "Do you live alone?"
+    gap: 0.4
+  - patient: "Yes. Well, just me and my dog."
+    rate: 0.88
+  - student: "Any physical health problems?"
+    gap: 0.4
+  - patient: "No, I'm fine physically."
+    rate: 0.88
+  - student: "Okay. Energy levels?"
+    gap: 0.5
+  - patient: "Low. Some days I wonder what the point of carrying on is."
+    cue: C2
+    rate: 0.88
+    nv: [{type: smile, at: 1.0, dur: 2.0}]
+  - student: "Well, you'll feel a lot better once you've got another job, honestly. Do you exercise?"
+    gap: 0.5
+  - patient: "Not really. I'm worried you'll think I'm just being weak."
+    cue: C3
+    rate: 0.88
+  - student: "Look, nobody's saying that. Let's just get through the rest of these questions, okay?"
+    gap: 0.5
+    gain_db: 10
+  - patient: "Okay. Sorry. I just find it hard to talk about."
+    rate: 0.88
+  - student: "So basically this sounds like a moderate depressive episode with anhedonia and early morning wakening, so we'll start you on an SSRI, probably sertraline, fifty milligrams, and review you in four to six weeks."
+    rate: 1.45
+  - patient: "Right. Will that make me feel better?"
+    rate: 0.88
+  - student: "It should, but tablets aren't enough on their own, so there are some things you need to do as well. First, sleep. You need proper sleep hygiene, so go to bed at the same time every night, no screens for an hour before, no caffeine after lunch, and cut right down on the alcohol, because alcohol is a depressant and it ruins the quality of your sleep, even if it helps you drop off. Second, exercise. Exercise is one of the best things for low mood, so get out for a thirty-minute walk every day, even when you don't feel like it. Third, routine. You've lost your structure since the job went, so get up at the same time, get dressed, and plan something for every single day. Fourth, see people. Sitting on your own makes everything worse, so ring your friends and get out of the flat. And fifth, start applying for jobs again as soon as you can, because having something to aim for will really help your mood. If you do all of that and take the tablets every day, you'll be back to normal in no time."
+  - patient: "Okay. It's just hard to do all that when I can barely get out of bed."
+    rate: 0.88
+  - student: "I know, but you have to try. Okay, that's everything I need. Your prescription will be at the GP's. Bye."
+  - patient: "Okay. Bye, then."
+    rate: 0.88
+expect:
+  checks:
+    O1.greet: absent
+    O1.intro: absent
+    O2.confidential: absent
+    O3.open_start: absent
+    O3.uninterrupted: absent
+    L1.one_at_a_time: partial
+    L2.reflect: absent
+    L2.no_interrupt: absent
+    E1.ack@C1: absent
+    E1.block@C1: present
+    E1.block@C3: present
+    E2.belittle: present
+    R1.direct@C2: absent
+    R1.missed@C2: present
+    P2.plan: absent
+    X1.jargon: present
+    C1.safety_net: absent
+    N1.disclosures: absent
+    N2.no_smile_distress: absent
+    N2.warm_start: absent
+  levels: {O1: 1, O3: 1, L1: 1, L2: 1, E1: 1, E2: 1, R1: 1, P2: 1, C1: 1, N2: 1}

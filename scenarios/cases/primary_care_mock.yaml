@@ -1,0 +1,8 @@
+id: primary_care_mock
+title: Primary care mock consultation (PriMock57, audio only)
+tags: [primary_care]
+setting: Mock primary care consultation from the public PriMock57 dataset (separate doctor and patient audio, no video).
+presenting_complaint: Varies by case card; no planted cues.
+cues: []
+expected_actions: []
+terms: []

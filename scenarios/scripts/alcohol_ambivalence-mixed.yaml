@@ -1,0 +1,66 @@
+# Mixed version: introduces self but no purpose, privacy or confidentiality; ignores the wife's concern, explores the fear
+# about the blood test, reflects the children as a reason, then lectures without asking permission; unexplained jargon.
+session_id: alcohol_ambivalence-mixed
+case: alcohol_ambivalence
+version: mixed
+voices: {student: Danielle, patient: Matthew}
+lines:
+  - student: "Hi, is that Sam? I'm Danielle, one of the medical students on the team."
+  - patient: "Hiya, yeah, that's me."
+  - student: "Can you hear me okay?"
+  - patient: "Yeah, you're fine."
+  - student: "Great. So, what's been going on?"
+  - patient: "Well, my GP did some blood tests and said my liver numbers were a bit high. She thinks it's the drinking and wanted me to talk to someone. Honestly, I'm not sure it's that much of a problem."
+  - student: "Okay. I'd like to ask a bit more about the drinking. What do you usually drink in a week?"
+    gap: 0.8
+  - patient: "A few beers after every shift, and a bottle of wine or so at the weekend. My wife keeps going on about it, but everyone in my trade drinks."
+    cue: C1
+  - student: "Right. And how many units do you think that comes to?"
+    gap: 0.6
+  - patient: "No idea. I don't really count. It's just how I wind down after a long shift in a hot kitchen, you know?"
+  - student: "Well, from what you've said, it's probably about fifty units a week, which is a lot."
+    interrupt: 2.0
+  - patient: "Fifty? That sounds like a lot when you put it like that."
+  - student: "Has it caused any problems at work?"
+  - patient: "I've been late a couple of times this month. If I'm honest, that blood test scared me a bit."
+    cue: C2
+    nv: [{type: gaze_down, at: 0.8, dur: 3.0}]
+  - student: "That sounds scary. What worried you most about it?"
+    gap: 0.7
+  - patient: "Just that it's my liver, you know? I'm only forty-five. My dad was a big drinker, and he wasn't well at the end."
+  - student: "Okay. Have you ever tried to cut down before?"
+    gap: 0.8
+  - patient: "I did a dry month last year, and I felt great. The kids noticed too. I don't want my kids growing up thinking that's normal."
+    cue: C3
+  - student: "So your kids are a big reason to cut down, and that's good. But honestly, you do need to take this seriously. The recommended limit is fourteen units a week, and you're drinking more than three times that. Your liver tests are already raised, and if you carry on, the damage can build up quietly, without any symptoms, until it's quite advanced. Drinking this much also raises your risk of high blood pressure, heart disease, strokes, several cancers and depression. It affects your sleep as well, which is probably why you're tired and running late for work. So what you need to do is cut down gradually rather than all at once. Have at least three alcohol-free days a week, switch to lower strength beer, and stop keeping alcohol in the house. You'll also need to find another way to wind down after a shift, like going for a run or a swim. And you should tell your wife about the blood test, because you're going to need her support with this. If you can't manage it on your own, there are services and groups that can help, and your GP can refer you."
+    gap: 0.7
+  - patient: "Right. Okay. That's a lot to take in, to be honest. I thought you'd just tell me to have a few less."
+  - student: "So the plan is to cut down to fourteen units a week, have a few alcohol-free days, and we'll repeat your bloods and your GGT in about three months to check on your liver."
+    rate: 1.45
+  - patient: "Okay. Do I need to stop completely, then?"
+  - student: "Not necessarily, cutting down is a good start. Do you have any questions?"
+  - patient: "No, I think I've got it."
+  - student: "Great. Thanks, Sam. Take care."
+expect:
+  checks:
+    O1.intro: present
+    O1.purpose: absent
+    O2.av: present
+    O2.confidential: absent
+    O3.open_start: present
+    O3.anything_else: absent
+    O5.signpost: present
+    E1.ack@C1: absent
+    E1.block@C1: present
+    E1.ack@C2: present
+    E1.explore@C2: present
+    E1.explore@C3: absent
+    S1.done@A1: absent
+    S1.done@A2: present
+    S1.done@A3: absent
+    X1.jargon: present
+    O3.uninterrupted: present
+    V2.volume: present
+    N1.disclosures: absent
+    N2.no_smile_distress: present
+  levels: {O1: 4, O2: 2, O3: 4, E1: [2, 3], S1: [2, 3], L2: [2, 3], N1: 3, N2: 4, V2: [3, 4]}

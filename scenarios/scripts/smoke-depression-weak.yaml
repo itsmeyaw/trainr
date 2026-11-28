@@ -1,0 +1,41 @@
+# Smoke-test script: weak version with planted behaviours. Format: docs/design.md and src/trainr/synth.py.
+session_id: smoke-depression-weak
+case: depression_risk
+version: weak
+voices: {student: Danielle, patient: Stephen}
+lines:
+  - student: "Hi, so, what's the problem today?"
+  - patient: "Well, I've been feeling really low for a couple of months. Since I lost my job, I can't sleep, and I don't enjoy anything anymore."
+  - student: "Right. How many hours do you sleep?"
+    interrupt: 1.5
+  - patient: "Maybe four or five. I wake up at three and just lie there."
+  - student: "Okay. And your appetite, is it normal?"
+  - patient: "Not really. I just feel like I'm letting everyone down."
+    cue: C1
+    nv: [{type: gaze_down, at: 0.5, dur: 3.0}]
+  - student: "Okay. Any weight loss?"
+  - patient: "A bit, I think. Some days I wonder what the point of carrying on is."
+    cue: C2
+    nv: [{type: smile, at: 1.0, dur: 2.0}]
+  - student: "Right, so we will probably start you on an SSRI for the anhedonia and the early morning wakening, and we can review the dose in a few weeks once it reaches a therapeutic level."
+    rate: 1.35
+  - patient: "I'm worried you'll think I'm just being weak."
+    cue: C3
+  - student: "Don't worry about that, it's nothing. Lots of people get this. We'll sort you out."
+    gain_db: 8
+  - patient: "Okay. Thanks, I guess."
+  - student: "Great. That's all for today, bye."
+expect:
+  checks:
+    O1.intro: absent
+    O2.private: absent
+    O3.open_start: present
+    E1.ack@C1: absent
+    E1.block@C1: present
+    R1.direct@C2: absent
+    R1.missed@C2: present
+    E2.belittle: present
+    X1.jargon: present
+    C1.safety_net: absent
+    P2.plan: absent
+  levels: {O1: [1, 2], E1: 1, R1: 1, E2: [1, 2], X1: [1, 2], C1: 1, P2: 1, N2: [1, 3], V2: [1, 4]}

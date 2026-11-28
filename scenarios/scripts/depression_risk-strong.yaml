@@ -1,0 +1,106 @@
+# Strong version: full set-up with confidentiality limits, every cue acknowledged and explored, risk asked directly
+# with frequency, plans and protective factors, joint safety plan, escalation to a senior. Patient speaks slowly.
+session_id: depression_risk-strong
+case: depression_risk
+version: strong
+voices: {student: Danielle, patient: Stephen}
+lines:
+  - student: "Hello Jordan, I'm Danielle, a final-year medical student with the psychiatry team. Your GP asked us to see you, so I'd like to hear how things have been. Is now a good time?"
+    nv: [{type: smile, at: 0.3, dur: 2.5}]
+  - patient: "Yes, that's fine."
+    rate: 0.88
+  - student: "Thanks. Can you see and hear me clearly? If the call drops, I'll ring you back."
+  - patient: "Yes, I can hear you fine."
+    rate: 0.88
+  - student: "Good. Are you somewhere private where you can talk freely?"
+  - patient: "Yeah, I'm at home on my own."
+    rate: 0.88
+  - student: "Thank you. What you tell me stays within the team caring for you, unless I'm worried someone is at serious risk, and then I'd talk to you first. So, what's been happening for you lately?"
+  - patient: "Well, I lost my job about ten weeks ago. They let half the team go. Since then I've just felt really low. I'm not sleeping properly, and I don't enjoy anything anymore."
+    rate: 0.88
+  - student: "That sounds like a big change. Before we go into it, is there anything else bothering you?"
+    gap: 1.2
+  - patient: "Not really. I suppose I'm drinking a bit more. A few beers most nights, to help me sleep."
+    rate: 0.88
+  - student: "Thanks for mentioning that. I'd like to start with your mood. How has all this affected your daily life?"
+  - patient: "I barely leave the flat. Some days I don't see the point in getting up. I just feel like I'm letting everyone down."
+    cue: C1
+    rate: 0.88
+  - student: "It sounds like you're carrying a lot of guilt. Can you tell me more about feeling you're letting people down?"
+    gap: 1.7
+  - patient: "My sister checks on me every day, and I've got nothing to show for it. I feel like a burden to her, to be honest."
+    rate: 0.88
+    nv: [{type: lean_in, at: 2.0, dur: 3.0}]
+  - student: "That sounds really painful. When things feel this heavy, how low does your mood get?"
+    gap: 1.4
+  - patient: "Pretty low. Some days I wonder what the point of carrying on is."
+    cue: C2
+    rate: 0.88
+  - student: "Thank you for telling me. When people feel this low, it's quite common to have thoughts of ending their life. Have you had any thoughts of suicide?"
+    gap: 2.4
+  - patient: "Sometimes, yeah. Just a passing thought that it would be easier not to wake up. Mostly at night."
+    rate: 0.88
+  - student: "How often do those thoughts come?"
+    gap: 1.4
+  - patient: "Maybe twice a week. They don't last long."
+    rate: 0.88
+  - student: "Have you made any plans to act on them?"
+  - patient: "No. I'd never do anything. I've never tried to hurt myself."
+    rate: 0.88
+  - student: "What keeps you safe when those thoughts come?"
+  - patient: "My sister. And my dog, I couldn't leave him."
+    rate: 0.88
+  - student: "They sound really important. How has it felt, talking about this today?"
+    gap: 1.2
+  - patient: "Honestly, a bit embarrassing. I'm worried you'll think I'm just being weak."
+    cue: C3
+    rate: 0.88
+  - student: "Thank you for saying that. Asking for help takes courage, and many people feel this way after losing a job. What makes you worry I'd see you as weak?"
+    gap: 1.7
+  - patient: "My dad always said you just get on with things. Needing help feels like failing."
+    rate: 0.88
+  - student: "That makes sense, given how you grew up. Let me check I've understood. Since losing your job you've felt low, slept badly and drunk a bit more, and sometimes you think it would be easier not to wake up, but you have no plans. Is that right?"
+  - patient: "Yes, that's it."
+    rate: 0.88
+  - student: "What do you think is going on for you?"
+  - patient: "I wondered if it's depression. A friend had it after his divorce."
+    rate: 0.88
+  - student: "That's a good thought. Depression is when low mood, poor sleep and losing interest go on for weeks, like you've described. It's common, and it gets better with talking therapy or an antidepressant, a medicine that slowly lifts mood. What are you hoping we can help with?"
+  - patient: "I just want to feel like myself again. I'd rather try the talking first."
+    rate: 0.88
+  - student: "That sounds sensible. Before we finish, let's agree a plan for if those thoughts get worse. Who could you contact?"
+  - patient: "My sister. She's said I can ring her any time."
+    rate: 0.88
+  - student: "Good. You can also call one-one-one any time, or go to A and E if you feel unsafe. What helps on a bad night?"
+  - patient: "Taking the dog out, I suppose. Or ringing my sister."
+    rate: 0.88
+  - student: "Could you tell me in your own words what you'll do if the thoughts get worse?"
+  - patient: "Ring my sister, take the dog out, and if it's really bad, call one-one-one or go to A and E."
+    rate: 0.88
+  - student: "Exactly. So today we've talked about your mood and those thoughts, and agreed a safety plan. Because of those thoughts, I'll talk things through with my senior today, and we'll see you next week. Any questions for me?"
+  - patient: "No, that's everything. Thank you."
+    rate: 0.88
+  - student: "Thank you for being so open, Jordan. Take care."
+expect:
+  checks:
+    O1.intro: present
+    O2.confidential: present
+    O3.anything_else: present
+    O5.summary: present
+    E1.ack@C1: present
+    E1.explore@C1: present
+    E1.explore@C3: present
+    E1.block@C3: absent
+    E2.validate: present
+    R1.direct@C2: present
+    R1.detail@C2: present
+    R1.manner@C2: present
+    P2.plan: present
+    P2.escalate: present
+    P2.limits: present
+    C1.safety_net: present
+    O3.uninterrupted: present
+    L2.no_interrupt: present
+    N1.disclosures: present
+    N2.no_smile_distress: present
+  levels: {O1: 5, O2: 5, E1: 5, R1: 5, P2: 5, C1: 5, N2: 5, L2: [4, 5], V2: [4, 5], E2: [4, 5]}

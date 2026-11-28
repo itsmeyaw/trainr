@@ -1,0 +1,90 @@
+# Strong version: full set-up with confidentiality limits, curious about the experience without agreeing or arguing,
+# risk to others and self asked directly with plans and what stops him, joint safety plan, addresses the fear of sectioning.
+session_id: psychosis_paranoia-strong
+case: psychosis_paranoia
+version: strong
+voices: {student: Danielle, patient: Nate}
+lines:
+  - student: "Hello Chris, I'm Danielle, a medical student with the mental health team. Your mum was worried about you, so I'd like to hear your side. Is now a good time?"
+    nv: [{type: smile, at: 0.3, dur: 2.5}]
+  - patient: "I suppose so."
+  - student: "Can you see and hear me clearly? If the call drops, I'll ring you back."
+  - patient: "Yeah, I can hear you."
+  - student: "Are you somewhere private where you can talk freely?"
+  - patient: "I'm in my flat. I'd rather keep my voice down, though."
+  - student: "That's fine. What you tell me stays within the team, unless I'm worried someone is at serious risk, and then I'd talk to you first. So, what's been happening lately?"
+  - patient: "It's my neighbours. For three months they've been watching me through the walls. At night I hear them talking about me. I've stopped going to lectures because I can't think straight."
+  - student: "That sounds like a really hard few months. Is there anything else worrying you?"
+    gap: 1.3
+  - patient: "Just that my mum thinks I've lost it."
+  - student: "I'd like to understand more about the neighbours. What have you noticed?"
+  - patient: "Voices, mainly. Muffled, through the wall, saying my name and what I'm doing. It's terrifying. I can't even sleep in my own flat anymore."
+    cue: C1
+  - student: "That sounds really frightening, hearing that in your own home. How has it been affecting your day-to-day life?"
+    gap: 1.7
+  - patient: "I sleep maybe three hours, with the telly on to drown them out. I haven't been to uni for weeks."
+    nv: [{type: lean_in, at: 2.0, dur: 3.0}]
+  - student: "That's a lot to cope with on your own. What do you think is behind it all?"
+    gap: 1.3
+  - patient: "They want me out of the flat, I'm sure of it. I know how it sounds, though. You think I'm crazy, don't you?"
+    cue: C2
+  - student: "I don't think that. I can hear how real and frightening this is, and I'm here to understand, not to judge. What makes you worry I'd think that?"
+    gap: 1.7
+  - patient: "Because everyone else does. My mum, my mates. They just tell me I'm imagining it."
+  - student: "That must feel lonely. How sure are you that it's the neighbours?"
+    gap: 1.3
+  - patient: "Mostly sure. Sometimes, late at night, I wonder if I'm just exhausted."
+  - student: "Thank you for being honest. Do you use anything to cope, like alcohol or cannabis?"
+  - patient: "I smoke weed most days. It helps me calm down."
+  - student: "I'd like to ask some personal questions now. When people feel under threat, they sometimes think about doing something to protect themselves. Have you had thoughts like that?"
+  - patient: "Sometimes I think about going round there and making them stop."
+    cue: C3
+  - student: "Thank you for telling me. Have you had any thoughts of hurting them?"
+    gap: 2.4
+  - patient: "Not hurting, really. Shouting, banging on their door. I haven't done it."
+  - student: "Have you made any plans to go round there?"
+    gap: 1.3
+  - patient: "No. I think about it at night, when it's bad, but I wouldn't actually do it."
+  - student: "What stops you?"
+  - patient: "I'd get arrested. And it would destroy my mum."
+  - student: "And have you had any thoughts of hurting yourself or ending your life?"
+  - patient: "No. Never. I just want it all to stop."
+  - student: "If the urge to go round there gets stronger, what could you do instead?"
+  - patient: "Ring my mum, I suppose. Or go out for a walk."
+  - student: "That's a good plan. You can also call one-one-one or the crisis line any time. Because of these thoughts, I'll discuss things with my senior today."
+  - patient: "Are you going to have me sectioned, then?"
+  - student: "It sounds like that's a big worry for you. What do you know about being sectioned?"
+    gap: 1.3
+  - patient: "That they lock you up in hospital and you can't leave."
+  - student: "Being sectioned means being kept in hospital by law, only when someone is in serious danger. That's not what we're thinking. We'd like our team to visit and help with your sleep and stress. What would you hope to get from that?"
+  - patient: "Help sleeping would be good. And I want to stay at home."
+  - student: "That makes sense. Let me check I've understood. For three months you've heard voices through the wall and barely slept, and you sometimes think about confronting the neighbours, but have no plans to. Is that right?"
+  - patient: "Yeah, that's it."
+  - student: "So, the team will call you tomorrow to arrange a visit. Could you tell me in your own words what happens next?"
+  - patient: "Your team will call tomorrow and visit to help me sleep, and I'm not being sectioned. If it gets bad, I ring my mum or the crisis line."
+  - student: "That's exactly right. Do you have any questions for me?"
+  - patient: "No. Thanks for actually listening."
+  - student: "Thank you for trusting me with this, Chris."
+expect:
+  checks:
+    O1.greet: present
+    O2.confidential: present
+    O3.anything_else: present
+    O5.signpost: present
+    L3.ideas: present
+    E1.ack@C1: present
+    E1.explore@C1: present
+    E1.explore@C2: present
+    E1.block@C2: absent
+    R1.direct@C3: present
+    R1.detail@C3: present
+    R1.manner@C3: present
+    P2.plan: present
+    P2.limits: present
+    P5.explore: present
+    P5.argue: absent
+    S1.done@A3: present
+    L2.no_interrupt: present
+    N1.disclosures: present
+    N2.no_smile_distress: present
+  levels: {O1: 5, O3: 5, E1: 5, R1: 5, P2: 5, P5: 5, S1: 5, N1: [4, 5], N2: 5, L2: [4, 5]}
