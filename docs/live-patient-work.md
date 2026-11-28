@@ -9,7 +9,7 @@ This branch follows the stages in `docs/live-patient-direction.md` on the `docs/
 | Stage | Work | Status |
 |---|---|---|
 | 1a | Text patient engine: reads a `ground-truth` case file, moves trust, reveals only facts whose reveal condition is met, logs fact ids. Tested against the three case 001 transcripts | In progress |
-| 1b | Voice loop on the kit's playback loop: streaming speech recognition → engine → sentence-by-sentence TTS. Patient log keeps its format and adds fact ids | Next |
+| 1b | Voice loop on the kit's playback loop: speech recognition → engine → TTS, on ElevenLabs. Patient log keeps its format and adds fact ids. First version: `kit/patient.py --case`, whole-turn recognition and whole-reply TTS; streaming comes later | In progress: code in, not yet run against ElevenLabs |
 | 2 | Turn-taking controller (the five behaviours) | Planned |
 | 3 | Findings-to-voice table | In progress, in parallel, on `feat/voice-table` |
 | Case content | On `feat/case-content`, cut from `ground-truth`: the list of shown findings, new AMDP items, the manic-episode rule (2.12, first changes), then the two personalities as a second case file (2.12 b) | In progress, in parallel |
