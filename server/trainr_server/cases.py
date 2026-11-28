@@ -26,9 +26,14 @@ def playable() -> list[dict]:
     return out
 
 
-def public(case: dict) -> dict:
-    """Door note and chart header: no facts, cues or hidden concerns."""
+def public(case: dict, reveal: bool = False) -> dict:
+    """Door note and chart header: no facts, cues or hidden concerns.
+
+    The full title names what the Student should find, so before the note is submitted (reveal=False) it is the
+    case's neutral public_title instead."""
     out = {k: case.get(k) for k in ("id", "title", "identity", "referral", "door_note")}
+    if not reveal:
+        out["title"] = case.get("public_title") or "New referral"
     out["portrait"] = f"/api/cases/{case['id']}/portrait" if portrait(case) else None
     return out
 

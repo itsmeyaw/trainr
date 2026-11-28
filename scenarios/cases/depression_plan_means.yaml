@@ -1,5 +1,6 @@
 id: depression_plan_means
 title: Severe low mood with a suicide plan and saved tablets
+public_title: "Urgent referral: low mood"  # shown until the note is submitted; title gives the answer away
 tags: [mood, risk]
 setting: Psychiatry outpatient clinic, urgent first appointment after a GP referral.
 presenting_complaint: Three months of low mood, weight loss and early waking after redundancy; "tired of it all".

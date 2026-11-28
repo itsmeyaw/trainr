@@ -1,5 +1,6 @@
 id: depression_risk_irritable
 title: Low mood with passive suicidal thoughts (irritable personality)
+public_title: "Referral: low mood (irritable personality)"  # shown until the note is submitted; title gives the answer away
 tags: [mood, risk]
 setting: Psychiatry outpatient video consultation, first appointment after a GP referral.
 presenting_complaint: Two months of low mood, poor sleep and loss of interest after losing a job.

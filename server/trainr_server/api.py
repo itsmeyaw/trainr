@@ -60,7 +60,8 @@ def _summary(s: Session) -> dict:
 
 
 def _detail(s: Session) -> dict:
-    return {**_summary(s), "case": cases.public(cases.load(s.case_id)), "note": s.note or {}, "result": s.result or {},
+    case = cases.public(cases.load(s.case_id), reveal=s.submitted_at is not None)
+    return {**_summary(s), "case": case, "note": s.note or {}, "result": s.result or {},
             "error": s.error, "interview_started_at": s.interview_started_at, "interview_ended_at": s.interview_ended_at,
             "submitted_at": s.submitted_at, "graded_at": s.graded_at,
             "has_report": (config.DATA / "sessions" / s.id / "out" / "report.html").is_file()}

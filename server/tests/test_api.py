@@ -19,6 +19,9 @@ def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
         door = c.get(f"/api/sessions/{sid}").json()
         assert door["status"] == "created" and door["case"]["identity"]["name"] == "Jordan Hayes"
         assert "facts" not in door["case"]  # the door note never shows the case's facts
+        full = "Low mood with passive suicidal thoughts"
+        assert door["case"]["title"] == "Referral: low mood"  # the full title gives the answer away before submit
+        assert all("suicid" not in x["title"].lower() for x in c.get("/api/cases").json())
         assert c.get(door["case"]["portrait"]).headers["content-type"] == "image/jpeg"  # voice-only fallback picture
 
         assert c.post(f"/api/sessions/{sid}/connect").json()["token"]
@@ -41,6 +44,7 @@ def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
         assert c.put(f"/api/sessions/{sid}/note", json={"sections": {"hpc": "Low mood."}}).status_code == 200
         done = c.post(f"/api/sessions/{sid}/submit").json()
         assert done["status"] == "submitted" and done["note"]["sections"]["hpc"] == "Low mood."
+        assert done["case"]["title"] == full and c.get(f"/api/sessions/{sid}").json()["case"]["title"] == full
 
         (data / "sessions" / sid / "out").mkdir(parents=True)
         (data / "sessions" / sid / "out" / "report.html").write_text("<html></html>")
