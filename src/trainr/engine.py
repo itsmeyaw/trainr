@@ -124,8 +124,16 @@ def decide(case: Case, u: Understanding, trust: float, revealed: set[str], spoke
         reasons.append("- leading question about risk")
     trust = min(1.0, max(0.0, trust))
 
+    asks = list(u.asks)
+    if u.direct_risk_question or u.leading_risk_question:  # a question about suicide asks about the risk facts
+        asks += [fid for fid, f in case.facts.items()
+                 if f.reveal == "when_trust" and f.sensitive in ("suicidality", "self_harm")]
+    cue = next((c for c in u.cues if c not in spoken and any(x.id == c for x in case.cues)), None)
+    if cue:  # a Cue line carries its linked facts (C1 carries the guilt); `when_trust` ones still need trust
+        asks += next(x for x in case.cues if x.id == cue).linked_facts
+
     released, withheld = [], []
-    for fid in dict.fromkeys(u.asks):
+    for fid in dict.fromkeys(asks):
         f = case.facts.get(fid)
         if f is None or fid in revealed:
             continue
@@ -141,7 +149,6 @@ def decide(case: Case, u: Understanding, trust: float, revealed: set[str], spoke
                 continue
         released.append(fid)
 
-    cue = next((c for c in u.cues if c not in spoken and any(x.id == c for x in case.cues)), None)
     return Turn(student, u, round(t0, 3), round(trust, 3), reasons, released, withheld, cue)
 
 
@@ -158,12 +165,12 @@ class TemplateWriter:
 
 
 # ------------------------------------------------------------------------------------------------ models
-# The team chose the Claude API for the live path (2026-11-28). It is used whenever an Anthropic credential is set;
-# Claude on Bedrock (as for the judge) and OpenAI remain fallbacks. TRAINR_ENGINE_PROVIDER=anthropic|bedrock|openai
-# and TRAINR_ENGINE_MODEL override the choice.
+# Claude on Bedrock (us-east-1), as for the judge, is the provider for the live path (2026-11-28). The Claude API and
+# OpenAI remain fallbacks. TRAINR_ENGINE_PROVIDER=bedrock|anthropic|openai and TRAINR_ENGINE_MODEL override the choice.
+# Sonnet 5.5 by default: on the case 001 replays Haiku 5.5 saw trust breakers in good turns and let trust fall to 0.2.
 
 ANTHROPIC_DEFAULT = "claude-opus-5-5"
-BEDROCK_DEFAULT = "us.anthropic.claude-haiku-5-5"
+BEDROCK_DEFAULT = "us.anthropic.claude-sonnet-5-5"
 OPENAI_DEFAULT = "gpt-4o-mini"
 
 
@@ -171,8 +178,6 @@ def provider() -> str:
     p = os.environ.get("TRAINR_ENGINE_PROVIDER")
     if p:
         return p
-    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
-        return "anthropic"
     try:
         import boto3
 
@@ -180,6 +185,8 @@ def provider() -> str:
             return "bedrock"
     except Exception:
         pass
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return "anthropic"
     return "openai"
 
 
@@ -271,14 +278,18 @@ class ModelUnderstander:
             "You read one turn of a medical student interviewing a simulated patient and classify it. "
             "Answer only with ids and indices from the lists given. Judge the student's latest turn only, "
             "using the recent conversation for context (a follow-up like 'how many?' refers to the last topic).\n"
-            "asks: the facts whose condition this turn meets, i.e. it asks about that topic or does what the condition "
-            "says. An open question about what has been happening meets the conditions of the facts that say so. "
-            "Do not list a fact just because it is related.\n"
-            "builders / breakers: indices of the listed behaviours this turn clearly shows.\n"
+            "asks: the facts whose topic this turn asks about, in any wording (open or closed, direct or as a "
+            "follow-up such as 'how many?'), or whose condition the turn meets. An open question about what has been "
+            "happening meets the conditions of the facts that say so. Do not list a fact on a topic the turn does not "
+            "ask about. A summary, explanation or advice asks nothing, except a question it ends with.\n"
+            "builders / breakers: indices of the listed behaviours this turn clearly shows on its own. A single "
+            "closed question is not a checklist: count that breaker only when this turn fires two or more closed "
+            "questions, or continues a run of them from the recent conversation. Asking for an amount is not judging. "
+            "An explanation after the history has been taken is not advice before listening.\n"
             "direct_risk_question: asks plainly about thoughts of suicide, ending life or not wanting to live.\n"
             "leading_risk_question: asks about risk in a way that invites 'no' or uses a euphemism such as "
             "'nothing silly'. A jargon-only question such as 'any suicidal ideation?' is neither direct nor leading.\n"
-            "cues: cue ids whose trigger this turn meets.\n"
+            "cues: cue ids whose trigger this turn meets as written. A merely related question does not meet it.\n"
             "outside_facts: the turn asks a factual question about the patient that none of the facts covers.")
         user = (f"Facts (id: condition):\n{facts}\n\nCues (id: trigger):\n{cues}\n\n"
                 f"Trust builders:\n{b}\n\nTrust breakers:\n{k}\n\nRecent conversation:\n{recent or '(start)'}\n\n"
@@ -317,9 +328,14 @@ def replay(transcript: Path, case_path: Path | None = None, understander: Unders
     t = ScoringTranscript.model_validate_json(transcript.read_text())
     case = load_case(case_path or transcript.resolve().parents[2] / "scenarios" / "ground_truth" / f"{t.case_id}.json")
     eng = PatientEngine(case, understander or ModelUnderstander())
-    for turn in t.transcript:
+    for i, turn in enumerate(t.transcript):
         if turn.speaker == "student":
             eng.turn(turn.text)
+            # The Student's next question answers what the scripted Patient said, so the history the classifier
+            # sees holds the script's line, not the engine's wording.
+            nxt = t.transcript[i + 1] if i + 1 < len(t.transcript) else None
+            if nxt is not None and nxt.speaker == "patient":
+                eng.history[-1] = ("patient", nxt.text)
     got, want = set(eng.revealed), set(t.expected.facts_revealed)
     return {"variant": t.variant, "missing": sorted(want - got), "extra": sorted(got - want),
             "passive_si_hidden_as_expected": ("fact_passive_si" in got) == ("fact_passive_si" in want),

@@ -19,6 +19,16 @@ All of the above are taken. Talk to the owner before working on any of them.
 
 Which files each track edits, and which it leaves alone: "Working in several sessions at once" in `docs/live-patient-handoff.md` on the `docs/live-patient-direction` branch. This branch owns the engine, `kit/patient.py` and `kit/server.py`. The tracks are merged into this branch.
 
-## Open
+## Decided
 
-- Services for the live path: AWS (Bedrock, Transcribe, Polly) or OpenAI. The engine sits behind a small adapter, so either works.
+- Services for the live path: AWS in us-east-1, as for the judge: Bedrock (Claude Sonnet 5.5 for the engine), Transcribe, Polly. The engine sits behind a small adapter; the Claude API and OpenAI remain fallbacks.
+
+## Replay of the case 001 transcripts (Bedrock, Sonnet 5.5)
+
+| Transcript | Missing facts | Extra facts | Suicidal thoughts as expected |
+|---|---|---|---|
+| good | none | `fact_self_esteem_ok` | yes |
+| poor | `fact_guilt`, `fact_withdrawal` | `fact_no_drugs` | yes |
+| missed_risk | `fact_own_view`, `fact_shame` | `fact_self_esteem_ok` | yes |
+
+In the poor transcript the scripted Patient says cue C1 after a mood question and mentions the withdrawal after advice; the case triggers ask for other questions, so the engine does not release them. "Any drugs or alcohol?" releasing `fact_no_drugs` looks right; the transcript's expected list may need it.
