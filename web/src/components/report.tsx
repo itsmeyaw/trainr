@@ -134,8 +134,10 @@ function openCriterion(id: string) {
   el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 }
 
-/** Yes or no in a table cell, as a tick or a cross. Neither is a judgement, so both stay neutral. */
-function Tick({ yes }: { yes: boolean }) {
+/** Yes or no in a table cell, as a tick or a cross. Neither is a judgement, so both stay neutral.
+ * null is a question the grader could not settle, shown in words. */
+function Tick({ yes }: { yes: boolean | null }) {
+  if (yes === null) return <span className="text-xs text-muted-foreground">Unverified</span>;
   return yes ? (
     <span className="inline-flex">
       <CheckIcon className="size-4" aria-hidden />
@@ -589,7 +591,12 @@ function Coverage({ facts }: { facts: RecordResult["facts"] }) {
           <TableBody>
             {list.map((f) => (
               <TableRow key={f.id}>
-                <TableCell className="min-w-72 pl-4 align-top whitespace-normal">{f.text}</TableCell>
+                <TableCell className="min-w-72 pl-4 align-top whitespace-normal">
+                  {f.text}
+                  {f.asked_quote && (
+                    <span className="mt-0.5 block text-xs text-muted-foreground italic">You asked: “{f.asked_quote}”</span>
+                  )}
+                </TableCell>
                 <TableCell className="align-top">
                   <Tick yes={f.asked} />
                 </TableCell>

@@ -11,11 +11,10 @@ from pathlib import Path
 
 from sqlalchemy import select, update
 
-from . import cases, config, db as store, record
+from . import asked, cases, config, db as store, record
 from .db import Session, Turn, now
 
 log = logging.getLogger("trainr.worker")
-ASKED = 0.5  # Jev probability above which a student turn counts as asking about a topic
 
 
 def claim() -> str | None:
@@ -72,17 +71,14 @@ def interview(s: Session, turns: list[Turn]) -> dict:
         "report": "out/report.html"}
 
 
-def asked_topics(turns: list[Turn]) -> set[str]:
-    return {k for t in turns if t.speaker == "student" for k, p in (t.labels or {}).items() if p >= ASKED}
-
-
 def grade(sid: str) -> None:
     with store.SessionLocal() as db:
         s = db.get(Session, sid)
         turns = list(db.scalars(select(Turn).where(Turn.session_id == sid).order_by(Turn.id)))
     result, failed = {}, []
     parts = (("interview", lambda: interview(s, turns)),
-             ("record", lambda: record.grade(s.note or {}, cases.load(s.case_id), asked_topics(turns))))
+             ("record", lambda: record.grade(s.note or {}, cases.load(s.case_id), asked.judge(turns),
+                                             unlocked=(s.state or {}).get("unlocked"))))
     for part, run in parts:
         try:
             result[part] = run()
