@@ -31,4 +31,4 @@ def test_transcribe_sends_a_wav_with_model_and_language(monkeypatch):
     monkeypatch.setattr(voice_io, "_post", fake)
     assert voice_io.transcribe(np.zeros(1600, dtype=np.float32)) == "I barely leave the flat."
     assert sent["path"] == "/speech-to-text" and sent["ctype"].startswith("multipart/form-data; boundary=")
-    assert b'name="model_id"\r\n\r\nscribe_v1' in sent["body"] and b"RIFF" in sent["body"]
+    assert b'name="model_id"\r\n\r\nscribe_v3' in sent["body"] and b"RIFF" in sent["body"]

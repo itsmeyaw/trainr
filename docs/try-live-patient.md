@@ -1,6 +1,6 @@
 # Trying the live patient
 
-Branch `demo/live-patient` puts the four live-patient tracks together so they can be tried in one checkout. It is `feat/live-patient` with `feat/case-content`, `feat/voice-table` and `feat/avatar` merged in (2026-11-28). Work continues on those four branches; this one is for trying things out, not for new commits.
+Branch `demo/live-patient` puts the four live-patient tracks together so they can be tried in one checkout. It is `feat/live-patient` with `feat/case-content`, `feat/voice-table` and `feat/avatar` merged in (2026-11-28). From 2026-11-28 this is the working branch for the live patient: the engine work is committed here, the three tracks keep their branches and are merged in, and the whole branch goes to `main` when it is done.
 
 | Track | Branch | What it adds |
 |---|---|---|
@@ -12,7 +12,7 @@ Branch `demo/live-patient` puts the four live-patient tracks together so they ca
 ## Setup
 
 - `uv sync --all-groups`, and `brew install livekit` for `livekit-server`.
-- `.env` with `ELEVENLABS_API_KEY`. All voice (Patient TTS and the Student's speech recognition) is ElevenLabs.
+- `.env` with `ELEVENLABS_API_KEY`. All voice (Patient TTS and the Student's speech recognition) is ElevenLabs, on its newest models: `eleven_v4_turbo` for TTS and `scribe_v3` for recognition (`ELEVENLABS_TTS_MODEL`, `ELEVENLABS_STT_MODEL` override them).
 - AWS credentials for Bedrock in `us-east-1` (Claude Sonnet 5.5), as for the judge.
 
 ## Tests
@@ -21,7 +21,7 @@ Branch `demo/live-patient` puts the four live-patient tracks together so they ca
 uv run pytest
 ```
 
-160 passed, 7 skipped on 2026-11-28. The skipped ones call Bedrock or ElevenLabs and run with `TRAINR_LIVE_TESTS=1`; the voice-table live test writes WAVs to `out/voice-table/` for listening.
+166 passed, 7 skipped on 2026-11-28. The skipped ones call Bedrock or ElevenLabs and run with `TRAINR_LIVE_TESTS=1`; the voice-table live test writes WAVs to `out/voice-table/` for listening.
 
 ## A spoken session without a microphone
 
@@ -29,7 +29,7 @@ uv run pytest
 uv run --group kit --env-file .env python kit/live_check.py --turns 6
 ```
 
-It starts `livekit-server --dev` and the live patient for case 001, joins as a Student who speaks the first lines of `tests/transcripts/case_001_good.json`, and prints each reply with the facts it released and the gap from the end of the question to the first Patient audio. On 2026-11-28 the median gap was about 3.4 s: 0.9 s silence to end the turn, 0.5 s speech recognition, about 1.35 s for the engine's understand step, 0.4 s TTS. The log is in `data/live-check/patient_log.raw.json`.
+It starts `livekit-server --dev` and the live patient for case 001, joins as a Student who speaks the first lines of `tests/transcripts/case_001_good.json`, and prints each reply with the facts it released and the gap from the end of the question to the first Patient audio. On 2026-11-28 the median gap was about 4.0 s (max 5.3 s): 0.9 s silence to end the turn, 0.4 s speech recognition, about 1.35 s for the engine's understand step, 0.8 s TTS with `eleven_v4_turbo` (flash v2.5 took 0.35 s and gave a 3.4 s median). The log is in `data/live-check/patient_log.raw.json`.
 
 ## Talking to the patient yourself
 
@@ -51,6 +51,6 @@ Then open http://localhost:8765/?session=demo in Chrome, allow the microphone an
 
 ## Known gaps
 
-- Replies take about 3.4 s; how to cut that is not decided yet.
+- Replies take about 4 s; how to cut that is not decided yet.
 - Whole-turn speech recognition and whole-reply TTS; streaming and the turn-taking controller (stage 2) come later.
 - The understand step sometimes picks a neighbouring fact (a question about guilt released `fact_self_esteem_ok`).

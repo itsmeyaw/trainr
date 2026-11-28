@@ -16,8 +16,8 @@ import wave
 import numpy as np
 
 API = "https://api.elevenlabs.io/v1"
-TTS_MODEL = "eleven_flash_v2_5"  # lowest latency
-STT_MODEL = "scribe_v1"
+TTS_MODEL = "eleven_v4_turbo"  # newest (owner's choice, 2026-11-28); about 0.8 s a reply, flash v2.5 about 0.35 s
+STT_MODEL = "scribe_v3"  # newest
 SR = 16000
 
 
