@@ -6,10 +6,12 @@ path would send the model: the controller's instructions and guidance for that t
 on. When the real turn has exactly that key and is a question the candidate answers, the patient speaks the candidate
 and skips the ~1 s first-token wait. Only a candidate generated in full is spoken, so a reply never stops halfway.
 
-A candidate answers a turn that asks about its topic alone and is either an open question or on a topic about which all
-the patient has to say is a pertinent negative ("I don't smoke, and I've never taken drugs" fits any question about
-drugs). A reply made without hearing the question does not answer a closed question about one detail ("Do you ever
-sleep during the day?") or a follow-up on a topic already asked, so those turns always go to the live model.
+A candidate answers a turn that asks about its topic alone and that the reply covers. A closed question is covered when
+the reply mentions each thing it asks: "Do you drink?" is answered by a reply about the drinking, "Do you ever drink in
+the morning?" only by one that mentions mornings. An open question invites the patient to talk about the topic, so any
+reply on the topic covers it, unless the question takes up something the patient just said ("What makes you worry I'd
+see you as weak?"): then the reply has to be about that. A follow-up on a topic already asked is not answered by a
+reply made without hearing it, so those turns always go to the live model.
 
 The controller decides the match, so nothing here changes the state, the cues or what counts as revealed: candidates
 are made on copies of the state and are only ever read. Topics that unlock a locked fact or carry a red flag are never
@@ -22,6 +24,7 @@ import asyncio
 import copy
 import logging
 import os
+import re
 from collections.abc import AsyncIterator, Callable, Iterator
 from dataclasses import dataclass, field
 
@@ -36,13 +39,27 @@ MAX_CANDIDATES = int(os.environ.get("PATIENT_PREGEN_MAX") or 8)  # per patient r
 CONCURRENCY = int(os.environ.get("PATIENT_PREGEN_CONCURRENCY") or 4)  # Bedrock is shared with the grading jobs
 NO_RETRY = APIConnectOptions(max_retry=0)  # a throttled candidate is dropped, never retried
 OPEN = {"open_question": 1.0}
+# Words that carry no detail of their own: grammar, filler, signposting and the ways of asking. What is left of a
+# student's turn is what a reply has to mention to count as an answer to it.
+STOP = frozenset(re.findall(r"[a-z]+", """
+a about again ain all also am an and any anyone anything are aren as ask asking at background be been before being
+bit briefly but by can could couldn couple currently days describe did didn do does doesn doing don done during else
+ever feel feeling felt few for from generally get getting go going got had hadn has hasn have haven having he hear
+hello her here hi him his how i if in into is isn issue issues it its just kind know lately let like little lot many
+may maybe me mean might moment more most move moving much my next no not now of ok okay on one or other our out over
+perhaps please problem problems question questions quick quickly really recently right said say see she should
+shouldn so some something sorry sort still such talk tell than thank thanks that the their them then there these
+they thing things think this those through time times to today too turning up us usually very was wasn way we well
+were weren what when where which while why will wise won wondering would wouldn yeah yes you your yourself
+"""))
 
 # One canonical question per topic. All are open: the reply to a yes/no question starts with "Yeah" or "No", which is
-# wrong when the student asks it the other way round ("Are you sleeping okay?" / "Any trouble sleeping?").
+# wrong when the student asks it the other way round ("Are you sleeping okay?" / "Any trouble sleeping?"). What a
+# question names, its reply answers, so each names what students usually ask about the topic ("hobbies", "live alone").
 QUESTIONS = {
     "reason_for_visit": "What's brought you here today?",
     "mood": "How has your mood been recently?",
-    "interest_enjoyment": "What sort of things do you enjoy doing these days?",
+    "interest_enjoyment": "What hobbies or other things do you enjoy doing these days?",
     "energy": "How have your energy levels been?",
     "sleep": "How have you been sleeping?",
     "appetite_weight": "How have your appetite and weight been?",
@@ -55,8 +72,8 @@ QUESTIONS = {
     "psychiatric_history": "Tell me about any mental health problems or treatment you've had before.",
     "medical_history": "Tell me about your physical health.",
     "medication_allergies": "Tell me about any medication you take and any allergies.",
-    "family_history": "Tell me about any illness in your family, including mental illness.",
-    "social_support_living": "Tell me about your home life and who you have around you.",
+    "family_history": "Tell me about your family's health, including any mental illness.",
+    "social_support_living": "Tell me about your home life: whether you live alone, and who you have around you.",
     "work_finances": "How are things with work and money?",
     "forensic": "Tell me about any trouble you've had with the police or the law.",
     "psychotic_symptoms": "Tell me about any unusual experiences, like hearing voices or seeing things other people can't.",
@@ -64,6 +81,18 @@ QUESTIONS = {
     "ideas_concerns_expectations": "What are you hoping we can do for you today?",
     "timeline": "When did all this start, and how has it changed over time?",
 }
+
+
+def content(text: str) -> set[str]:
+    """What a turn or a reply is about: its words without grammar and filler, crudely stemmed."""
+    def stem(w: str) -> str:
+        for _ in range(2):  # "worries" and "worried", "mornings" and "morning"
+            for end, new in (("ies", "y"), ("ied", "y"), ("ing", ""), ("ed", ""), ("es", ""), ("s", "")):
+                if w.endswith(end) and len(w) - len(end) >= 3:
+                    w = w[: len(w) - len(end)] + new
+                    break
+        return w.rstrip("e")[:6]  # six letters: "nightmares" is not "nights"
+    return {stem(w) for w in re.findall(r"[a-z]+", text.lower()) if w not in STOP and len(w) > 2}
 
 
 def blocked(case: dict) -> set[str]:
@@ -92,10 +121,23 @@ class Candidate:
     instructions: str
     guidance: str
     history: tuple
-    negative: bool  # all it has to say is a pertinent negative, so it answers a closed question too
     chunks: list[str] = field(default_factory=list)
     done: bool = False  # generated in full
     task: asyncio.Task | None = None
+
+    def answers(self, text: str, open_question: bool, last: str) -> bool:
+        """Does the reply talk about what this turn asks? Each content word of the question (the turn's last question
+        with content words: what comes before it is acknowledgement or signposting, what follows a tag) has to be in the reply, in the canonical question it
+        answers or in the topic's name; a detail the reply never mentions is one it does not answer. An open question
+        invites the patient to talk about the topic, so only the words it takes from `last`, the patient's reply just
+        before, have to be there: then the student is following something up, and the reply must be about that."""
+        said = re.split(r"(?<=[.!?])\s+", text.strip())
+        asked = content(([x for x in said if x.endswith("?")] or [x for x in said if content(x)] or [""])[-1])  # not "Thanks."
+        if open_question:
+            asked &= content(last)
+        elif not asked:
+            return False  # "How much?" leans on what came before, which the reply was not made hearing
+        return asked <= content("".join(self.chunks)) | content(self.question) | content(self.topic.replace("_", " "))
 
 
 Generate = Callable[[llm.ChatContext], AsyncIterator[str]]
@@ -107,6 +149,8 @@ class Pregen:
         self.case, self._generate, self.max = case, generate, max_candidates
         self._blocked = blocked(case)
         self._slots = asyncio.Semaphore(concurrency)
+        self._open = True  # was the student's last question open? Interviews start with open questions
+        self.outcome: str | None = None  # "hit" or "miss" for the turn being answered, posted with the patient turn
         self.candidates: list[Candidate] = []
 
     def topics(self, state: controller.State) -> list[str]:
@@ -121,18 +165,17 @@ class Pregen:
             self.refresh(state, chat_ctx)
 
     def _plans(self, state: controller.State, h: tuple) -> Iterator[Candidate]:
-        """Per topic the reply to an open question and, where all there is to say is a negative, the reply to a closed
-        one: an open question raises the openness, so the controller's guidance for the two differs."""
-        for topic in self.topics(state):
-            for manner in (OPEN, {}):
+        """Per topic the reply to an open question and the reply to a closed one: an open question raises the openness,
+        so the controller's guidance for the two differs. Students mostly keep to one manner, so every topic comes
+        first in the manner of the last question, and the cap cuts the other manner first."""
+        for manner in ((OPEN, {}) if self._open else ({}, OPEN)):
+            for topic in self.topics(state):
                 st = copy.deepcopy(state)
                 g = controller.step(self.case, st, {topic: 1.0, **manner}, QUESTIONS[topic], interrupted=False)
                 cue = next((c for c in self.case.get("cues", []) if c["id"] == g.cue), {})
                 if not g.revealed or st.unlocked != state.unlocked or cue.get("type") == "risk":
                     continue  # nothing topic-specific to say, a disclosure, or a risk cue: leave it to the live model
-                negative = all(f.get("negative") for f in self.case["facts"] if f["id"] in g.revealed)
-                if manner or negative:
-                    yield Candidate(topic, QUESTIONS[topic], controller.instructions(self.case, st), g.text, h, negative)
+                yield Candidate(topic, QUESTIONS[topic], controller.instructions(self.case, st), g.text, h)
 
     def refresh(self, state: controller.State, chat_ctx: llm.ChatContext) -> None:
         """Throw the old candidates away and start new ones for the next student turn on this state and history."""
@@ -167,14 +210,26 @@ class Pregen:
                 c.task.cancel()
         self.candidates = []
 
-    def match(self, instructions: str, guidance: str, chat_ctx: llm.ChatContext, labels: dict[str, float]) -> Candidate | None:
-        """The finished candidate made for exactly this plan and history, if the turn is a question it answers."""
+    def match(self, instructions: str, guidance: str, chat_ctx: llm.ChatContext, labels: dict[str, float],
+              text: str) -> Candidate | None:
+        """The finished candidate made for exactly this plan and history, if the turn is a question it answers. The
+        manner of the question is kept: the next candidates lead with it."""
         said = {k for k, p in labels.items() if p >= controller.THRESHOLD}
         about, h = said & controller.TOPICS.keys(), history(chat_ctx, drop_user=True)
-        hit = next((c for c in self.candidates if c.done and about == {c.topic} and ("open_question" in said or c.negative)
-                    and c.instructions == instructions and c.guidance == guidance and c.history == h), None)
+        opened = "open_question" in said
+        if about:
+            self._open = opened or "acknowledges_feelings" in said  # both raise the openness: the variant made with OPEN
+        if labels and all(k in controller.FALLBACK and v == 1.0 for k, v in labels.items()):
+            about = set()  # keyword fallback (Decisions failed): no manner labels, and the topic can be wrong
+        last = next((t for role, t in reversed(h) if role == "assistant"), "")
+        hit = next((c for c in self.candidates if c.done and about == {c.topic} and c.instructions == instructions
+                    and c.guidance == guidance and c.history == h and c.answers(text, opened, last)), None)
+        for c in self.candidates:  # the plan is known: an unfinished candidate on another topic can no longer be served
+            if c.task and not c.task.done() and {c.topic} != about:  # on this one it may still serve the final transcript
+                c.task.cancel()
+        self.outcome = "hit" if hit else "miss"
         log.info("pregen %s", f"hit {hit.topic}" if hit else
-                 f"miss {'+'.join(sorted(about)) or 'no topic'} {'open' if 'open_question' in said else 'closed'} "
+                 f"miss {'+'.join(sorted(about)) or 'no topic'} {'open' if opened else 'closed'} "
                  f"({sum(c.done for c in self.candidates)} of {len(self.candidates)} candidates ready)")
         return hit
 

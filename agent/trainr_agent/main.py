@@ -147,7 +147,7 @@ class Patient(Agent):
         ctx, prompt = chat_ctx.copy(), controller.instructions(self.case, st)
         update_instructions(ctx, instructions=prompt, add_if_missing=True)
         ctx.add_message(role="system", content=guidance.text)  # sent as the last turn, ending with the hard facts
-        if (p := pregen.of(self, _llm)) and (hit := p.match(prompt, guidance.text, chat_ctx, got["labels"])):
+        if (p := pregen.of(self, _llm)) and (hit := p.match(prompt, guidance.text, chat_ctx, got["labels"], text)):
             for piece in hit.chunks:  # made for exactly this plan and history before the student spoke
                 yield piece
             return
@@ -277,11 +277,14 @@ async def entrypoint(ctx: JobContext) -> None:
         if m.get("started_speaking_at") and last_user_stop[0]:
             m["response_delay_s"] = round(m["started_speaking_at"] - last_user_stop[0], 3)
         patient.last_patient = text
+        p = pregen.of(patient, _llm)
+        m["pregen"] = (p.outcome or "miss") if p else "off"  # readable where nobody reads the agent log
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": m.get("started_speaking_at"),
                        "t_end": m.get("stopped_speaking_at"), "interrupted": bool(item.interrupted),
                        "cues": [guidance.cue] if guidance and guidance.cue else [],
                        "revealed": guidance.revealed if guidance else [], "metrics": m})
-        if p := pregen.of(patient, _llm):  # candidates for the next turn, made on this state and history
+        if p:  # candidates for the next turn, made on this state and history
+            p.outcome = None
             p.after_reply(patient.state, patient.chat_ctx, interrupted=bool(item.interrupted))
 
     @ctx.room.on("data_received")
