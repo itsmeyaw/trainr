@@ -4,7 +4,7 @@ Updated: 2026-11-28
 
 ## Direction
 
-White panels on a faint green-grey background, thin dividers, and one deep green for whatever the Student acts on next. The look is professional and minimal, in light mode with a green accent (User confirmed).
+Follows the Avelios brand (avelios.com) as a compact, full-width clinical workspace: navy ink instead of black, slate-blue secondary text, one clinical blue for actions, white cards with Avelios's soft outline and halo on a faint blue-grey page, mono uppercase labels for structured data. Dense like a hospital system, lean like a modern product: less spacing, fewer words, nothing that repeats another component. Pages run edge to edge, never in a boxed column (User confirmed).
 
 ## Brand (do not change)
 
@@ -14,36 +14,46 @@ White panels on a faint green-grey background, thin dividers, and one deep green
 
 Variables are defined in `src/app/globals.css` (`:root` and `@theme inline`). Use the role, never a raw colour or size.
 
-- `--primary`: the one primary button on a screen, the current step, the selected grade tab, domain score bars (Agent inferred).
+- `--foreground` is Avelios navy, `--muted-foreground` its slate blue. Never pure black or neutral grey text (User confirmed: Avelios brand).
+- `--primary`: Avelios blue `#0058DC`. The one filled button on a screen, the current step, the selected grade tab, links. Forward buttons end with a chevron (User confirmed: Avelios brand).
 - `--ring`: keyboard focus only, never the current position (Agent inferred).
-- `--accent` and `--accent-foreground`: pale green tint for done steps, numbered markers, the resume banner, "Next step" boxes (Agent inferred).
-- `--success`, `--warning`, `--low` and their `-soft` backgrounds: the score scale, nothing else. Success covers Levels 4 and 5, Grades A and B, checks present and facts recorded. Warning covers Level 3, Grade D and checks partial. Low covers Levels 1 and 2, Grade E, checks absent and facts missing. Grade C has no colour. Domain bars take the colour of the rounded score. Pair each with a word, an icon or a count (Agent inferred).
-- `--destructive` and `--danger-soft`: failures, grade caps and destructive actions only, never a score, so a low grade never reads as an error (Agent inferred).
-- `--background` is the page, `--card` the panels, `--border` the dividers and `--input` the field borders (Agent inferred).
-- Type: headings in Geist (`font-heading`), body in Inter (`font-sans`, 14px), times, codes and timers in Geist Mono (`font-mono`). Numbers that get compared use `tabular-nums` (fonts User confirmed). Emphasised body lines use `text-md` (15px). No other arbitrary sizes (Agent inferred).
-- Shape: `--radius` is 8px. Panels are `Section`, a card with a 1px ring and no shadow. Only overlays have shadows (Agent inferred).
+- `--accent` and `--accent-foreground`: pale blue tint for done steps, numbered markers, the resume banner, ticked boxes, "Next step" boxes (Agent inferred).
+- `--success`, `--warning`, `--low` and their `-soft` backgrounds: the score scale, nothing else. Success covers Levels 4 and 5, Grades A and B, checks met and facts recorded. Warning covers Level 3, Grade D and checks partly met; its fill is yellow and its text uses `--warning-foreground`. Low covers Levels 1 and 2, Grade E, checks not met and facts missing. Grade C has no colour. Domain bars take the colour of the rounded score. Pair each with a shape, a word or a count (Agent inferred).
+- A check that is partly met is a filled yellow dot (`FilledDot`), met is a green tick, not met an orange cross (User confirmed).
+- `--destructive` and `--danger-soft`: failures, grade caps and destructive actions only, never a score (Agent inferred).
+- `--done` and `--done-foreground`: Avelios mint, for completion markers only (done steps, complete note sections, a working camera, a submitted note) (Agent inferred).
+- `--highlight`: Avelios teal, only for the calibration target on the dark overlay (Agent inferred).
+- `--card` (white) is the header and panels; `--background` (faint blue-grey) is the page; `--border` the hairlines and `--input` the field and outline-button borders (Agent inferred).
+- Type: body 13px Inter (`text-sm`), emphasis and panel titles 14px (`text-md`), headings in Geist medium with tight tracking, no semibold. `caps` (DM Mono, 11px, uppercase) labels structured data: table heads, group headers, field labels. Times, codes and timestamps use `font-mono` (DM Mono). Compared numbers use `tabular-nums` (User confirmed: Avelios brand; sizes Agent inferred).
+- Shape: `--radius` is 8px: buttons 8px, pills 6px, cards about 11px with the Avelios finish (a 1px soft outline plus a faint halo, no hard ring). Only overlays have real shadows (Agent inferred).
 - Motion: a 200ms fade when a tab or note section changes, and colour transitions on hover. Nothing else moves. `motion-reduce` turns the fades off (Agent inferred).
 
 ## Components
 
 - The project uses shadcn (base-nova, on Base UI) and lucide icons. Restyle through the variables, not per page.
-- `src/components/app-header.tsx`: `AppHeader` on every page. `SessionHeader` adds the Patient, the four steps (Door note, Interview, Assessment note, Report) with their time limits, and the page's own actions on the right.
-- `src/components/section.tsx`: `Section` (title, description, action slot) and `Details` (label and value rows).
-- `src/components/marks.tsx`: `Pill` (status word with icon), `LevelMark` (a Level as five bars and a number out of 5), `ScoreBar`, `Grade` (A to E tile). `levelTone` and `gradeTone` map scores onto the scale.
+- `src/components/app-header.tsx`: `AppHeader` (48px) and `Page` (the full-width `main`, 24px side padding matching the header) are on every page. `SessionHeader` adds the Patient, the four steps (Door note, Interview, Assessment note, Report) and the page's own actions.
+- `src/components/section.tsx`: `Section` (title, optional action, no description by default) and `Details` (label and value rows).
+- `src/components/marks.tsx`: `Pill` (status word with icon), `LevelMark` (a Level as five bars, no number), `ScoreBar`, `Grade` (A to E tile), `FilledDot`. `levelTone` and `gradeTone` map scores onto the scale.
 - `src/components/countdown.tsx`: the timer pill, which turns red at 2:00 left.
+- Segmented controls (fact filter, overall risk): grey `bg-muted` track, the chosen option a white chip with a hairline (Agent inferred).
 
 ## Reference pages
 
-- `src/components/report.tsx`: grade tiles as tabs, Practise next beside Domains, Criteria rows that open to Checks and Evidence, tables with status pills.
+- `src/components/report.tsx`: grade tiles as tabs with the date beside them; Practise next beside a Domains table, Measured strip below; Criteria rows that open to Checks and Evidence; tables with tick and cross cells.
+- `src/components/door-note.tsx`: patient card with time limits on the left; referral and the continue button on the right.
 - `src/components/note-form.tsx`: section rail with filled counts, one section at a time, chart column on the right.
 
 ## Rules
 
-- Show counts, pills and tables on screen. Put anchors, judge notes and explanations inside a disclosure (User confirmed: fewer paragraphs, more structure and detail).
+- Cut text that another component already says: no descriptions under panel titles, no page headings that repeat the step bar, no helper lines that restate a button (User confirmed).
+- Labels are as short as they can be read: "Eye contact", "Share of talk", "Facts", "Ticked" (User confirmed).
+- Yes and no in a table are a tick and a cross, both neutral. Verdicts (results, recorded or missing, criteria checks) are the same marks in score colours with a heavier stroke, and no words. A check to avoid, or one that could not be judged, adds its state in words after the text (User confirmed: ticks and crosses; Agent inferred: verdict marks).
+- A criterion without a Level shows its reason ("Not applicable") where the check summary would be; the bar column stays empty (Agent inferred).
+- Show counts, pills and tables on screen. Put anchors, judge notes and explanations inside a disclosure (User confirmed).
 - Desktop only. 1440×900 is the main viewport and 1280×800 is the smallest that must hold (User confirmed).
-- Use light mode everywhere, including the call. Only video tiles are dark (User confirmed).
+- Use light mode everywhere, including the call. Only video tiles are dark, in navy (User confirmed).
 - Each screen has one filled button, for the step that moves the task forward. An irreversible action such as Submit note is an outline button behind a confirmation (Agent inferred).
-- Every Session page shows the step bar, so the Student always knows the step and the time left (Agent inferred).
+- Every Session page shows the step bar, so the Student always knows the step (Agent inferred).
 - Note fields stay free text because the Record grader quotes the Student's own words. Hints are placeholders. They are generic to a psychiatric assessment and never taken from the Case or the rubric (Agent inferred).
 - Evidence is a timestamp button that plays the Recording from one second before. Grader text shows times instead of utterance and event ids, and says "you" (Agent inferred).
 
@@ -51,4 +61,5 @@ Variables are defined in `src/app/globals.css` (`:root` and `@theme inline`). Us
 
 - Do not use "pass" or "fail". Grades are formative, as `../GLOSSARY.md` says (Agent inferred).
 - Do not use words about the Student's feelings, intentions or attention. Describe behaviour, as `../docs/design.md` says (Agent inferred).
-- Do not add a second accent colour, gradients or decorative illustration (Agent inferred).
+- Do not add gradients or decorative illustration. Mint is for completion markers only, never text (Agent inferred).
+- Do not show the door note's service, task, role, setting or on-arrival text; the Student meets the Patient on screen (User confirmed).

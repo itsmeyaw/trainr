@@ -4,7 +4,7 @@ import { ArrowLeftIcon, CheckIcon, LoaderCircleIcon, TriangleAlertIcon, XIcon } 
 import Link from "next/link";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { toast } from "sonner";
-import { AppHeader, SessionHeader } from "@/components/app-header";
+import { AppHeader, Page, SessionHeader } from "@/components/app-header";
 import { DoorNote } from "@/components/door-note";
 import { InterviewRoom } from "@/components/interview-room";
 import { NoteForm } from "@/components/note-form";
@@ -17,7 +17,11 @@ import { cn, formatDateTime } from "@/lib/utils";
 
 /** A centred panel under the Session's bar, for the states between the steps. */
 function Holding({ children }: { children: React.ReactNode }) {
-  return <main className="mx-auto w-full max-w-xl px-4 py-12 sm:px-6">{children}</main>;
+  return (
+    <Page className="py-10">
+      <div className="mx-auto max-w-lg">{children}</div>
+    </Page>
+  );
 }
 
 const Back = () => (
@@ -32,13 +36,13 @@ type Step = { title: string; detail?: React.ReactNode; state: "done" | "now" | "
 /** Where grading has got to, as the three steps between submitting the note and reading the Report. */
 function Steps({ steps }: { steps: Step[] }) {
   return (
-    <ol className="space-y-4" role="status">
+    <ol className="space-y-3" role="status">
       {steps.map(({ title, detail, state }) => (
         <li key={title} className="flex items-start gap-3">
           <span
             className={cn(
-              "grid size-6 shrink-0 place-items-center rounded-full",
-              state === "done" && "bg-accent text-accent-foreground",
+              "grid size-5 shrink-0 place-items-center rounded-full",
+              state === "done" && "bg-done text-done-foreground",
               state === "now" && "bg-primary text-primary-foreground",
               state === "fail" && "bg-danger-soft text-destructive",
               state === "next" && "border text-muted-foreground",
@@ -64,20 +68,16 @@ function Grading({ session }: { session: SessionDetail }) {
     <Card>
       <CardHeader>
         <CardTitle>
-          <h1>Grading your Session</h1>
+          <h1>Grading</h1>
         </CardTitle>
-        <CardDescription>Grading usually takes a few minutes. This page updates by itself, or you can come back later.</CardDescription>
+        <CardDescription>Takes a few minutes. You can leave and come back.</CardDescription>
       </CardHeader>
       <CardContent>
         <Steps
           steps={[
-            { title: "Note submitted", detail: session.submitted_at && formatDateTime(session.submitted_at), state: "done" },
-            {
-              title: "Grading the Interview and the note",
-              detail: queued ? "Waiting in the queue" : "Transcribing, checking and scoring",
-              state: "now",
-            },
-            { title: "Report", detail: "Opens here by itself", state: "next" },
+            { title: "Submitted", detail: session.submitted_at && formatDateTime(session.submitted_at), state: "done" },
+            { title: "Grading", detail: queued ? "In the queue" : "Transcribing and scoring", state: "now" },
+            { title: "Report", detail: "Opens when ready", state: "next" },
           ]}
         />
       </CardContent>
@@ -99,17 +99,14 @@ function GradingFailed({ session, busy, onRetry }: { session: SessionDetail; bus
         <CardTitle>
           <h1>Grading failed</h1>
         </CardTitle>
-        <CardDescription>
-          Your note is saved. Retry grading runs both parts again. It fixes a temporary cause, such as a timeout, but not a
-          missing or broken Recording.
-        </CardDescription>
+        <CardDescription>Your note is saved. Retry fixes a timeout, not a missing Recording.</CardDescription>
       </CardHeader>
       <CardContent>
         <Steps
           steps={[
-            { title: "Note submitted", detail: session.submitted_at && formatDateTime(session.submitted_at), state: "done" },
+            { title: "Submitted", detail: session.submitted_at && formatDateTime(session.submitted_at), state: "done" },
             {
-              title: "Grading the Interview and the note",
+              title: "Grading",
               detail: (
                 <span className="block space-y-1 text-destructive">
                   {(errors.length ? errors : [session.error ?? "Unknown error."]).map((e) => (
@@ -171,6 +168,12 @@ export function SessionView({ id }: { id: string }) {
             <TriangleAlertIcon aria-hidden />
             <AlertTitle>Could not load this Session</AlertTitle>
             <AlertDescription>{loadError}</AlertDescription>
+            <div className="col-start-2 mt-3 flex gap-2">
+              <Button variant="outline" onClick={() => window.location.reload()}>
+                Try again
+              </Button>
+              <Back />
+            </div>
           </Alert>
         </Holding>
       </>
@@ -179,7 +182,9 @@ export function SessionView({ id }: { id: string }) {
     return (
       <>
         <AppHeader />
-        <p className="px-6 py-8 text-muted-foreground">Loading…</p>
+        <Page>
+          <p className="text-muted-foreground">Loading…</p>
+        </Page>
       </>
     );
 
@@ -198,12 +203,9 @@ export function SessionView({ id }: { id: string }) {
             <Card>
               <CardHeader>
                 <CardTitle>
-                  <h1>The Interview was interrupted</h1>
+                  <h1>Interview interrupted</h1>
                 </CardTitle>
-                <CardDescription>
-                  The page was reloaded or left during the Interview, so it cannot be resumed. You can still write your
-                  note and get a Report on it. The Interview itself may not be graded.
-                </CardDescription>
+                <CardDescription>It can&apos;t be resumed. You can still write your note. The Interview may not be graded.</CardDescription>
               </CardHeader>
               <CardFooter className="gap-3">
                 <Button onClick={() => act(() => api.endInterview(id))} disabled={busy}>

@@ -27,7 +27,6 @@ export type DoorNote = {
 };
 export type Case = {
   id: string;
-  title: string;
   identity: Identity;
   referral: Referral;
   door_note: DoorNote;

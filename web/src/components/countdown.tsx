@@ -40,14 +40,14 @@ export function Countdown({ left, className }: { left: number | null; className?
     <span
       role="timer"
       className={cn(
-        "inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 font-mono text-sm tabular-nums",
+        "inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-sm tabular-nums",
         warn && "border-destructive/30 bg-danger-soft font-medium text-destructive",
         className,
       )}
     >
       <TimerIcon className="hidden size-3.5 sm:block" aria-hidden />
       {formatClock(left)}
-      <span className={cn("font-sans text-xs", !warn && "text-muted-foreground")}>
+      <span className={cn("text-xs", !warn && "text-muted-foreground")}>
         <span className="sr-only sm:not-sr-only">left</span>
       </span>
     </span>

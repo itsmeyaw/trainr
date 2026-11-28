@@ -11,7 +11,7 @@ export function Section({ title, description, action, id, className, children }:
   children: React.ReactNode;
 }) {
   return (
-    <Card id={id} className={cn("gap-4 [--card-spacing:--spacing(5)]", className)}>
+    <Card id={id} className={cn("gap-3", className)}>
       <CardHeader>
         <CardTitle>
           <h2>{title}</h2>
@@ -19,14 +19,14 @@ export function Section({ title, description, action, id, className, children }:
         {description && <CardDescription>{description}</CardDescription>}
         {action && <CardAction>{action}</CardAction>}
       </CardHeader>
-      <CardContent className="space-y-4">{children}</CardContent>
+      <CardContent className="space-y-3">{children}</CardContent>
     </Card>
   );
 }
 
 export function Details({ rows, className }: { rows: [string, React.ReactNode][]; className?: string }) {
   return (
-    <dl className={cn("grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2", className)}>
+    <dl className={cn("grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1.5", className)}>
       {rows.map(([k, v]) => (
         <Fragment key={k}>
           <dt className="text-muted-foreground">{k}</dt>

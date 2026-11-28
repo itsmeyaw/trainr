@@ -5,7 +5,6 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CircleHelpIcon,
-  ContrastIcon,
   MinusIcon,
   PlayIcon,
   TriangleAlertIcon,
@@ -14,8 +13,8 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { SessionHeader } from "@/components/app-header";
-import { Grade, LevelMark, Pill, ScoreBar, type Tone } from "@/components/marks";
+import { Page, SessionHeader } from "@/components/app-header";
+import { FilledDot, Grade, LevelMark, Pill, ScoreBar, type Tone } from "@/components/marks";
 import { Details, Section } from "@/components/section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -38,12 +37,12 @@ import {
 } from "@/lib/api";
 import { cn, formatClock, formatDateTime } from "@/lib/utils";
 
-type Look = { label: string; tone: Tone; icon: LucideIcon };
+type Look = { label: string; tone: Tone; icon: LucideIcon | typeof FilledDot };
 
 const CHECK: Record<CheckStatus, Look> = {
-  present: { label: "Present", tone: "good", icon: CheckIcon },
-  partial: { label: "Partial", tone: "mid", icon: ContrastIcon },
-  absent: { label: "Absent", tone: "low", icon: XIcon },
+  present: { label: "Met", tone: "good", icon: CheckIcon },
+  partial: { label: "Partly met", tone: "mid", icon: FilledDot },
+  absent: { label: "Not met", tone: "low", icon: XIcon },
   not_observable: { label: "Not observable", tone: "none", icon: MinusIcon },
   unverified: { label: "Unverified", tone: "none", icon: CircleHelpIcon },
 };
@@ -70,13 +69,13 @@ const WHO: Record<Evidence["speaker"], string> = { student: "You", patient: "Pat
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const MEASURES: [string, string, (x: number) => string][] = [
   ["duration_s", "Interview length", (x) => formatClock(x * 1000)],
-  ["student_talk_share", "Your share of talk", pct],
-  ["student_median_wpm", "Your speaking rate", (x) => `${x} words per minute`],
-  ["median_reply_gap_s", "Pause before you reply", (x) => `${x} s`],
+  ["student_talk_share", "Share of talk", pct],
+  ["student_median_wpm", "Speaking rate", (x) => `${x} wpm`],
+  ["median_reply_gap_s", "Pause before reply", (x) => `${x} s`],
   ["interruptions", "Interruptions", String],
-  ["verbal_backchannels", "Spoken backchannels", String],
+  ["verbal_backchannels", "Backchannels", String],
   ["nods", "Nods", String],
-  ["gaze_on_patient_share_listening", "Looking at the Patient while listening", pct],
+  ["gaze_on_patient_share_listening", "Eye contact", pct],
 ];
 
 const isFailed = (r: object | undefined): r is Failed => !!r && "error" in r;
@@ -115,8 +114,6 @@ type Row = {
   anchor: string | null;
   beta?: boolean;
   safety?: boolean;
-  rule?: boolean;
-  nextStep?: string | null;
   checks: {
     id: string;
     text: string;
@@ -137,110 +134,121 @@ function openCriterion(id: string) {
   el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 }
 
-function YesNo({ yes }: { yes: boolean }) {
+/** Yes or no in a table cell, as a tick or a cross. Neither is a judgement, so both stay neutral. */
+function Tick({ yes }: { yes: boolean }) {
   return yes ? (
-    <span className="inline-flex items-center gap-1">
-      <CheckIcon className="size-3.5" aria-hidden />
-      Yes
+    <span className="inline-flex">
+      <CheckIcon className="size-4" aria-hidden />
+      <span className="sr-only">Yes</span>
     </span>
   ) : (
-    <span className="text-muted-foreground">No</span>
+    <span className="inline-flex">
+      <XIcon className="size-4 text-muted-foreground/70" aria-hidden />
+      <span className="sr-only">No</span>
+    </span>
   );
 }
 
-/** What to practise and how each Domain scored, side by side in one panel. A summary can sit under the left column or
- * across the bottom, whichever keeps the two columns even. */
-function Overview({ steps, domains, left, bottom }: {
-  steps: NextStep[];
-  domains: Domain[];
-  left?: React.ReactNode;
-  bottom?: React.ReactNode;
-}) {
+const TEXT: Record<Tone, string> = { good: "text-success", mid: "text-warning", low: "text-low", none: "text-muted-foreground/70" };
+
+function StatusIcon({ l, className }: { l: Look; className?: string }) {
+  const Icon = l.icon;
   return (
-    <Card className="grid gap-0 py-0 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-      <div className="flex flex-col">
-        <section aria-labelledby="practise" className="space-y-4 p-5">
-          <h2 id="practise" className="text-base font-semibold tracking-tight">
-            Practise next
-          </h2>
-          {steps.length ? (
-            <ol className="space-y-4">
-              {steps.map((s, i) => (
-                <li key={s.criterion} className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-3">
-                  <span className="grid size-6 place-items-center rounded-full bg-accent text-xs font-semibold text-accent-foreground tabular-nums">
-                    {i + 1}
-                  </span>
-                  <div className="space-y-1">
-                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <a
-                        href={`#criterion-${s.criterion}`}
-                        onClick={(e) => {
-                          e.preventDefault();
-                          openCriterion(s.criterion);
-                        }}
-                        className="font-medium underline decoration-border underline-offset-4 hover:decoration-primary"
-                      >
-                        {s.name}
-                      </a>
-                      <LevelMark level={s.level} />
-                    </p>
-                    <p className="text-muted-foreground">{s.next_step}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-          ) : (
-            <p className="text-muted-foreground">No criterion is below level 4.</p>
-          )}
-        </section>
-        {left && <div className="mt-auto border-t p-5">{left}</div>}
-      </div>
-      <div className="flex flex-col border-t lg:border-t-0 lg:border-l">
-        <section aria-labelledby="domains" className="space-y-4 p-5">
-          <h2 id="domains" className="text-base font-semibold tracking-tight">
-            Domains
-          </h2>
-          <ul className="space-y-3.5">
-            {domains.map((d) => (
-              <li key={d.id} className="space-y-1.5">
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0">{d.name}</span>
-                  <span className="shrink-0 text-xs whitespace-nowrap tabular-nums">
-                    <span className="font-medium">{d.score ?? "–"}</span>
-                    {d.score !== null && <span className="text-muted-foreground"> / 5</span>}
-                    <span className="text-muted-foreground"> · weight {Math.round(d.weight * 100)}%</span>
-                  </span>
+    <span title={l.label} className={cn("inline-flex", className)}>
+      <Icon strokeWidth={2.5} className={cn("size-4", TEXT[l.tone])} aria-hidden />
+      <span className="sr-only">{l.label}</span>
+    </span>
+  );
+}
+
+/** What to practise and how each Domain scored, side by side in one panel, with an optional strip across the bottom. */
+function Overview({ steps, domains, bottom }: { steps: NextStep[]; domains: Domain[]; bottom?: React.ReactNode }) {
+  return (
+    <Card className="grid gap-0 py-0 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
+      <section aria-labelledby="practise" className="space-y-3 p-4">
+        <h2 id="practise" className="text-md">
+          Practise next
+        </h2>
+        {steps.length ? (
+          <ol className="space-y-3">
+            {steps.map((s, i) => (
+              <li key={s.criterion} className="grid grid-cols-[1.25rem_minmax(0,1fr)] gap-3">
+                <span className="mt-px grid size-5 place-items-center rounded-full bg-accent text-2xs font-medium text-accent-foreground tabular-nums">
+                  {i + 1}
+                </span>
+                <div className="space-y-0.5">
+                  <p className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <a
+                      href={`#criterion-${s.criterion}`}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        openCriterion(s.criterion);
+                      }}
+                      className="font-medium underline decoration-border underline-offset-4 hover:text-primary hover:decoration-primary"
+                    >
+                      {s.name}
+                    </a>
+                    <LevelMark level={s.level} />
+                  </p>
+                  <p className="text-muted-foreground">{s.next_step}</p>
                 </div>
-                <ScoreBar score={d.score} />
               </li>
             ))}
-          </ul>
-        </section>
-      </div>
-      {bottom && <div className="border-t p-5 lg:col-span-2">{bottom}</div>}
+          </ol>
+        ) : (
+          <p className="text-muted-foreground">Nothing below level 4.</p>
+        )}
+      </section>
+      <section aria-labelledby="domains" className="space-y-2 border-t p-4 lg:border-t-0 lg:border-l">
+        <h2 id="domains" className="text-md">
+          Domains
+        </h2>
+        <table className="w-full">
+          <thead>
+            <tr className="caps text-muted-foreground">
+              <th className="pb-1 text-left font-medium">Domain</th>
+              <th className="pb-1 text-right font-medium">Weight</th>
+              <th className="pb-1 text-right font-medium">Score</th>
+            </tr>
+          </thead>
+          <tbody>
+            {domains.map((d) => (
+              <tr key={d.id}>
+                <td className="py-1 pr-3">{d.name}</td>
+                <td className="py-1 text-right text-muted-foreground tabular-nums">{Math.round(d.weight * 100)}%</td>
+                <td className="py-1 pl-4">
+                  <span className="flex items-center justify-end gap-2.5">
+                    <ScoreBar score={d.score} className="w-20" />
+                    <span className="w-7 text-right font-medium tabular-nums">{d.score ?? "–"}</span>
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      {bottom && <div className="border-t lg:col-span-2">{bottom}</div>}
     </Card>
   );
 }
 
-/** The Interview's measured behaviour, as label and number pairs. */
+/** The Interview's measured behaviour, as one strip of numbers. */
 function Measures({ measures }: { measures: InterviewResult["measures"] }) {
+  const shown = MEASURES.filter(
+    ([key]) => typeof measures[key] === "number" && !(key.startsWith("gaze") && measures.gaze_calibrated === false),
+  );
   return (
-    <section aria-labelledby="measured" className="space-y-3">
-      <h3 id="measured" className="font-sans text-xs font-medium text-muted-foreground">
-        Measured in your Recording
+    <section aria-labelledby="measured">
+      <h3 id="measured" className="caps px-4 pt-3 text-muted-foreground">
+        Measured
       </h3>
-      <dl className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-4">
-        {MEASURES.map(([key, label, show]) => {
-          const v = measures[key];
-          if (typeof v !== "number") return null;
-          if (key.startsWith("gaze") && measures.gaze_calibrated === false) return null;
-          return (
-            <div key={key} className="space-y-0.5">
-              <dt className="text-xs text-muted-foreground">{label}</dt>
-              <dd className="font-medium tabular-nums">{show(v)}</dd>
-            </div>
-          );
-        })}
+      <dl className="grid grid-cols-4 lg:grid-cols-8">
+        {shown.map(([key, label, show]) => (
+          <div key={key} className="flex flex-col justify-between gap-1 px-4 pt-1.5 pb-3">
+            <dt className="text-xs text-muted-foreground">{label}</dt>
+            <dd className="text-md font-medium tabular-nums">{show(measures[key] as number)}</dd>
+          </div>
+        ))}
       </dl>
     </section>
   );
@@ -250,14 +258,14 @@ function CheckDots({ checks }: { checks: Row["checks"] }) {
   const looks = checks.map((k) => look(k.status, k.negative));
   const n = (t: Tone) => looks.filter((l) => l.tone === t).length;
   const judged = looks.length - n("none");
-  const summary = `${n("good")} met, ${n("mid")} partly met, ${n("low")} not met, ${n("none")} not observable`;
+  const summary = `${n("good")} met, ${n("mid")} partly met, ${n("low")} not met, ${n("none")} not judged`;
   // Each check is its own icon, so the summary reads without colour too.
   return (
     <span className="flex items-center gap-2" title={summary}>
-      <span className="flex items-center gap-0.5" aria-hidden>
+      <span className="flex items-center" aria-hidden>
         {looks.map((l, i) => {
           const Icon = l.icon;
-          return <Icon key={i} className={cn("size-3.5", TEXT[l.tone])} />;
+          return <Icon key={i} strokeWidth={2.5} className={cn("size-3.5", TEXT[l.tone])} />;
         })}
       </span>
       <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums" aria-hidden>
@@ -267,11 +275,10 @@ function CheckDots({ checks }: { checks: Row["checks"] }) {
     </span>
   );
 }
-const TEXT: Record<Tone, string> = { good: "text-success", mid: "text-warning", low: "text-low", none: "text-muted-foreground/60" };
 
 function EvidenceList({ items, onSeek, times }: { items: Evidence[]; onSeek?: (t: number) => void; times: Times }) {
   return (
-    <ul className="space-y-1.5">
+    <ul className="space-y-1">
       {items.map((e, i) => {
         const time = clock(e.t);
         return (
@@ -289,7 +296,7 @@ function EvidenceList({ items, onSeek, times }: { items: Evidence[]; onSeek?: (t
             ) : (
               <span className="inline-flex h-5 shrink-0 items-center rounded-md border px-1.5 font-mono tabular-nums">{time}</span>
             )}
-            <span className="mt-0.5 w-16 shrink-0 text-muted-foreground">{WHO[e.speaker]}</span>
+            <span className="mt-0.5 w-14 shrink-0 text-muted-foreground">{WHO[e.speaker]}</span>
             <span className="mt-0.5 min-w-0">{e.speaker === "event" ? plain(e.quote, times) : `"${e.quote}"`}</span>
           </li>
         );
@@ -321,21 +328,21 @@ function Anchor({ level, text }: { level: number | null; text: string }) {
   );
 }
 
-const COLS = "grid-cols-[4.5rem_minmax(0,1fr)] sm:grid-cols-[7.5rem_minmax(0,1fr)]";
+const COLS = "grid-cols-[2.5rem_minmax(0,1fr)]";
 
 function CheckItem({ k, onSeek, times }: { k: Row["checks"][number]; onSeek?: (t: number) => void; times: Times }) {
   const l = look(k.status, k.negative);
+  // A check to avoid, or one that could not be judged, says so in words: its mark alone reads the wrong way.
+  const tag = k.negative ? (AVOID[k.status] ? l.label : "To avoid") : l.tone === "none" ? l.label : null;
   const unit = unitLabel(k.unit);
   const evidence = (k.evidence ?? []).slice(0, 4).sort((a, b) => a.t - b.t);
   return (
-    <li className={cn("grid gap-x-4 gap-y-1.5", COLS)}>
-      <Pill tone={l.tone} icon={l.icon} className="justify-self-start">
-        {l.label}
-      </Pill>
-      <div className="min-w-0 space-y-2">
+    <li className={cn("grid gap-x-3", COLS)}>
+      <StatusIcon l={l} className="mt-0.5 justify-self-end" />
+      <div className="min-w-0 space-y-1.5">
         <p>
           {k.text}
-          {k.negative && <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">To avoid</span>}
+          {tag && <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">{tag}</span>}
           {unit && <span className="ml-2 text-xs whitespace-nowrap text-muted-foreground">{unit}</span>}
         </p>
         {evidence.length > 0 && <EvidenceList items={evidence} onSeek={onSeek} times={times} />}
@@ -354,18 +361,18 @@ function CriterionRow({ r, onSeek, times }: { r: Row; onSeek?: (t: number) => vo
   const more = r.checks.length > 0 || !!r.anchor;
   // Every row has the same four slots, so Levels, names and check summaries line up down the list.
   const head = (
-    <div className="grid grid-cols-[4.5rem_minmax(0,1fr)_auto_1rem] items-center gap-x-4 px-5 py-3 sm:grid-cols-[7.5rem_minmax(0,1fr)_9rem_1rem]">
-      <LevelMark level={r.level} empty={r.state === "not_applicable" ? "Not applicable" : "Insufficient evidence"} />
+    <div className="grid grid-cols-[2.5rem_minmax(0,1fr)_auto_1rem] items-center gap-x-3 px-4 py-2 sm:grid-cols-[2.5rem_minmax(0,1fr)_9rem_1rem]">
+      <span>{r.level !== null && <LevelMark level={r.level} />}</span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-medium">{r.name}</span>
         {r.safety && <Pill tone="none">Safety</Pill>}
         {r.beta && <Pill tone="none">Beta</Pill>}
       </span>
       <span className="hidden justify-self-end sm:block">
-        {r.checks.length > 0 ? (
-          <CheckDots checks={r.checks} />
+        {r.level === null ? (
+          <span className="text-xs text-muted-foreground">{r.state === "not_applicable" ? "Not applicable" : "Not enough evidence"}</span>
         ) : (
-          r.rule && <span className="text-xs text-muted-foreground">Scored by rule</span>
+          r.checks.length > 0 && <CheckDots checks={r.checks} />
         )}
       </span>
       <span>
@@ -376,31 +383,24 @@ function CriterionRow({ r, onSeek, times }: { r: Row; onSeek?: (t: number) => vo
   if (!more) return <li>{head}</li>;
   return (
     <li>
-      <details id={`criterion-${r.id}`} className="group scroll-mt-40">
+      <details id={`criterion-${r.id}`} className="group scroll-mt-32">
         <summary className="cursor-pointer list-none outline-none hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-inset [&::-webkit-details-marker]:hidden">
           {head}
         </summary>
-        <div className="space-y-4 px-5 pt-1 pb-5">
+        <div className="space-y-3 px-4 pt-1 pb-4">
           {r.anchor && (
-            <div className={cn("grid gap-x-4", COLS)}>
+            <div className={cn("grid gap-x-3", COLS)}>
               <div className="col-start-2">
                 <Anchor level={r.level} text={r.anchor} />
               </div>
             </div>
           )}
           {r.checks.length > 0 && (
-            <ul className="space-y-4">
+            <ul className="space-y-3">
               {r.checks.map((k, i) => (
                 <CheckItem key={`${k.id}-${k.unit ?? i}`} k={k} onSeek={onSeek} times={times} />
               ))}
             </ul>
-          )}
-          {r.nextStep && r.level !== null && r.level < 5 && (
-            <div className={cn("grid gap-x-4", COLS)}>
-              <p className="col-start-2 rounded-md bg-accent px-3 py-2 text-accent-foreground">
-                <span className="font-medium">Next step:</span> {r.nextStep}
-              </p>
-            </div>
           )}
         </div>
       </details>
@@ -416,14 +416,14 @@ function Criteria({ title, domains, rows, onSeek, times }: {
   times: Times;
 }) {
   return (
-    <Section title={title} description="Open a criterion to see its checks, what was said and what its level means.">
-      <div className="-mx-5 -mb-5 border-t">
+    <Section title={title}>
+      <div className="-mx-4 -mb-4 border-t">
         {domains.map((d) => {
           const items = rows.filter((r) => r.domain === d.id);
           if (!items.length) return null;
           return (
             <section key={d.id} aria-label={d.name}>
-              <h3 className="flex items-baseline justify-between gap-3 border-b bg-muted/60 px-5 py-2 font-sans text-xs font-medium text-muted-foreground">
+              <h3 className="caps flex items-baseline justify-between gap-3 border-b bg-muted/60 px-4 py-1.5 text-muted-foreground">
                 <span>{d.name}</span>
                 <span className="tabular-nums">{d.score === null ? "Not scored" : `${d.score} / 5`}</span>
               </h3>
@@ -485,17 +485,16 @@ function InterviewTab({ session, r }: { session: SessionDetail; r: InterviewResu
         anchor: c.anchor,
         beta: c.beta,
         safety: c.safety_critical,
-        nextStep: c.next_step,
         checks: c.checks,
       }))
     : r.criteria.map((c) => ({ ...c, anchor: null, checks: [] }));
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {r.gates.map((g) => (
         <Alert key={g.check} variant="destructive">
           <TriangleAlertIcon aria-hidden />
-          <AlertTitle>Safety gate: grade capped at {g.cap}</AlertTitle>
+          <AlertTitle>Capped at {g.cap}</AlertTitle>
           <AlertDescription>{g.reason}</AlertDescription>
         </Alert>
       ))}
@@ -506,31 +505,23 @@ function InterviewTab({ session, r }: { session: SessionDetail; r: InterviewResu
           <AlertDescription>{r.quality.map((q) => capitalise(q.replaceAll("_", " "))).join(" · ")}</AlertDescription>
         </Alert>
       )}
-      <Overview steps={r.priorities} domains={r.domains} left={<Measures measures={r.measures} />} />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <Overview steps={r.priorities} domains={r.domains} bottom={<Measures measures={r.measures} />} />
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-3">
           {detailError && (
             <Alert>
               <TriangleAlertIcon aria-hidden />
-              <AlertTitle>The checks behind each level could not be loaded</AlertTitle>
+              <AlertTitle>Checks could not be loaded</AlertTitle>
               <AlertDescription>
                 <a href={reportUrl(session.id)} target="_blank" rel="noreferrer">
-                  Open the Interview report on its own page
+                  Open the Interview report
                 </a>
               </AlertDescription>
             </Alert>
           )}
-          <Criteria title="Interview criteria" domains={r.domains} rows={rows} onSeek={video ? seek : undefined} times={times} />
+          <Criteria title="Interview" domains={r.domains} rows={rows} onSeek={video ? seek : undefined} times={times} />
         </div>
-        <Section
-          title="Recording"
-          description={
-            video
-              ? "Evidence buttons play it from that moment. It opens with the 12-second calibration, so it runs longer than the Interview."
-              : undefined
-          }
-          className="order-first lg:sticky lg:top-40 lg:order-none"
-        >
+        <Section title="Recording" className="order-first lg:sticky lg:top-[8.25rem] lg:order-none">
           {video ? (
             <video
               ref={player}
@@ -542,39 +533,11 @@ function InterviewTab({ session, r }: { session: SessionDetail; r: InterviewResu
               className="aspect-video w-full rounded-lg bg-foreground object-contain"
             />
           ) : (
-            <p className="text-muted-foreground">The Recording is not available.</p>
+            <p className="text-muted-foreground">Not available.</p>
           )}
         </Section>
       </div>
     </div>
-  );
-}
-
-/** The four counts behind "what your note missed", each a link to its table. */
-function Missed({ r }: { r: RecordResult }) {
-  const missing = r.facts.filter((f) => f.status === "absent");
-  const cells: [string, number, string][] = [
-    ["Facts never asked about", missing.filter((f) => !f.asked).length, "#coverage"],
-    ["Asked about, not recorded", missing.filter((f) => f.asked).length, "#coverage"],
-    ["ICD-10 ticks to fix", r.icd10.rows.filter((x) => x.status !== "correct").length, "#icd10"],
-    ["Risk items missing", r.risk.items.filter((x) => !x.met).length, "#risk"],
-  ];
-  return (
-    <section aria-labelledby="missed" className="space-y-3">
-      <h3 id="missed" className="font-sans text-xs font-medium text-muted-foreground">
-        What your note missed
-      </h3>
-      <ul className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {cells.map(([label, n, href]) => (
-          <li key={label}>
-            <a href={href} className="block h-full rounded-lg border px-3 py-2.5 outline-none hover:bg-muted/50 focus-visible:ring-3 focus-visible:ring-ring/50">
-              <span className={cn("block font-heading text-xl font-semibold tabular-nums", n ? "text-low" : "text-success")}>{n}</span>
-              <span className="text-xs text-muted-foreground">{label}</span>
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
   );
 }
 
@@ -592,11 +555,10 @@ function Coverage({ facts }: { facts: RecordResult["facts"] }) {
   return (
     <Section
       id="coverage"
-      className="scroll-mt-40"
-      title="Facts the note should record"
-      description="What the Patient could tell you, whether you asked about it, and whether your note records it."
+      className="scroll-mt-32"
+      title="Facts"
       action={
-        <div role="group" aria-label="Show facts" className="inline-flex rounded-lg border bg-card p-0.5">
+        <div role="group" aria-label="Show facts" className="inline-flex rounded-lg bg-muted p-0.5">
           {filters.map(([value, label]) => (
             <button
               key={value}
@@ -604,8 +566,8 @@ function Coverage({ facts }: { facts: RecordResult["facts"] }) {
               aria-pressed={show === value}
               onClick={() => setShow(value)}
               className={cn(
-                "h-7 rounded-md px-2.5 text-xs font-medium whitespace-nowrap tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                show === value ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
+                "h-6 rounded-md px-2.5 text-xs font-medium whitespace-nowrap tabular-nums outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                show === value ? "bg-card text-foreground shadow-xs ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
               )}
             >
               {label} {count(value)}
@@ -614,29 +576,27 @@ function Coverage({ facts }: { facts: RecordResult["facts"] }) {
         </div>
       }
     >
-      <div className="-mx-5 -mb-5 border-t">
+      <div className="-mx-4 -mb-4 border-t">
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-5">Fact</TableHead>
+              <TableHead className="pl-4">Fact</TableHead>
               <TableHead>Asked</TableHead>
               <TableHead>In your note</TableHead>
-              <TableHead className="pr-5">Your words</TableHead>
+              <TableHead className="pr-4">Your words</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {list.map((f) => (
               <TableRow key={f.id}>
-                <TableCell className="min-w-72 py-3 pl-5 align-top whitespace-normal">{f.text}</TableCell>
-                <TableCell className="py-3 align-top">
-                  <YesNo yes={f.asked} />
+                <TableCell className="min-w-72 pl-4 align-top whitespace-normal">{f.text}</TableCell>
+                <TableCell className="align-top">
+                  <Tick yes={f.asked} />
                 </TableCell>
-                <TableCell className="py-3 align-top">
-                  <Pill tone={FACT[f.status].tone} icon={FACT[f.status].icon}>
-                    {FACT[f.status].label}
-                  </Pill>
+                <TableCell className="align-top">
+                  <StatusIcon l={FACT[f.status]} />
                 </TableCell>
-                <TableCell className="min-w-56 py-3 pr-5 align-top whitespace-normal text-muted-foreground italic">
+                <TableCell className="min-w-56 pr-4 align-top whitespace-normal text-muted-foreground italic">
                   {f.quote || <span className="not-italic">–</span>}
                 </TableCell>
               </TableRow>
@@ -650,35 +610,33 @@ function Coverage({ facts }: { facts: RecordResult["facts"] }) {
 
 function Icd10({ icd }: { icd: RecordResult["icd10"] }) {
   return (
-    <Section id="icd10" className="scroll-mt-40" title="ICD-10 checklist">
-      <div className="-mx-5 border-y">
+    <Section id="icd10" className="scroll-mt-32" title="ICD-10 checklist">
+      <div className="-mx-4 border-y">
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="pl-5">Symptom</TableHead>
-              <TableHead>Patient has it</TableHead>
-              <TableHead>You ticked</TableHead>
+              <TableHead className="pl-4">Symptom</TableHead>
+              <TableHead>Exist</TableHead>
+              <TableHead>Ticked</TableHead>
               <TableHead>Asked</TableHead>
-              <TableHead className="pr-5">Result</TableHead>
+              <TableHead className="pr-4">Result</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {icd.rows.map((row) => (
               <TableRow key={row.symptom}>
-                <TableCell className="min-w-52 pl-5 whitespace-normal">{row.label}</TableCell>
+                <TableCell className="min-w-52 pl-4 whitespace-normal">{row.label}</TableCell>
                 <TableCell>
-                  <YesNo yes={row.present} />
+                  <Tick yes={row.present} />
                 </TableCell>
                 <TableCell>
-                  <YesNo yes={row.ticked} />
+                  <Tick yes={row.ticked} />
                 </TableCell>
                 <TableCell>
-                  <YesNo yes={row.asked} />
+                  <Tick yes={row.asked} />
                 </TableCell>
-                <TableCell className="pr-5">
-                  <Pill tone={SYMPTOM[row.status].tone} icon={SYMPTOM[row.status].icon}>
-                    {SYMPTOM[row.status].label}
-                  </Pill>
+                <TableCell className="pr-4">
+                  <StatusIcon l={SYMPTOM[row.status]} />
                 </TableCell>
               </TableRow>
             ))}
@@ -701,12 +659,12 @@ function Icd10({ icd }: { icd: RecordResult["icd10"] }) {
             </span>,
           ],
           [
-            "Code your ticks support",
+            "Ticks suggest",
             <span key="t" className="inline-flex flex-wrap items-center gap-2">
               <span className="font-mono">{icd.implied_code ?? "None"}</span>
               {icd.code && !icd.code_consistent && (
                 <Pill tone="low" icon={TriangleAlertIcon}>
-                  Does not match your code
+                  Doesn&apos;t match
                 </Pill>
               )}
             </span>,
@@ -728,25 +686,20 @@ function Icd10({ icd }: { icd: RecordResult["icd10"] }) {
 
 function Risk({ risk }: { risk: RecordResult["risk"] }) {
   return (
-    <Section id="risk" className="scroll-mt-40" title="Risk assessment">
-      <ul className="space-y-2">
+    <Section id="risk" className="scroll-mt-32" title="Risk assessment">
+      <ul className="space-y-1.5">
         {risk.items.map((i) => (
           <li key={i.text} className="flex items-start gap-2">
-            {i.met ? (
-              <CheckIcon className="mt-0.5 size-4 shrink-0 text-success" aria-hidden />
-            ) : (
-              <XIcon className="mt-0.5 size-4 shrink-0 text-low" aria-hidden />
-            )}
-            <span className="sr-only">{i.met ? "Done:" : "Missing:"}</span>
+            <StatusIcon l={i.met ? CHECK.present : CHECK.absent} className="mt-0.5" />
             {i.text}
           </li>
         ))}
       </ul>
       <Details
-        className="border-t pt-4"
+        className="border-t pt-3"
         rows={[
-          ["Your overall rating", risk.overall ? capitalise(risk.overall) : "Not rated"],
-          ["Accepted here", risk.accepted_overall.map(capitalise).join(" or ")],
+          ["Your rating", risk.overall ? capitalise(risk.overall) : "None"],
+          ["Accepted", risk.accepted_overall.map(capitalise).join(" or ")],
         ]}
       />
     </Section>
@@ -756,26 +709,26 @@ function Risk({ risk }: { risk: RecordResult["risk"] }) {
 const NO_TIMES: Times = new Map();
 
 function RecordTab({ r }: { r: RecordResult }) {
-  const rows: Row[] = r.criteria.map((c) => ({ ...c, rule: c.kind === "rule", nextStep: null }));
+  const rows: Row[] = r.criteria;
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {r.capped && (
         <Alert variant="destructive">
           <TriangleAlertIcon aria-hidden />
-          <AlertTitle>Grade capped at D</AlertTitle>
+          <AlertTitle>Capped at D</AlertTitle>
           <AlertDescription>{r.cap_reason}</AlertDescription>
         </Alert>
       )}
-      <Overview steps={r.next_steps} domains={r.domains} bottom={<Missed r={r} />} />
+      <Overview steps={r.next_steps} domains={r.domains} />
       <Coverage facts={r.facts} />
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <Icd10 icd={r.icd10} />
         <Risk risk={r.risk} />
       </div>
-      <Criteria title="Assessment note criteria" domains={r.domains} rows={rows} times={NO_TIMES} />
+      <Criteria title="Assessment" domains={r.domains} rows={rows} times={NO_TIMES} />
       {r.errors.length > 0 && (
-        <Section title="Statements that do not match the Interview">
-          <ul className="space-y-4">
+        <Section title="Doesn't match the Interview">
+          <ul className="space-y-3">
             {r.errors.map((e, i) => (
               <li key={i} className="space-y-1">
                 <p className="border-l-2 border-low/40 pl-3 italic">{e.quote}</p>
@@ -790,38 +743,30 @@ function RecordTab({ r }: { r: RecordResult }) {
 }
 
 /** A Grade that is also the switch for the feedback below it. */
-function GradeTab({ value, label, grade, overall, note, warning, active }: {
+function GradeTab({ value, label, grade, overall, warning }: {
   value: string;
   label: string;
   grade: string | null;
   overall: number | null;
-  note: string;
   warning?: string | null;
-  active: boolean;
 }) {
   return (
     <TabsTrigger
       value={value}
-      className="h-auto items-center justify-start gap-3 rounded-xl border-transparent bg-muted/70 px-3 py-2.5 text-left whitespace-normal text-foreground transition-[border-color,box-shadow,background-color] hover:bg-muted hover:text-foreground data-active:border-primary data-active:bg-card data-active:shadow-sm data-active:ring-1 data-active:ring-primary sm:px-4"
+      className="h-11 min-w-72 flex-none justify-start gap-3 rounded-lg border-transparent bg-muted px-2 text-left text-muted-foreground transition-[box-shadow,background-color] hover:bg-card hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-sm data-active:ring-1 data-active:ring-primary"
     >
-      <Grade grade={grade} className="size-10 rounded-lg text-lg" />
-      <span className="min-w-0 flex-1">
-        <span className="flex flex-wrap items-center gap-x-2">
-          <span className="font-heading text-md font-semibold">{label}</span>
-          {warning && (
-            <Pill tone="low" icon={TriangleAlertIcon}>
-              {warning}
-            </Pill>
-          )}
-        </span>
-        <span className="hidden text-xs font-normal text-muted-foreground sm:block">{note}</span>
+      <Grade grade={grade} className="size-8 text-base" />
+      <span className="flex min-w-0 flex-1 items-center gap-2 text-md font-medium">
+        {label}
+        {warning && (
+          <Pill tone="low" icon={TriangleAlertIcon}>
+            {warning}
+          </Pill>
+        )}
       </span>
-      <span className="text-right font-normal whitespace-nowrap">
-        <span className="font-heading text-xl font-semibold tabular-nums">{overall === null ? "–" : overall.toFixed(2)}</span>
+      <span className="pr-1 font-normal whitespace-nowrap">
+        <span className="font-heading text-lg font-medium tabular-nums">{overall === null ? "–" : overall.toFixed(2)}</span>
         <span className="text-xs text-muted-foreground"> / 5</span>
-        <span className={cn("hidden text-xs sm:block", active ? "font-medium text-primary" : "text-muted-foreground")}>
-          {active ? "Shown below" : "Show"}
-        </span>
       </span>
     </TabsTrigger>
   );
@@ -832,8 +777,6 @@ export function Report({ session }: { session: SessionDetail }) {
   const iv = interview && !isFailed(interview) ? interview : null;
   const rc = record && !isFailed(record) ? record : null;
   const [tab, setTab] = useState("interview");
-  const scored = iv?.criteria.filter((c) => c.level !== null).length ?? 0;
-  const recorded = rc?.facts.filter((f) => f.status === "documented").length ?? 0;
   return (
     <>
       <SessionHeader c={session.case} stage="report">
@@ -842,34 +785,28 @@ export function Report({ session }: { session: SessionDetail }) {
           Dashboard
         </Link>
       </SessionHeader>
-      <main className="mx-auto w-full max-w-6xl space-y-4 px-4 py-8 sm:px-6">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Report</h1>
-          <p className="text-muted-foreground">
-            {session.case.title} · {formatDateTime(session.created_at)}
-          </p>
-        </div>
-        <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-6">
-          <TabsList className="sticky top-14 z-20 -mx-4 grid h-auto w-auto grid-cols-2 gap-3 rounded-none bg-background/95 px-4 py-3 backdrop-blur group-data-horizontal/tabs:h-auto sm:-mx-6 sm:px-6">
-            <GradeTab
-              value="interview"
-              label="Interview"
-              active={tab === "interview"}
-              grade={iv?.grade ?? null}
-              overall={iv?.overall ?? null}
-              note={iv ? `${iv.priorities.length} to practise · ${scored} of ${iv.criteria.length} criteria scored` : "Not graded"}
-              warning={iv?.gates.length ? `Capped at ${iv.gates[0].cap}` : null}
-            />
-            <GradeTab
-              value="record"
-              label="Assessment note"
-              active={tab === "record"}
-              grade={rc?.grade ?? null}
-              overall={rc?.overall ?? null}
-              note={rc ? `${rc.next_steps.length} to practise · ${recorded} of ${rc.facts.length} expected facts recorded` : "Not graded"}
-              warning={rc?.capped ? "Capped at D" : null}
-            />
-          </TabsList>
+      <Page className="pt-0">
+        <h1 className="sr-only">Report</h1>
+        <Tabs value={tab} onValueChange={(v) => setTab(String(v))} className="gap-4">
+          <div className="sticky top-12 z-20 -mx-6 flex items-center gap-4 border-b bg-background px-6 py-2.5">
+            <TabsList className="h-auto gap-2 bg-transparent p-0 group-data-horizontal/tabs:h-auto">
+              <GradeTab
+                value="interview"
+                label="Interview"
+                grade={iv?.grade ?? null}
+                overall={iv?.overall ?? null}
+                warning={iv?.gates.length ? `Capped at ${iv.gates[0].cap}` : null}
+              />
+              <GradeTab
+                value="record"
+                label="Assessment note"
+                grade={rc?.grade ?? null}
+                overall={rc?.overall ?? null}
+                warning={rc?.capped ? "Capped at D" : null}
+              />
+            </TabsList>
+            <p className="ml-auto text-muted-foreground tabular-nums">{formatDateTime(session.created_at)}</p>
+          </div>
           <TabsContent value="interview" className="animate-in duration-200 fade-in-0 motion-reduce:animate-none">
             {iv ? <InterviewTab session={session} r={iv} /> : <NotGraded what="The Interview" r={interview as Failed} />}
           </TabsContent>
@@ -877,11 +814,7 @@ export function Report({ session }: { session: SessionDetail }) {
             {rc ? <RecordTab r={rc} /> : <NotGraded what="The note" r={record as Failed} />}
           </TabsContent>
         </Tabs>
-        <p className="border-t pt-4 text-xs text-muted-foreground">
-          Formative feedback on what you said and did, and when. It never describes feelings. Beta criteria are measured
-          automatically and not yet checked against expert raters.
-        </p>
-      </main>
+      </Page>
     </>
   );
 }

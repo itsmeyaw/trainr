@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRightIcon, CheckIcon, ChevronDownIcon } from "lucide-react";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { SessionHeader } from "@/components/app-header";
@@ -82,7 +82,7 @@ function TextField({ id, label, hint, short, value, onChange }: {
   onChange: (v: string) => void;
 }) {
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1">
       <Label htmlFor={id} className="leading-snug">
         {label}
       </Label>
@@ -91,7 +91,7 @@ function TextField({ id, label, hint, short, value, onChange }: {
         value={value ?? ""}
         placeholder={hint}
         onChange={(e) => onChange(e.target.value)}
-        className={cn("bg-card", short ? "min-h-9" : "min-h-20")}
+        className={cn("bg-card", short ? "min-h-8" : "min-h-16")}
       />
     </div>
   );
@@ -106,17 +106,17 @@ function SymptomTicks({ legend, fields, ticked, onChange }: {
   const n = fields.filter((f) => ticked[f.key]).length;
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-2 flex w-full items-baseline justify-between gap-3 font-medium">
+      <legend className="mb-1.5 flex w-full items-baseline justify-between gap-3 font-medium">
         {legend}
         <span className="text-xs font-normal text-muted-foreground tabular-nums">
-          {n} of {fields.length} ticked
+          {n}/{fields.length}
         </span>
       </legend>
       <div className="grid gap-2 sm:grid-cols-2">
         {fields.map((f) => (
           <Label
             key={f.key}
-            className="min-h-11 rounded-lg border bg-card px-3 py-2.5 leading-snug font-normal has-data-checked:border-primary/40 has-data-checked:bg-accent"
+            className="min-h-9 rounded-lg border bg-card px-3 py-2 leading-snug font-normal has-data-checked:border-primary/40 has-data-checked:bg-accent"
           >
             <Checkbox checked={!!ticked[f.key]} onCheckedChange={(on) => onChange(f.key, on)} />
             {f.label}
@@ -128,17 +128,17 @@ function SymptomTicks({ legend, fields, ticked, onChange }: {
 }
 
 /** A chart panel that is closed by default. It is for checking, not for reading while writing. */
-function ChartFold({ title, line, children }: { title: string; line: string; children: React.ReactNode }) {
+function ChartFold({ title, line, children }: { title: string; line: React.ReactNode; children: React.ReactNode }) {
   return (
     <details className="group rounded-xl border bg-card">
-      <summary className="cursor-pointer list-none rounded-xl p-4 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-        <span className="flex items-center justify-between gap-3 text-sm font-semibold">
+      <summary className="cursor-pointer list-none rounded-xl px-3 py-2.5 outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
+        <span className="flex items-center justify-between gap-3 font-medium">
           {title}
           <ChevronDownIcon className="size-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden />
         </span>
         <span className="mt-0.5 block text-xs text-muted-foreground">{line}</span>
       </summary>
-      <div className="px-4 pb-4">{children}</div>
+      <div className="px-3 pb-3">{children}</div>
     </details>
   );
 }
@@ -191,7 +191,7 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
   const left = useCountdown(
     ended ? parseUtc(ended) + c.door_note.note_minutes * 60_000 : null,
     () => void submit(),
-    () => toast.warning("Two minutes left. Your note is submitted automatically at 0:00."),
+    () => toast.warning("2 minutes left. The note submits itself at 0:00."),
   );
 
   // History and the mental state come first, then risk and the ICD-10 checklist, so the diagnosis and plan come last.
@@ -199,6 +199,7 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
   const assessment = groups.find((g) => g.group === "Assessment");
   const count = (fields: Field[], values: Record<string, string>) => fields.filter((f) => filled(values[f.key])).length;
   const ticks = Object.values(icd.symptoms ?? {}).filter(Boolean).length;
+  const symptoms = template ? template.icd10.core.length + template.icd10.other.length : 0;
   const ofGroup = (id: string, g: NoteTemplate["sections"][number]): Part => ({
     id,
     title: g.group,
@@ -209,13 +210,13 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
   const parts: Part[] = template
     ? [
         ...groups.filter((g) => g !== assessment).map((g, i) => ofGroup(i === 0 ? "history" : `group-${i}`, g)),
-        { id: "risk", title: "Risk assessment", done: count(template.risk, risk) + (risk.overall ? 1 : 0), total: template.risk.length + 1 },
+        { id: "risk", title: "Risk", done: count(template.risk, risk) + (risk.overall ? 1 : 0), total: template.risk.length + 1 },
         {
           id: "icd10",
-          title: "ICD-10 depressive episode checklist",
+          title: "ICD-10 checklist",
           done: filled(icd.code) ? 1 : 0,
           total: 1,
-          summary: `${ticks} ${ticks === 1 ? "symptom" : "symptoms"} ticked${filled(icd.code) ? ` · ${icd.code}` : ""}`,
+          summary: `${ticks} ticked${filled(icd.code) ? ` · ${icd.code}` : ""}`,
         },
         ...(assessment ? [ofGroup("assessment", assessment)] : []),
       ]
@@ -242,10 +243,10 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
     const current = parts[at];
     if (current.id === "risk")
       return (
-        <div className="space-y-6">
+        <div className="space-y-5">
           <div className="divide-y rounded-xl border bg-card">
             {template.risk.map((f) => (
-              <div key={f.key} className="grid gap-2 p-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
+              <div key={f.key} className="grid gap-2 px-3 py-2.5 sm:grid-cols-[12rem_minmax(0,1fr)] sm:gap-4">
                 <Label htmlFor={`risk-${f.key}`} className="leading-snug sm:pt-2">
                   {noBreak(f.label)}
                 </Label>
@@ -260,12 +261,12 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
             ))}
           </div>
           <fieldset className="space-y-2">
-            <legend className="mb-2 font-medium">Overall risk</legend>
-            <div className="inline-flex rounded-lg border bg-card p-0.5">
+            <legend className="mb-1.5 font-medium">Overall risk</legend>
+            <div className="inline-flex rounded-lg bg-muted p-0.5">
               {template.risk_levels.map((l) => (
                 <label
                   key={l}
-                  className="grid h-8 min-w-24 cursor-pointer place-items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground has-checked:bg-primary has-checked:text-primary-foreground has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
+                  className="grid h-7 min-w-20 cursor-pointer place-items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:text-foreground has-checked:bg-card has-checked:text-foreground has-checked:shadow-xs has-checked:ring-1 has-checked:ring-border has-focus-visible:ring-3 has-focus-visible:ring-ring/50"
                 >
                   <input
                     type="radio"
@@ -284,8 +285,8 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
       );
     if (current.id === "icd10")
       return (
-        <div className="space-y-6">
-          <Label className="min-h-11 rounded-lg border bg-card px-3 py-2.5 font-normal has-data-checked:border-primary/40 has-data-checked:bg-accent">
+        <div className="space-y-5">
+          <Label className="min-h-9 rounded-lg border bg-card px-3 py-2 font-normal has-data-checked:border-primary/40 has-data-checked:bg-accent">
             <Checkbox
               checked={!!icd.duration_2_weeks}
               onCheckedChange={(on) => update({ ...note, icd10: { ...icd, duration_2_weeks: on } })}
@@ -304,11 +305,11 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
             ticked={icd.symptoms ?? {}}
             onChange={(k, on) => update({ ...note, icd10: { ...icd, symptoms: { ...icd.symptoms, [k]: on } } })}
           />
-          <div className="space-y-1.5">
+          <div className="space-y-1">
             <Label htmlFor="icd10-code">ICD-10 code</Label>
             <Input
               id="icd10-code"
-              className="w-48 bg-card font-mono"
+              className="w-40 bg-card font-mono"
               value={icd.code ?? ""}
               onChange={(e) => update({ ...note, icd10: { ...icd, code: e.target.value } })}
             />
@@ -323,19 +324,19 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
         ["Other", fields.filter((f) => !listed.has(f.key))],
       ];
       return (
-        <div className="space-y-8">
+        <div className="space-y-6">
           {blocks
             .filter(([, block]) => block.length)
             .map(([title, block]) => (
-              <section key={title} className="space-y-4">
-                <h3 className="border-b pb-2 text-sm font-semibold">{title}</h3>
+              <section key={title} className="space-y-3">
+                <h3 className="caps border-b pb-1.5 text-muted-foreground">{title}</h3>
                 {fieldsOf(block)}
               </section>
             ))}
         </div>
       );
     }
-    return <div className={cn("grid gap-4", current.id !== "assessment" && "md:grid-cols-2")}>{fieldsOf(fields)}</div>;
+    return <div className={cn("grid gap-3", current.id !== "assessment" && "md:grid-cols-2")}>{fieldsOf(fields)}</div>;
   };
 
   return (
@@ -343,7 +344,7 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
       <SessionHeader
         c={c}
         stage="note"
-        guard={`Leave the assessment note? What you wrote is saved, but the ${c.door_note.note_minutes}-minute timer keeps running.`}
+        guard="Leave the note? It is saved, but the timer keeps running."
       >
         <span
           title={SAVE_LABEL[autosave.state]}
@@ -364,7 +365,7 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
             <AlertDialogHeader>
               <AlertDialogTitle>Submit your note?</AlertDialogTitle>
               <AlertDialogDescription>
-                You cannot change it afterwards. Grading of your Interview and your note starts straight away.
+                You can&apos;t change it afterwards. Grading starts straight away.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <ul className="divide-y rounded-lg border text-sm">
@@ -372,7 +373,7 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
                 <li key={p.id} className="flex items-center justify-between gap-3 px-3 py-2">
                   <span>{p.title}</span>
                   <span className={cn("tabular-nums", p.done < p.total && "text-muted-foreground")}>
-                    {p.summary ?? `${p.done} of ${p.total} filled`}
+                    {p.summary ?? `${p.done}/${p.total}`}
                   </span>
                 </li>
               ))}
@@ -387,10 +388,10 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
         </AlertDialog>
       </SessionHeader>
 
-      <div className="mx-auto grid w-full max-w-[90rem] grid-cols-[minmax(0,1fr)] items-start gap-6 px-4 py-6 sm:px-6 lg:grid-cols-[12.5rem_minmax(0,1fr)] xl:grid-cols-[12.5rem_minmax(0,1fr)_20rem]">
-        <nav aria-label="Note sections" className="min-w-0 lg:sticky lg:top-20">
-          <h1 className="mb-3 font-heading text-lg font-semibold tracking-tight">Assessment note</h1>
-          <ol className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:overflow-visible lg:pb-0">
+      <div className="grid w-full flex-1 grid-cols-[minmax(0,1fr)] items-start gap-5 px-6 py-5 lg:grid-cols-[16.5rem_minmax(0,1fr)] xl:grid-cols-[16.5rem_minmax(0,1fr)_20rem]">
+        <nav aria-label="Note sections" className="min-w-0 lg:sticky lg:top-17">
+          <h1 className="sr-only">Assessment note</h1>
+          <ol className="flex gap-1 overflow-x-auto pb-1 lg:flex-col lg:gap-0.5 lg:overflow-visible lg:pb-0">
             {parts.map((p, i) => (
               <li key={p.id} className="shrink-0">
                 <button
@@ -398,23 +399,21 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
                   aria-current={i === at ? "step" : undefined}
                   onClick={() => setPart(p.id)}
                   className={cn(
-                    "flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                    i === at ? "bg-card font-medium shadow-xs ring-1 ring-foreground/10" : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
+                    "flex w-full items-center gap-2.5 rounded-lg px-2.5 py-1.5 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                    i === at ? "bg-card font-medium shadow-xs ring-1 ring-border" : "text-muted-foreground hover:bg-card/70 hover:text-foreground",
                   )}
                 >
                   <span
                     className={cn(
-                      "grid size-5 shrink-0 place-items-center rounded-full text-xs tabular-nums",
-                      p.done === p.total ? "bg-primary text-primary-foreground" : "border",
+                      "grid size-[18px] shrink-0 place-items-center rounded-full text-2xs tabular-nums",
+                      p.done === p.total ? "bg-done text-done-foreground" : "border",
                     )}
                   >
                     {p.done === p.total ? <CheckIcon className="size-3" aria-hidden /> : i + 1}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block whitespace-nowrap lg:whitespace-normal">{p.title}</span>
-                    <span className="hidden text-xs font-normal text-muted-foreground tabular-nums lg:block">
-                      {p.summary ?? `${p.done} of ${p.total} filled`}
-                    </span>
+                  <span className="min-w-0 flex-1 whitespace-nowrap lg:whitespace-normal">{p.title}</span>
+                  <span className="hidden text-xs font-normal text-muted-foreground tabular-nums lg:block">
+                    {p.id === "icd10" ? `${ticks}/${symptoms}` : `${p.done}/${p.total}`}
                   </span>
                 </button>
               </li>
@@ -422,28 +421,23 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
           </ol>
         </nav>
 
-        <main className="min-w-0 space-y-6">
+        <main className="min-w-0 space-y-4">
           {!template ? (
-            <p className="text-muted-foreground">Loading the note form…</p>
+            <p className="text-muted-foreground">Loading…</p>
           ) : (
             <>
-              <div className="flex flex-wrap items-baseline justify-between gap-3">
-                <h2 className="text-xl font-semibold tracking-tight">{parts[at].title}</h2>
-                <span className="text-muted-foreground tabular-nums">
-                  Section {at + 1} of {parts.length}
-                </span>
-              </div>
+              <h2 className="text-lg">{parts[at].title}</h2>
               <div key={parts[at].id} className="animate-in duration-200 fade-in-0 motion-reduce:animate-none">
                 {body()}
               </div>
-              <div className="flex items-center justify-between gap-3 border-t pt-4">
+              <div className="flex items-center justify-between gap-3 border-t pt-3">
                 <span className="text-xs text-muted-foreground md:hidden" aria-live="polite">
                   {SAVE_LABEL[autosave.state]}
                 </span>
                 {next ? (
                   <Button size="lg" className="ml-auto" onClick={() => setPart(next.id)}>
                     Next: {next.title}
-                    <ArrowRightIcon data-icon="inline-end" aria-hidden />
+                    <ChevronRightIcon data-icon="inline-end" aria-hidden />
                   </Button>
                 ) : (
                   <Button size="lg" className="ml-auto" disabled={submitting} onClick={() => setConfirm(true)}>
@@ -457,20 +451,16 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
 
         <aside
           aria-label="Chart"
-          className="space-y-4 lg:col-span-2 xl:sticky xl:top-20 xl:col-span-1 xl:max-h-[calc(100vh-6.5rem)] xl:overflow-y-auto"
+          className="space-y-2 lg:col-span-2 xl:sticky xl:top-17 xl:col-span-1 xl:max-h-[calc(100vh-5.5rem)] xl:overflow-y-auto"
         >
-          <section className="space-y-2 rounded-xl border bg-card p-4">
-            <h2 className="text-sm font-semibold">Your Interview notes</h2>
-            <p className="whitespace-pre-wrap text-muted-foreground">{note.scratchpad || "No notes taken."}</p>
-          </section>
-          <section className="space-y-1 rounded-xl border bg-card p-4">
-            <h2 className="text-sm font-semibold">On arrival</h2>
-            <p className="text-muted-foreground">{c.door_note.appearance}</p>
+          <section className="space-y-1 rounded-xl border bg-card px-3 py-2.5">
+            <h2 className="text-sm">Your notes</h2>
+            <p className="whitespace-pre-wrap text-muted-foreground">{note.scratchpad || "None."}</p>
           </section>
           <ChartFold title="Patient" line={`${c.identity.name}, ${c.identity.age} · NHS ${c.identity.nhs_number}`}>
             <PatientDetails c={c} />
           </ChartFold>
-          <ChartFold title="Referral letter" line={referralLine(c.referral)}>
+          <ChartFold title="Referral" line={referralLine(c.referral)}>
             <ReferralLetter r={c.referral} />
           </ChartFold>
         </aside>

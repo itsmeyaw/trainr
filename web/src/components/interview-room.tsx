@@ -34,10 +34,10 @@ type Phase = "setup" | "connecting" | "waiting" | "calibrating" | "live" | "endi
 
 const STATUS: Record<Exclude<Phase, "setup">, string> = {
   connecting: "Connecting…",
-  waiting: "Waiting for the Patient to join…",
+  waiting: "Waiting for the Patient…",
   calibrating: "Calibrating",
-  live: "Interview in progress",
-  ending: "Ending the Interview…",
+  live: "Live",
+  ending: "Ending…",
   failed: "Not connected",
 };
 const MIMES = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
@@ -334,8 +334,8 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const percent = upload?.total ? (upload.sent / upload.total) * 100 : 0;
   return (
     <div className="fixed inset-0 z-50 grid grid-rows-[auto_1fr] bg-background text-foreground">
-      <header className="flex h-14 items-center gap-3 border-b bg-card px-4">
-        <span className="font-heading text-md font-semibold">{c.identity.name}</span>
+      <header className="flex h-12 items-center gap-3 border-b bg-card px-4">
+        <span className="font-heading text-md font-medium">{c.identity.name}</span>
         <span role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
           <span
             aria-hidden
@@ -346,10 +346,15 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
           />
           {STATUS[phase]}
         </span>
-        <div className="ml-auto flex items-center gap-3">
-          <Button variant="outline" aria-pressed={captions} onClick={() => setCaptions((on) => !on)}>
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            variant="outline"
+            aria-pressed={captions}
+            onClick={() => setCaptions((on) => !on)}
+            className="aria-pressed:border-primary/40 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+          >
             {captions ? <CaptionsIcon aria-hidden /> : <CaptionsOffIcon aria-hidden />}
-            Captions {captions ? "on" : "off"}
+            Captions
           </Button>
           <Countdown left={left} />
           <Button
@@ -358,12 +363,12 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
             disabled={phase === "calibrating" || phase === "ending" || phase === "failed"}
           >
             <PhoneOffIcon aria-hidden />
-            End the Interview
+            End interview
           </Button>
         </div>
       </header>
 
-      <div className="grid min-h-0 grid-cols-[1fr_minmax(16rem,24rem)] gap-3 p-3">
+      <div className="grid min-h-0 grid-cols-[1fr_minmax(16rem,22rem)] gap-2 bg-background p-2">
         <div
           ref={tile}
           className={cn(
@@ -404,9 +409,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
                       ? `Waiting for ${c.identity.name} to join…`
                       : "Connecting…"}
                 </p>
-                <p className="text-sm text-white/75">
-                  {phase === "failed" ? "The Interview has not started." : "The timer starts after a 12-second calibration."}
-                </p>
+                {phase === "failed" && <p className="text-sm text-white/75">The Interview has not started.</p>}
               </div>
             </div>
           )}
@@ -426,11 +429,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-col gap-3 rounded-xl border bg-card p-4">
-          <div className="space-y-1 border-b pb-3">
-            <p className="text-xs font-medium text-muted-foreground">Your task</p>
-            <p>{c.door_note.task}</p>
-          </div>
+        <div className="flex min-h-0 flex-col gap-2 rounded-xl border bg-card p-3">
           <Label htmlFor="scratchpad">Notes</Label>
           <Textarea
             id="scratchpad"
@@ -441,7 +440,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
               setScratchpad(e.target.value);
               autosave.schedule(e.target.value);
             }}
-            placeholder="Jot down what you hear. You will see these notes again when you write your assessment."
+            placeholder="What you hear. You will see these again in your note."
             className="flex-1 resize-none field-sizing-fixed"
           />
           <p className="text-xs text-muted-foreground" aria-live="polite">
@@ -455,8 +454,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
           <TriangleAlertIcon aria-hidden />
           <AlertTitle>Could not start the Interview</AlertTitle>
           <AlertDescription>
-            {error}. Reloading tries again from the start. If it keeps failing, the problem is on the server or with this
-            browser&apos;s camera and microphone, so come back later.
+            {error}. Reload to try again.
           </AlertDescription>
           <div className="col-start-2 mt-3 flex flex-wrap gap-2">
             <Button variant="outline" onClick={() => window.location.reload()}>
@@ -472,9 +470,9 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       )}
 
       {target && (
-        <div className="fixed inset-0 z-[60] bg-black/85 text-white">
+        <div className="fixed inset-0 z-[60] bg-foreground/90 text-white">
           <div
-            className="absolute size-9 rounded-full bg-red-500 shadow-[0_0_0_10px_rgb(239_68_68/0.3)]"
+            className="absolute size-9 rounded-full bg-highlight shadow-[0_0_0_10px_color-mix(in_oklch,var(--highlight)_30%,transparent)]"
             style={{ left: target.x - 18, top: target.y - 18 }}
           />
           <p
@@ -492,9 +490,9 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
           <Card className="w-full max-w-md">
             <CardHeader>
               <CardTitle>
-                <h2>Saving your Interview</h2>
+                <h2>Saving the Recording</h2>
               </CardTitle>
-              <CardDescription>Keep this page open until the Recording is uploaded.</CardDescription>
+              <CardDescription>Keep this page open.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Progress value={percent}>
@@ -502,7 +500,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
                   Uploaded {upload?.sent ?? 0} of {upload?.total ?? 0} parts
                 </ProgressLabel>
               </Progress>
-              {upload?.retrying && <p className="text-muted-foreground">Connection problem, retrying…</p>}
+              {upload?.retrying && <p className="text-muted-foreground">Connection lost, retrying…</p>}
               {upload?.error && <p className="text-destructive">{upload.error}</p>}
               {error && (
                 <Alert variant="destructive">
