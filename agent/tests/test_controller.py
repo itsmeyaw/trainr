@@ -71,3 +71,55 @@ def test_a_sigh_opens_hard_disclosures_and_breaths_stay_rare():
 def test_fallback_catches_a_question_about_people_ending_their_life():
     text = "Sometimes when people feel this low, they have thoughts of ending their life. Have you had any thoughts like that?"
     assert controller.fallback_labels(text).get("suicidal_thoughts") == 1.0
+
+
+def test_a_greeting_or_a_line_check_is_not_stacked_questions():
+    assert not controller.stacked("Hello. How is it going? What brings you here?")
+    assert not controller.stacked("Yeah, hello? Can you hear me?")
+    assert not controller.stacked("Concentration okay?")
+    assert not controller.stacked("You've been sleeping badly, right?")
+    assert controller.stacked("Any drugs? Any past psychiatric history? Any medication?")
+    state = controller.State()
+    controller.step(CASE, state, {"open_question": 0.9, "reason_for_visit": 0.9},
+                    "Hello. How is it going? What brings you here?", interrupted=False)
+    assert state.openness == 2
+
+
+def test_a_feeling_or_a_worry_waits_until_he_trusts_the_student():
+    state = controller.State()
+    cues = [controller.step(CASE, state, {"mood": 0.9}, "How's your mood?", interrupted=False).cue for _ in range(5)]
+    assert "C1" not in cues and "C3" not in cues  # closed questions only: he never opens up enough
+    warm = controller.State()
+    warm_cues = [controller.step(CASE, warm, {"mood": 0.9, "open_question": 0.9}, "How have you been feeling?",
+                                 interrupted=False).cue for _ in range(4)]
+    assert "C3" in warm_cues
+
+
+def test_a_cue_the_student_walks_past_closes_him_up():
+    state = controller.State(openness=2, turn=3)
+    g = controller.step(CASE, state, {"mood": 0.9, "open_question": 0.9}, "How has your mood been?", interrupted=False)
+    assert g.cue and state.openness == 3
+    g = controller.step(CASE, state, {"sleep": 0.9}, "Do you sleep?", interrupted=False)
+    assert state.openness == 2 and "went straight past it" in g.text
+
+
+def test_a_cue_cut_off_before_its_line_comes_back():
+    state = controller.State(openness=1, turn=5)
+    g = controller.step(CASE, state, {"mood": 0.9}, "And your mood?", interrupted=False)
+    assert g.cue == "C2"
+    assert not controller.line_spoken(CASE, "C2", "I think")
+    assert controller.line_spoken(CASE, "C2", "Some days I wonder what the point of carrying on is, really")
+    controller.cut_off(state, "C2")
+    g = controller.step(CASE, state, {"work_finances": 0.9}, "What about money?", interrupted=True)
+    assert g.cue is None  # not a topic of the cue, and not an open question
+    g = controller.step(CASE, state, {"open_question": 0.9}, "Go on, tell me more.", interrupted=False)
+    assert g.cue == "C2" and "what the point of carrying on is" in g.text and not state.owed
+
+
+def test_a_fact_comes_in_two_steps_and_the_length_is_read_last():
+    state = controller.State()
+    g = controller.step(CASE, state, {"alcohol": 0.9}, "Do you drink?", interrupted=False)
+    assert "A few cans of a night" in g.text and "Three or four cans" in g.text.split("The rest, only if")[1]
+    assert g.text.splitlines()[-1].startswith("This reply:")
+    g = controller.step(CASE, state, {"alcohol": 0.9}, "How much exactly?", interrupted=False)
+    assert "You already said this much" in g.text

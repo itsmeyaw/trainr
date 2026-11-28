@@ -38,6 +38,7 @@ from livekit.plugins import aws, elevenlabs, silero, simli
 from openai import AsyncOpenAI, DefaultAsyncHttpx2Client
 
 from trainr_agent import controller
+from trainr_agent.tics import Tics
 from trainr_agent.timing import Preflight, first_sound, words
 
 log = logging.getLogger("trainr.agent")
@@ -295,8 +296,15 @@ class Patient(Agent):
         ctx = chat_ctx.copy()
         update_instructions(ctx, instructions=controller.instructions(self.case, st), add_if_missing=True)
         ctx.add_message(role="system", content=guidance.text)  # sent as the last turn, ending with the hard facts
+        tics = Tics()  # the model's "honestly" comes out before the voice and the transcript
         async for chunk in Agent.default.llm_node(self, ctx, tools, model_settings):
-            yield chunk
+            content = chunk if isinstance(chunk, str) else (chunk.delta.content if chunk.delta else None)
+            if content is None:
+                yield chunk
+            elif text := tics.feed(content):
+                yield text
+        if text := tics.end():
+            yield text
 
     async def tts_node(self, text, model_settings):
         chunks = aiter(text)
@@ -448,6 +456,9 @@ async def entrypoint(ctx: JobContext) -> None:
         guidance = patient.committed[1] if patient.committed else None
         if item.interrupted and said and stop and stop - said >= CUT_IN:
             patient.interrupted = True
+        cut = bool(item.interrupted and guidance and guidance.cue and not controller.line_spoken(patient.case, guidance.cue, text))
+        if cut:  # talked over before the cue's line came: it is owed, and the record does not count it as said
+            controller.cut_off(patient.state, guidance.cue)
         if start and last_user_stop[0]:
             m["response_delay_s"] = round(start - last_user_stop[0], 3)  # to the first sound
             if said:
@@ -460,7 +471,7 @@ async def entrypoint(ctx: JobContext) -> None:
         # a reply cut off during its onset clip said nothing: kept for the record, but not as an Utterance
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": start if said else None,
                        "t_end": stop, "interrupted": bool(item.interrupted),
-                       "cues": [guidance.cue] if guidance and guidance.cue else [],
+                       "cues": [guidance.cue] if guidance and guidance.cue and not cut else [],
                        "revealed": guidance.revealed if guidance else [], "metrics": m})
 
     @ctx.room.on("data_received")

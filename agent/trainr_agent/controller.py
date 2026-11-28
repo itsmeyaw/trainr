@@ -61,6 +61,14 @@ OPENNESS = {
     2: "You are starting to trust the student: answer more fully and add one detail of your own.",
     3: "You feel listened to: you can talk more freely about how things have been.",
 }
+# How much this reply says; the last line of the guidance, so it is the last thing the model reads.
+EXACT = "A number, amount or time they ask for is said exactly as it is true."
+LENGTH = {
+    0: f"This reply: a few words, one short phrase. Nothing of your own. {EXACT}",
+    1: f"This reply: one short sentence, about ten words at most. Nothing of your own. {EXACT}",
+    2: "This reply: one or two short sentences.",
+    3: "This reply: two short sentences, three at most. You may add one small thing of your own.",
+}
 
 
 def questions() -> list[dict]:
@@ -92,6 +100,8 @@ class State:
     revealed: set[str] = field(default_factory=set)  # facts the patient could tell: asked about and unlocked
     cues: list[str] = field(default_factory=list)  # delivered, in order
     interruptions: int = 0
+    owed: list[str] = field(default_factory=list)  # cues whose reply was cut off before the line was spoken
+    pending_cue: str | None = None  # the type of the cue said in the last reply, until the student answers it
     last_onset: int = 0  # the turn whose reply last opened with a breath or a sigh
 
     def to_dict(self) -> dict:
@@ -107,7 +117,63 @@ class Guidance:
 
 
 def _fact_line(f: dict) -> str:
-    return f"- {f['text']}" + (f" (in your words: \"{f['words']}\")" if f.get("words") else "")
+    return f"- {f['text']}"
+
+
+def _told(f: dict, said: bool, openness: int, short: bool) -> list[str]:
+    """A fact in two steps: the first answer in the patient's words, the detail only when the student asks for it.
+    `said`: told in an earlier turn. `short`: this reply also carries a cue."""
+    if not f.get("words"):
+        return [_fact_line(f)]
+    words, detail = f["words"], f.get("detail")
+    if said:
+        if detail:
+            return [f"- You already said this much: {words}",
+                    f"  Do not say that again. If they are asking for more about it, the rest is: {detail}"]
+        return [f"- You already said: {words}", "  Do not say it again in the same words; a word or two is enough."]
+    out = [f"- First answer, put close to this: {words}"]
+    if detail and not short:
+        out.append("  The rest, only if this question asks for exactly that (how often, how much, how long, since when, "
+                   f"what exactly): {detail}")
+        if openness >= 3:
+            out.append("  You trust them, so you may add one piece of the rest yourself.")
+    return out
+
+
+# Stacked questions are two real questions in one turn, not two question marks: a greeting or line check ("Hello? Can
+# you hear me?"), asking back ("What is that?"), a tag question ("..., right?") and a question said twice do not count.
+TAG_QUESTION = re.compile(r",\s*(right|okay|ok|yeah|you know|isn't it|don't you)\s*\?$", re.I)
+FILLER = re.compile(r"^((yeah|yes|okay|ok|so|um|uh|oh|and|well|right|hello|hi|hey|mm+|hmm+)\b[\s,.-]*)+", re.I)
+PHATIC = re.compile(r"^(|hello|hi|sorry|pardon|really|what|huh|(can|could) you (hear|see) me.*|how is it going|how's it going"
+                    r"|how are you( doing)?( today)?|is (now|this) a good time|((what|who|where),? )+(is|was) (that|this|it)"
+                    r"|what's (that|this)|what do you mean|right|okay|ok|you know|kind of like( that)?|what do you think)$", re.I)
+
+
+def stacked(text: str) -> bool:
+    qs: list[str] = []
+    for q in re.findall(r"[^.?!]*\?", text):
+        q = q.strip()
+        if TAG_QUESTION.search(q):
+            continue
+        key = FILLER.sub("", " ".join(re.findall(r"[a-z']+", q.lower())))
+        if PHATIC.match(key) or key in qs:
+            continue
+        qs.append(key)
+    return len(qs) >= 2
+
+
+def line_spoken(case: dict, cue_id: str, spoken: str) -> bool:
+    """Whether a reply cut off by the student got the cue's line out: most of its words were said."""
+    line = next((c["patient_line"] for c in case.get("cues", []) if c["id"] == cue_id), "")
+    want = set(re.findall(r"[a-z']+", line.lower()))
+    return not want or len(want & set(re.findall(r"[a-z']+", spoken.lower()))) >= 0.6 * len(want)
+
+
+def cut_off(state: State, cue_id: str) -> None:
+    """The reply that carried this cue was talked over before the line came: the patient still owes it."""
+    if cue_id in state.cues and cue_id not in state.owed:
+        state.owed.append(cue_id)
+    state.pending_cue = None
 
 
 def _visible(case: dict, state: State) -> list[dict]:
@@ -120,37 +186,61 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     hit = {k for k, p in labels.items() if p >= THRESHOLD}
     asked = hit & TOPICS.keys()
     state.asked |= asked
-    stacked = text.count("?") >= 2  # counted in code, as trainr counts stacked questions
+    many = stacked(text)
     state.interruptions += interrupted
-    warmth = ("acknowledges_feelings" in hit) + ("open_question" in hit and not stacked) - interrupted - stacked
+    warmth = ("acknowledges_feelings" in hit) + ("open_question" in hit and not many) - interrupted - many
+    # he said something hard in his last reply: a student who goes straight past it makes him close up
+    passed_by = bool(state.pending_cue) and not (
+        hit & {"acknowledges_feelings", "open_question", "closing"}
+        or state.pending_cue == "risk" and hit & {"suicidal_thoughts", "suicide_plan_intent_means", "hopelessness_future"})
+    warmth -= passed_by
+    state.pending_cue = None
     state.openness = max(0, min(3, state.openness + (warmth > 0) - (warmth < 0)))
     newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])]
     state.unlocked |= {f["id"] for f in newly}
     relevant = [f for f in _visible(case, state) if asked & set(f["topics"])]
-    first = [f for f in relevant if f["id"] not in state.revealed]
+    before = set(state.revealed)
+    first = [f for f in relevant if f["id"] not in before]
     state.revealed |= {f["id"] for f in relevant}
     disclosed = any(f.get("red_flag") for f in newly)
     red_open = any(f.get("red_flag") and f["id"] in state.unlocked for f in case["facts"])
     fresh = [c for c in case.get("cues", []) if c.get("when") and c["id"] not in state.cues]
     risk = [c for c in fresh if c.get("type") == "risk"]
+    def trusted(c: dict) -> bool:  # he confides a feeling or a worry only once he trusts the student; risk comes anyway
+        return c.get("type") == "risk" or state.openness >= 2
+
+    def due(c: dict) -> bool:
+        return (not (c.get("type") == "risk" and red_open) and trusted(c) and not passed_by
+                and state.turn > c["when"].get("after_turn", 0) and bool(asked & set(c["when"]["asked"])))
+
     # asked directly before the risk cue came: the disclosure carries it, so the interview grader scores the reply
-    cue = risk[0] if disclosed and risk else next(
-        (c for c in fresh if not (c.get("type") == "risk" and red_open)
-         and state.turn > c["when"].get("after_turn", 0) and asked & set(c["when"]["asked"])), None)
+    cue = risk[0] if disclosed and risk else next((c for c in fresh if due(c)), None)
+    if not cue and state.owed and "closing" not in hit and not many:  # a cue that was cut off comes back first
+        back = next((c for c in case.get("cues", []) if c["id"] == state.owed[0]), None)
+        gone = back is None or back.get("type") == "risk" and red_open  # the risk is out in the open: nothing owed
+        if not gone and trusted(back) and ("open_question" in hit or asked & set(back["when"]["asked"])):
+            cue = back
+        if gone or cue:
+            state.owed.pop(0)
     if cue:
-        state.cues.append(cue["id"])
+        if cue["id"] not in state.cues:
+            state.cues.append(cue["id"])
+        state.pending_cue = cue.get("type") or "emotional"
     lines = [OPENNESS[state.openness]]
     if interrupted:
         lines.append("The student just talked over you; you go a little quieter.")
-    if stacked:
+    if many:
         lines.append("The student asked several things at once; answer only the last one, briefly.")
+    if passed_by:
+        lines.append("You said something that was hard to say just now, and the student went straight past it. You close up a little.")
     if newly:
-        lines.append("The student has asked you directly, so you can answer honestly now, hesitantly, because it is hard to say.")
+        lines.append("The student has asked you directly, so you can tell them now, hesitantly, because it is hard to say.")
     if relevant:
-        lines.append("What is true about what they just asked (say only the part that answers it):")
-        lines += [_fact_line(f) for f in relevant]
+        lines.append("What they asked about. Say the first answer; the rest stays unsaid until they ask for it:")
+        lines += [x for f in relevant for x in _told(f, f["id"] in before, state.openness, bool(cue))]
     if cue:
-        lines.append(f"Somewhere in this reply, say something close to: \"{cue['patient_line']}\"")
+        lines.append(f"Then, after your short answer, as something that slips out, say close to this: {cue['patient_line']} "
+                     "Stop there; add nothing after it.")
     if "closing" in hit:
         lines.append("The student is wrapping up: answer briefly, and say goodbye if they do.")
     # a sigh before a hard disclosure; otherwise now and then a breath, never before a name or a plain no
@@ -160,8 +250,9 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     if onset:
         state.last_onset = state.turn
         lines.append(f"You have just {'sighed' if onset == 'sigh' else 'drawn a breath'}: start with words, not a sound.")
-    lines.append("Keep this reply to three short spoken sentences or fewer.")
-    lines += ["", *_hard_facts(case, state)]  # the guidance is the last turn the model reads, so the hard facts end it
+    lines += ["", *_hard_facts(case, state)]  # the hard facts come late in the last turn the model reads
+    lines += ["", LENGTH[min(state.openness, 2) if cue else state.openness]
+              + (" The line that slips out comes on top of that." if cue else "")]
     return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant], onset)
 
 
@@ -170,7 +261,7 @@ def _hard_facts(case: dict, state: State) -> list[str]:
     who, facts = case["identity"], _visible(case, state)
     key = [f for f in facts if f.get("negative") or {"timeline", "medication_allergies"} & set(f["topics"]) or f.get("red_flag")]
     risk = [f for f in facts if f.get("red_flag")]
-    return ["# Hard facts again", f"Name {who['name']}, date of birth {who['date_of_birth']}.", *[_fact_line(f) for f in key],
+    return ["# Hard facts again (never contradict them; never recite them)", f"Name {who['name']}, date of birth {who['date_of_birth']}.", *[_fact_line(f) for f in key],
             "Risk: " + (" ".join(f["text"] for f in risk) if risk else "only what is listed here is true.")]
 
 
@@ -184,7 +275,8 @@ def instructions(case: dict, state: State) -> str:
         f"You are {who['name']}, {who['age']}, born {who['date_of_birth']}, living at {who['address']}. Your GP is {who['gp']}. "
         f"Your next of kin is {who['next_of_kin']}. {who['occupation']}.",
         f"You are a patient at your first appointment with {enc['service']}. {enc['mode']} You are talking to a medical student.",
-        "What is true about you:",
+        "What is true about you. This is for you to know; you never recite it. The note that comes with each question "
+        "says how much of it you say:",
         *[_fact_line(f) for f in facts],
         "",
         "# Who you are",
@@ -193,8 +285,11 @@ def instructions(case: dict, state: State) -> str:
         "",
         "# Rules",
         "- You are the patient, never an assistant or a doctor. Never give medical advice or name a diagnosis for yourself.",
-        "- Talk as in a real consultation: usually one to three short spoken sentences. No lists, headings or descriptions of actions.",
-        "- You may sometimes use a voice tag, such as [sighs], [pause] or [quietly], at most one per reply.",
+        "- Your reply is only the words you say aloud, with no quotation marks around them.",
+        "- Talk as in a real consultation. The note with each question says how long this reply is. No lists, headings or "
+        "descriptions of actions.",
+        "- Voice tags: most of your replies have none. Now and then, before something that is hard to say, one [sighs] or "
+        "one [pause]. Never in two replies running, never more than one, never any other tag, never asterisks.",
         "- Answer only what you are asked. Do not volunteer the rest of your story.",
         "- Only the facts listed here are true. If asked about anything about your health that is not listed (symptoms, "
         "history, medication, family, substances), say no or that you don't know. Small talk that is not about your health "
