@@ -121,7 +121,8 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     state.interruptions += interrupted
     warmth = ("acknowledges_feelings" in hit) + ("open_question" in hit and not stacked) - interrupted - stacked
     state.openness = max(0, min(3, state.openness + (warmth > 0) - (warmth < 0)))
-    newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])]
+    newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])
+             and set(f["locked"].get("after", [])) <= state.unlocked]  # `after`: unlocked in an earlier turn first
     state.unlocked |= {f["id"] for f in newly}
     relevant = [f for f in _visible(case, state) if asked & set(f["topics"])]
     state.revealed |= {f["id"] for f in relevant}

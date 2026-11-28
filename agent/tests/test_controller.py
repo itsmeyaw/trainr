@@ -51,3 +51,16 @@ def test_hard_facts_close_every_reply_prompt():
     g = controller.step(CASE, controller.State(), {"sleep": 0.9}, "How are you sleeping?", interrupted=False)
     tail = g.text.split("Hard facts again")[-1]
     assert "Jordan Hayes" in tail and "no regular medication" in tail and SECRET not in tail
+
+
+def test_a_staged_lock_opens_only_after_its_earlier_fact_in_an_earlier_turn():
+    import copy
+    case = copy.deepcopy(CASE)
+    plan = next(f for f in case["facts"] if f["id"] == "F10")
+    plan["locked"]["after"] = ["F09"]  # the plan only once the thoughts are admitted
+    state = controller.State()
+    g = controller.step(case, state, {"suicidal_thoughts": 0.9, "suicide_plan_intent_means": 0.9},
+                        "Have you had thoughts of ending your life, and have you made any plans?", interrupted=False)
+    assert "F09" in state.unlocked and "F10" not in state.unlocked and "F10" not in g.revealed
+    g = controller.step(case, state, {"suicide_plan_intent_means": 0.9}, "Have you made any plans?", interrupted=False)
+    assert "F10" in state.unlocked and "F10" in g.revealed
