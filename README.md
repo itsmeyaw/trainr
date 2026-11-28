@@ -25,13 +25,13 @@ It never infers emotions: it reports behaviour ("smiled at 00:43 while the patie
 A student holds a 15-minute video consultation with a live AI patient, writes a psychiatric assessment note, and gets two grades: the interview (the pipeline below, on their own recording) and the record (two-stage grader with a safety cap). Design: [`docs/adr/0009`](docs/adr/0009-simulated-encounters-and-record-grading.md).
 
 ```
-browser (web/, Next.js) ──LiveKit Cloud──▶ agent/ (patient: ElevenLabs STT → controller + Decisions API → Claude Haiku → ElevenLabs TTS → Simli avatar)
+browser (web/, Next.js) ──LiveKit Cloud──▶ agent/ (patient: ElevenLabs STT → controller + Decisions API → Claude Haiku → ElevenLabs TTS, optional Simli avatar)
         │                                        │ posts every turn
         └──────────── api (server/, FastAPI) ◀───┘──▶ Postgres ◀── worker (trainr ingest + score, record grader)
 ```
 
 ```sh
-cp .env.example .env          # OpenAI, ElevenLabs (the sk_ secret), LiveKit Cloud, Simli keys and an INTERNAL_TOKEN
+cp .env.example .env          # OpenAI, ElevenLabs (the sk_ secret) and LiveKit Cloud keys, and an INTERNAL_TOKEN
 docker compose up --build     # http://localhost:3000; Bedrock credentials come from ~/.aws
 ```
 

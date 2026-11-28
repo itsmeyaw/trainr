@@ -45,8 +45,8 @@ def tts(text: str) -> np.ndarray:
         return np.frombuffer(r.read(), dtype=np.int16)
 
 
-async def main(api: str) -> None:
-    audio = [tts(t) for t in LINES]
+async def main(api: str, snapshots: str | None = None, lines: int = len(LINES)) -> None:
+    audio = [tts(t) for t in LINES[:lines]]
     sid = http("POST", f"{api}/api/sessions", {"case_id": "depression_risk"})["id"]
     con = http("POST", f"{api}/api/sessions/{sid}/connect")
     print("session", sid)
@@ -67,6 +67,22 @@ async def main(api: str) -> None:
         print("subscribed", track.kind, "from", participant.identity)
         if track.kind == rtc.TrackKind.KIND_AUDIO:
             asyncio.ensure_future(listen(track))
+        if track.kind == rtc.TrackKind.KIND_VIDEO and snapshots:
+            asyncio.ensure_future(grab(track))
+
+    async def grab(track: rtc.Track) -> None:
+        """Save a few avatar frames while the patient talks (PPM, no image library needed)."""
+        saved = 0
+        async for ev in rtc.VideoStream(track):
+            if saved >= 3 or heard["first_loud"] is None or time.time() - heard["last_loud"] > 0.2:
+                if saved >= 3:
+                    return
+                continue
+            f = ev.frame.convert(rtc.VideoBufferType.RGB24)
+            with open(f"{snapshots}/avatar-{saved}.ppm", "wb") as out:
+                out.write(f"P6 {f.width} {f.height} 255\n".encode() + bytes(f.data))
+            saved += 1
+            await asyncio.sleep(1.5)
 
     def _caption(reader, participant_identity) -> None:
         async def read() -> None:
@@ -123,4 +139,7 @@ async def main(api: str) -> None:
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("--api", default="http://localhost:8000")
-    asyncio.run(main(ap.parse_args().api))
+    ap.add_argument("--snapshots", help="folder for a few avatar frames")
+    ap.add_argument("--lines", type=int, default=len(LINES))
+    a = ap.parse_args()
+    asyncio.run(main(a.api, a.snapshots, a.lines))

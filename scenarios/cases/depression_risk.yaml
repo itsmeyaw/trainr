@@ -73,10 +73,12 @@ encounter:
 
 patient_agent:
   voice_id: av1BMOR1GPgThz9p4fLo   # ElevenLabs library voice "Contemplative Joe": calm, reflective British male
-  avatar_face_id: 3dcb9c78-8822-4e6e-913f-b629c602524a   # Simli default face "Jordan" (Trinity-2)
-  # Our own fictional face is scenarios/faces/jordan_hayes.jpg; once the Simli plan has Trinity-2 generations, upload it
-  # (POST https://api.simli.ai/faces/trinity, ~4 h to build) and put the returned face id here.
-  portrait: faces/jordan_hayes.jpg   # shown instead of the avatar when it is off (PATIENT_AVATAR=off) or fails
+  # Simli's default faces (e.g. "Jordan", 3dcb9c78-8822-4e6e-913f-b629c602524a) smile in a bright office, which
+  # contradicts this patient's appearance and affect, so the patient is a voice and a portrait until a face built from
+  # scenarios/faces/jordan_hayes.jpg exists (POST https://api.simli.ai/faces/trinity, ~4 h; needs a Trinity-2
+  # generation on the Simli plan). Put its id here, or set SIMLI_FACE_ID, to turn the avatar on.
+  avatar_face_id: null
+  portrait: faces/jordan_hayes.jpg   # shown in the call when there is no avatar video
   speech: >
     You speak quietly and slowly, in plain words with a Yorkshire flavour, never medical jargon. At first you give
     short answers and volunteer little. You pause before hard answers and sometimes sigh. You open up when the doctor
