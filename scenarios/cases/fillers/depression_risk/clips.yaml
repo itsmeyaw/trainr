@@ -17,12 +17,15 @@
 # written without knowing which sound came first.
 #
 # Clips: made with scripts/filler_clips.py from `text`, in the case's voice with eleven_v4_turbo and the voice's
-# default settings; `take` is the seed. Spoken clips sit at the level the live voice reaches the student (-16.4 dB
-# RMS, measured); breaths and sighs keep their level relative to the voice, so they stay quieter than speech. No clip
-# is longer than 1.0 s: the reply starts about 1.4 s after the student stops, and a word is played only if it ends
-# before that, so the later a turn is confirmed, the shorter the words that still come. `says` is the clip's word(s):
-# a reply that opens with the same word, or with "um", loses that opening. To swap a take, copy another
-# out/fillers/depression_risk/<id>-<take>.wav over the file.
+# default settings; `take` is the seed, which does not return the same audio a second time, so the file here is the
+# take. Spoken clips sit at the level the live voice reaches the student (-16.4 dB RMS, measured); breaths and sighs
+# keep their level relative to the voice, so they stay quieter than speech. No clip is longer than 1.0 s: the reply
+# starts about 1.4 s after the student stops, and a word is played only if it ends before that, so the later a turn
+# is confirmed, the shorter the words that still come. `says` is the clip's word(s): a reply that opens with the same
+# word, or with "um", loses that opening, and the same word never comes on two turns in a row. Of the clips that say
+# the same word, the longest that still ends in time is played: the `_short` takes are for turns confirmed late (with
+# endpointing min_delay 1.0 the reply is 0.65 s away) and are not heard while the long take fits. To swap a take, copy
+# another out/fillers/depression_risk/<id>-<take>.wav over the file.
 voice_id: av1BMOR1GPgThz9p4fLo
 model: eleven_v4_turbo
 sample_rate: 24000
@@ -88,3 +91,7 @@ clips:
   - {id: i_mean, kind: open, file: i_mean.wav, text: "I mean...", take: 1, says: i mean}
   - {id: i_dunno, kind: unsure, file: i_dunno.wav, text: "I dunno...", take: 2, says: i dunno}  # take 1 is 0.97 s
   - {id: lets_see, kind: recall, file: lets_see.wav, text: "Let's see...", take: 2, says: let's see}  # take 1 is 0.93 s
+  # Short takes, 0.50-0.60 s. "I dunno" and "Let's see" have none: this voice does not say them in under 0.75 s.
+  - {id: um_short, kind: think, file: um_short.wav, text: "Um,", take: 4, says: um}
+  - {id: well_short, kind: open, file: well_short.wav, text: "Well,", take: 1, says: well}
+  - {id: i_mean_short, kind: open, file: i_mean_short.wav, text: "I mean,", take: 1, says: i mean}

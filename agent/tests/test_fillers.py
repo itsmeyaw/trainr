@@ -346,6 +346,16 @@ def test_a_silent_turn_lets_the_same_clip_come_again():
     assert f.pick(moment()).id == "breath"
 
 
+def test_of_the_takes_of_a_word_the_longest_that_ends_in_time_plays():
+    f = made(clip("um", "word", says="um", seconds=0.7), clip("um_short", "word", says="um", seconds=0.5),
+             clip("hmm", "word", says="hmm", seconds=0.5))
+    assert [f.pick(moment()).id for _ in range(4)] in (["um", "hmm"] * 2, ["hmm", "um"] * 2)  # the short take is not needed
+    f.last = None
+    assert [f.pick(moment(), room=0.6).id for _ in range(4)] in (["um_short", "hmm"] * 2, ["hmm", "um_short"] * 2)
+    f.last = "um"
+    assert f.pick(moment(), room=0.6).id == "hmm"  # not "um" again in its other take
+
+
 def test_some_turns_get_no_sound():
     f = made(clip("a"), clip("a2", "a"), kinds=[kind("a", p=0.5)], seed=1)
     silent = sum(f.pick(moment()) is None for _ in range(400)) / 400
@@ -357,11 +367,21 @@ def test_the_depression_case_varies_its_sounds_by_the_rules():
     asks = [PLAIN, "Tell me a bit more about that.", "How long has this been going on?", "Why do you think that is?",
             "Do you drink alcohol?", "How has your mood been?", "What do you do for work?"]
     got = [f.pick(f.moment(CASE, controller.State(), None, None, asks[i % len(asks)])) for i in range(700)]
-    played = Counter(c.id for c in got if c)
+    played = Counter(c.sound for c in got if c)
     assert 0.35 < sum(played.values()) / len(got) < 0.65  # about every other turn
-    assert set(played) == {c.id for c in f.clips}  # every clip gets its turn
+    assert set(played) == {c.sound for c in f.clips}  # every breath and every word gets its turn
     assert max(played.values()) < 0.4 * sum(played.values())  # and none is a habit
-    assert all(a is None or b is None or a.id != b.id for a, b in itertools.pairwise(got))
+    assert all(a is None or b is None or a.sound != b.sound for a, b in itertools.pairwise(got))
+    assert all(c.seconds == max(o.seconds for o in f.clips if o.sound == c.sound) for c in got if c)  # no short take
+
+
+def test_the_depression_case_still_has_words_for_a_turn_confirmed_after_a_second():
+    f = real(seed=3)
+    room = fillers.REPLY_S - 0.75  # endpointing min_delay 1.0: confirmed 0.75 s after the student stopped (VAD)
+    asks = [PLAIN, "Tell me a bit more about that.", "How long has this been going on?", "Why do you think that is?"]
+    got = [f.pick(f.moment(CASE, controller.State(), None, None, asks[i % len(asks)]), room=room) for i in range(400)]
+    assert {c.says for c in got if c} == {"", "hmm", "um", "well", "i mean"}  # "I dunno" and "let's see" are too long
+    assert all(c.seconds <= room - 0.04 for c in got if c and c.says)  # and each ends with time to spare
 
 
 # ------------------------------------------------------------------ playing

@@ -46,7 +46,15 @@ SOUNDS = {  # id: (text sent to ElevenLabs, voiced: True when it is a word-like 
     "i_mean": ("I mean...", True),
     "i_dunno": ("I dunno...", True),
     "lets_see": ("Let's see...", True),
+    # Short takes of the same words, for a turn confirmed late: with the reply 0.65 s away only a word that short still
+    # plays. A comma instead of "..." and less silence kept around the sound (SHORT_PAD_S). Tried the same way and not
+    # short enough in this voice, best take each: "Erm," 0.64 s (and heard as "um"), "Dunno," 0.65 s, "I dunno," 0.76 s,
+    # "Let's see," 0.82 s.
+    "um_short": ("Um,", True),
+    "well_short": ("Well,", True),
+    "i_mean_short": ("I mean,", True),
 }
+PAD_S, SHORT_PAD_S = 0.03, 0.01  # silence kept around a sound; around a *_short take, where every 10 ms counts
 LIVE_OFFSET_DB = 2.7  # measured 2026-11-28: the live patient reaches the student 2.7 dB louder than this script's
 # pcm output of the same voice (-16.4 vs -19.1 dB RMS), so every take is raised by that much
 MAX_S = 1.0  # longer clips risk still playing when the reply starts (~1.2 s after the turn is confirmed)
@@ -87,7 +95,7 @@ def active_rms(x: np.ndarray, floor_db: float = -45) -> float:
     return float(np.sqrt(np.mean(loud**2))) if len(loud) else 0.0
 
 
-def trim(x: np.ndarray, floor_db: float = -45, pad_s: float = 0.03, fade_s: float = 0.01) -> np.ndarray:
+def trim(x: np.ndarray, floor_db: float = -45, pad_s: float = PAD_S, fade_s: float = 0.01) -> np.ndarray:
     w = SR // 100
     rms = np.array([np.sqrt(np.mean(x[i:i + w] ** 2)) for i in range(0, max(len(x) - w, 1), w)])
     on = np.nonzero(rms > 10 ** (floor_db / 20))[0]
@@ -143,7 +151,7 @@ def main() -> None:
             continue
         for take in range(1, a.takes + 1):
             raw = tts(voice, text, seed=take)
-            y = trim(raw)
+            y = trim(raw, pad_s=SHORT_PAD_S if sound.endswith("_short") else PAD_S)
             rms = active_rms(y)
             # voiced sounds sit at speech level; a breath or sigh only comes down if it is louder than speech
             gain_db = float(np.clip(db(ref_rms) - db(rms), -12, 6)) if voiced else min(0.0, db(ref_rms) - db(rms))

@@ -14,8 +14,9 @@ own, so its pick is usually there when the turn is confirmed and a failing quest
 labels. If the pick is not there WAIT_S after the turn is confirmed, each kind's `when` rules stand in, on what is
 known by then: the labels already there, keywords, the patient's openness, whether their last reply was a disclosure.
 An identity check, a goodbye and a turn confirmed so late that the reply is about to sound get no sound; by the
-rules, neither does a turn that asks nothing. A word is played only if it fits in the time left before the reply; a
-breath or a sigh that does not fit fades.
+rules, neither does a turn that asks nothing. A word is played only if it fits in the time left before the reply, in
+its longest take that does (a case may add short takes for turns confirmed late); a breath or a sigh that does not
+fit fades.
 
 A reply that follows a clip loses its opening voice tag, and after a spoken clip also an opening "um" or the clip's
 own word, so the patient does not sigh or say "well" twice. `played` says whether that applies, for any code that
@@ -99,6 +100,11 @@ class Clip:
     def seconds(self) -> float:
         return len(self.pcm) / 2 / self.sample_rate
 
+    @property
+    def sound(self) -> str:
+        """What the student hears: the word(s), which several clips may say, or this breath or sigh."""
+        return self.says or self.id
+
 
 @dataclass(frozen=True)
 class Kind:
@@ -160,7 +166,7 @@ class Fillers:
         self.ask, self.none, self.sample_rate = ask, none, sample_rate
         self.rng = rng or random.Random()
         self.decide = decide or self._ask_openai  # {kind or "none": probability} for what the student said
-        self.last: str | None = None  # the clip of the previous turn, never played on two turns in a row
+        self.last: str | None = None  # the clip of the previous turn: its sound does not come on two turns in a row
         self.played = False  # a clip was played for the turn being answered
         self._said = ""  # the words of that clip
         self._reacted = False  # this stretch of student silence had its one chance of a sound
@@ -213,9 +219,15 @@ class Fillers:
         return Moment(state.openness, disclosed, frozenset(hit), "?" in text or bool(hit - NOT_QUESTIONS))
 
     def _takes(self, kind: str, room: float = LONGEST_S) -> list[Clip]:
-        """The kind's clips that may play now: not the clip of the previous turn, and a word only if it ends within
-        `room`, the seconds left before the reply. A breath or a sigh may be longer: it fades."""
-        return [c for c in self.clips if c.kind == kind and c.id != self.last and (not c.says or c.seconds <= room)]
+        """The kind's clips that may play now. A word only if it ends within `room`, the seconds left before the
+        reply, and of the clips that say the same word the longest that does; a breath or a sigh may be longer: it
+        fades. Never the sound of the previous turn: neither that clip nor another take of its word."""
+        takes: dict[str, Clip] = {}
+        for c in self.clips:
+            if c.kind == kind and (not c.says or c.seconds <= room):
+                takes[c.sound] = max(takes.get(c.sound, c), c, key=lambda c: c.seconds)
+        takes.pop(next((c.sound for c in self.clips if c.id == self.last), None), None)
+        return list(takes.values())
 
     @staticmethod
     def _holds(kind: Kind, m: Moment) -> bool:
