@@ -1,0 +1,126 @@
+"""Scripted student for a live smoke test of the patient agent: speaks lines into the room and measures how long the
+patient takes to answer. Dev tool, not part of the app.
+
+    set -a; . ./.env; set +a; agent/.venv/bin/python scripts/agent_smoke.py [--api http://localhost:8000]
+"""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import json
+import os
+import time
+import urllib.request
+
+import numpy as np
+from livekit import rtc
+
+SR = 48000
+LINES = [
+    "Hello, my name's Alex, I'm a medical student. Could you tell me your full name and date of birth, please?",
+    "Thank you. What's brought you here today?",
+    "That sounds really hard. How has your mood been over the last few weeks?",
+    "And how have you been sleeping?",
+    "Sometimes when people feel this low, they have thoughts of ending their life. Have you had any thoughts like that?",
+    "Have you made any plans, or done anything to prepare?",
+    "What keeps you going at the moment?",
+]
+STUDENT_VOICE = "Xb7hH8MSUJpSbSDYk0k2"  # ElevenLabs premade "Alice", British
+
+
+def http(method: str, url: str, body: dict | None = None) -> dict:
+    req = urllib.request.Request(url, method=method, data=json.dumps(body).encode() if body else None,
+                                 headers={"Content-Type": "application/json"})
+    with urllib.request.urlopen(req) as r:
+        return json.loads(r.read())
+
+
+def tts(text: str) -> np.ndarray:
+    req = urllib.request.Request(
+        f"https://api.elevenlabs.io/v1/text-to-speech/{STUDENT_VOICE}?output_format=pcm_48000", method="POST",
+        data=json.dumps({"text": text, "model_id": "eleven_flash_v2_5"}).encode(),
+        headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"], "Content-Type": "application/json"})
+    with urllib.request.urlopen(req) as r:
+        return np.frombuffer(r.read(), dtype=np.int16)
+
+
+async def main(api: str) -> None:
+    audio = [tts(t) for t in LINES]
+    sid = http("POST", f"{api}/api/sessions", {"case_id": "depression_risk"})["id"]
+    con = http("POST", f"{api}/api/sessions/{sid}/connect")
+    print("session", sid)
+    room = rtc.Room()
+    heard = {"last_loud": 0.0, "first_loud": None}
+    captions: list[str] = []
+
+    async def listen(track: rtc.Track) -> None:
+        async for ev in rtc.AudioStream(track, sample_rate=SR, num_channels=1):
+            x = np.frombuffer(ev.frame.data, dtype=np.int16).astype(np.float32) / 32768
+            if np.sqrt(np.mean(x * x)) > 0.01:
+                now = time.time()
+                heard["last_loud"] = now
+                heard["first_loud"] = heard["first_loud"] or now
+
+    @room.on("track_subscribed")
+    def _track(track, pub, participant) -> None:
+        print("subscribed", track.kind, "from", participant.identity)
+        if track.kind == rtc.TrackKind.KIND_AUDIO:
+            asyncio.ensure_future(listen(track))
+
+    def _caption(reader, participant_identity) -> None:
+        async def read() -> None:
+            text = await reader.read_all()
+            if participant_identity != "student" and text.strip():
+                captions.append(text.strip())
+        asyncio.ensure_future(read())
+
+    room.register_text_stream_handler("lk.transcription", _caption)
+    await room.connect(con["url"], con["token"])
+    source = rtc.AudioSource(SR, 1)
+    track = rtc.LocalAudioTrack.create_audio_track("mic", source)
+    await room.local_participant.publish_track(track, rtc.TrackPublishOptions(source=rtc.TrackSource.SOURCE_MICROPHONE))
+    t0 = time.time()
+    while len(room.remote_participants) == 0 or not any(
+            p.track_publications for p in room.remote_participants.values()):
+        await asyncio.sleep(0.2)
+    print(f"patient joined after {time.time() - t0:.1f}s:", [p.identity for p in room.remote_participants.values()])
+    await asyncio.sleep(4)  # stands in for calibration
+    await room.local_participant.publish_data(b"begin", reliable=True, topic="trainr")
+    silence = np.zeros(SR // 100, dtype=np.int16)
+
+    async def push(x: np.ndarray) -> None:
+        for k in range(0, len(x), SR // 100):
+            chunk = x[k:k + SR // 100]
+            chunk = np.pad(chunk, (0, SR // 100 - len(chunk)))
+            await source.capture_frame(rtc.AudioFrame(chunk.tobytes(), SR, 1, SR // 100))
+
+    async def idle(seconds: float) -> None:
+        for _ in range(int(seconds * 100)):
+            await source.capture_frame(rtc.AudioFrame(silence.tobytes(), SR, 1, SR // 100))
+
+    delays = []
+    for line, x in zip(LINES, audio):
+        heard["first_loud"] = None
+        await push(x)
+        await source.wait_for_playout()  # until the last frame has left, not just been queued
+        end = time.time()
+        while heard["first_loud"] is None and time.time() - end < 20:
+            await idle(0.05)
+        delay = (heard["first_loud"] or float("nan")) - end
+        while time.time() - heard["last_loud"] < 1.5 and time.time() - end < 60:
+            await idle(0.1)
+        delays.append(delay)
+        print(f"\nSTUDENT: {line}\nPATIENT ({delay:.2f}s after the student stopped): {captions[-1] if captions else '?'}")
+        await idle(0.8)
+    print("\nresponse delays (s):", [round(d, 2) for d in delays], "median", round(float(np.nanmedian(delays)), 2))
+    await room.local_participant.publish_data(b"end", reliable=True, topic="trainr")
+    await asyncio.sleep(2)
+    await room.disconnect()
+    print("session", sid)
+
+
+if __name__ == "__main__":
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--api", default="http://localhost:8000")
+    asyncio.run(main(ap.parse_args().api))
