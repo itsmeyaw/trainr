@@ -28,7 +28,7 @@ from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, silero, simli
 from openai import AsyncOpenAI
 
-from trainr_agent import controller
+from trainr_agent import controller, pregen
 
 log = logging.getLogger("trainr.agent")
 CASES = Path(__file__).resolve().parents[2] / "scenarios" / "cases"
@@ -144,9 +144,13 @@ class Patient(Agent):
             st, guidance = self.state, self.committed[1]
         else:  # preemptive generation: the turn is not confirmed yet, so plan without committing
             st, guidance, _ = await self.plan(text)
-        ctx = chat_ctx.copy()
-        update_instructions(ctx, instructions=controller.instructions(self.case, st), add_if_missing=True)
+        ctx, prompt = chat_ctx.copy(), controller.instructions(self.case, st)
+        update_instructions(ctx, instructions=prompt, add_if_missing=True)
         ctx.add_message(role="system", content=guidance.text)  # sent as the last turn, ending with the hard facts
+        if (p := pregen.of(self)) and (hit := p.match(prompt, guidance.text, chat_ctx)):
+            async for piece in hit.stream():  # made for exactly this plan and history while the student spoke
+                yield piece
+            return
         async for chunk in Agent.default.llm_node(self, ctx, tools, model_settings):
             yield chunk
 
@@ -273,6 +277,9 @@ async def entrypoint(ctx: JobContext) -> None:
         if m.get("started_speaking_at") and last_user_stop[0]:
             m["response_delay_s"] = round(m["started_speaking_at"] - last_user_stop[0], 3)
         patient.last_patient = text
+        if p := pregen.of(patient):  # candidates for the next turn, made on this state and history
+            p.after_reply(patient.state, patient.chat_ctx, patient.committed[2]["labels"] if patient.committed else {},
+                          interrupted=bool(item.interrupted))
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": m.get("started_speaking_at"),
                        "t_end": m.get("stopped_speaking_at"), "interrupted": bool(item.interrupted),
                        "cues": [guidance.cue] if guidance and guidance.cue else [],
