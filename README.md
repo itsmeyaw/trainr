@@ -2,7 +2,7 @@
 
 Scores a medical student's communication in a recorded mock video consultation with an AI-simulated patient, and explains every score with timestamped evidence. Research proof of concept, first aimed at psychiatric interviews.
 
-The design and every decision behind it are in [`docs/design.md`](docs/design.md); the research it rests on is in [`docs/research/`](docs/research/) (01–10, with a fact-check in 08); the rater guide generated from the rubric is [`docs/rubric.md`](docs/rubric.md).
+The design is in [`docs/design.md`](docs/design.md), the key decisions and why in [`docs/adr/`](docs/adr/), the project's terms in [`GLOSSARY.md`](GLOSSARY.md) and rejected ideas in [`.out-of-scope/`](.out-of-scope/); the research it rests on is in [`docs/research/`](docs/research/) (01–10, with a fact-check in 08); the rater guide generated from the rubric is [`docs/rubric.md`](docs/rubric.md).
 
 **Status** ([`docs/results.md`](docs/results.md)): on 13 scripted synthetic sessions every planted behaviour was found (F1 1.00, 7 types), 99% of labelled checks and 93% of levels matched the scripts, and five independent reruns agreed on 97% of levels (never a 2-level swing). On real speech (PriMock57) transcription error was 9% with fillers kept and reruns agreed on 93%. A blind audit found 96% of cited evidence supports its finding, and on expert-coded counselling transcripts (AnnoMI) the scores separate high- from low-quality sessions (AUC 0.93). **Not yet shown:** agreement with expert raters, which needs the rated pilot, and non-verbal accuracy on real student webcams.
 
@@ -13,7 +13,7 @@ session folder ─▶ measure ─▶ timeline ─▶ LLM checks ×3 ─▶ verif
 ```
 
 1. **Measure** (no LLM): words with timings (Amazon Transcribe), speech activity (Silero VAD), voice (Praat: pitch, rate, pauses, loudness vs the student's own baseline), face/gaze/head (MediaPipe on every frame: smiles, brow lowering, gaze region after per-session calibration, nods, turning away, leaning). Each becomes a numbered event (`E012`) or utterance (`U034`).
-2. **Judge** (Claude Sonnet 5.5 on Bedrock): for each criterion, marks observable yes/no checks as present / partial / absent / not observable, citing ids. Three runs, majority vote; disagreement → "unverified".
+2. **Judge** (Claude Sonnet 5.5 on Bedrock): for each criterion, marks observable yes/no checks as present / partial / absent / not observable, citing ids. Three runs per check, combined by their median (absent < partial < present); a flat disagreement → "unverified".
 3. **Verify** (code): drops citations that do not exist, misquote, fall outside the cue's time window, or attribute feelings, intentions or attention to the student. One retry.
 4. **Score** (code): checks → 1–5 per criterion → weighted domains → A–E, with a safety gate (a missed risk inquiry caps the grade at D) and "insufficient evidence" instead of guessing.
 5. **Report**: per-criterion level, the anchor met, each check with evidence buttons that jump to that moment in the video, and the three next steps worth practising.
@@ -70,7 +70,7 @@ src/trainr/   session, audio, video, timeline, judge, verify, rules, score, repo
 kit/          LiveKit recording kit: student page, scripted patient, server, self-test
 scenarios/    cases/ (case files) and scripts/ (scripted role-plays with planted behaviours and expected labels)
 scripts/      public-data checks (PriMock57, AnnoMI)
-docs/         design, results, research
+docs/         design, results, research, adr (decision records)
 tests/        unit tests (uv run pytest)
 ```
 

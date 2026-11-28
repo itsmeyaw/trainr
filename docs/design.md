@@ -2,7 +2,7 @@
 
 trainr scores a medical student's communication in a recorded mock video consultation with an AI-simulated patient, and explains every score with timestamped evidence. Research proof of concept: non-commercial, privacy out of scope, English only. First audience: medical students doing psychiatric interviews (station-style, ≤15 min).
 
-Research behind every decision: `docs/research/01`–`10` (fact-check in `08`).
+Research behind every decision: `docs/research/01`–`10` (fact-check in `08`). Key decisions and why: `docs/adr/`; terms: `GLOSSARY.md`; rejected ideas: `.out-of-scope/`.
 
 ## Principles
 

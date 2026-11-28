@@ -10,3 +10,5 @@ data/
 models/
 out/
 node_modules/
+# secrets
+.env
