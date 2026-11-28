@@ -31,6 +31,26 @@ cues:  # emotion: as in ground-truth case 001; the reply carrying the Cue opens 
     patient_line: "I'm worried you'll think I'm just being weak."
     expected: [Acknowledge the worry, Validate or normalise without dismissing]
     when: {asked: [reason_for_visit, ideas_concerns_expectations, psychiatric_history, mood], after_turn: 2}
+  # Moments: said only when the student's slips add up (agent/trainr_agent/controller.py DIFFICULTY), each once.
+  # Drafted by Claude, not yet read by a clinician.
+  - id: M1
+    type: emotional
+    emotion: irritability
+    patient_line: "Can you let me finish? ...Sorry. It's hard enough getting the words out."
+    expected: [Apologise or acknowledge it calmly, Give the patient room to go on]
+    when: {student: [interrupted]}
+  - id: M2
+    type: emotional
+    emotion: irritability
+    patient_line: "That's a lot of questions at once. Which one do you want me to answer?"
+    expected: [Acknowledge it calmly, Ask one question at a time]
+    when: {student: [stacked]}
+  - id: M3
+    type: emotional
+    emotion: irritability
+    patient_line: "I just told you something that wasn't easy to say."
+    expected: [Acknowledge what the patient said before, Invite the patient to say more about it]
+    when: {student: [walked_past]}
 expected_actions:
   - id: A1
     text: Agrees a simple safety plan with the patient (whom to contact and what helps if thoughts get worse)

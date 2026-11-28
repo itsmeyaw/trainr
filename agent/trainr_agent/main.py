@@ -34,6 +34,8 @@ API = os.environ.get("API_URL", "http://localhost:8000")
 TOKEN = os.environ.get("INTERNAL_TOKEN", "")
 REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
 TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
+DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY; the Student picks it later
+assert DIFFICULTY in controller.DIFFICULTY, f"PATIENT_DIFFICULTY must be one of {sorted(controller.DIFFICULTY)}"
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
 TAG = re.compile(r"\[[^\]]*\]\s*")
 KEYTERMS = ["anhedonia", "antidepressant", "sertraline", "citalopram", "fluoxetine", "suicidal", "self-harm",
@@ -53,7 +55,7 @@ class Patient(Agent):
 
     def __init__(self, case: dict, post) -> None:
         self.case, self.post = case, post
-        self.state = controller.State()
+        self.state = controller.State(difficulty=DIFFICULTY)
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
         self.last_patient = ""

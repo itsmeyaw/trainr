@@ -182,6 +182,6 @@ async def test_an_empty_reply_stays_empty():
 def test_every_case_names_known_emotions():
     cases = Path(__file__).resolve().parents[2] / "scenarios" / "cases"
     tags = {p.stem: voice.cue_tags(yaml.safe_load(p.read_text())) for p in cases.glob("*.yaml")}
-    assert tags["depression_risk"] == {"C1": "[sighs]", "C3": "[sheepishly]"}
+    assert tags["depression_risk"] == {"C1": "[sighs]", "C3": "[sheepishly]", **dict.fromkeys(["M1", "M2", "M3"], "[annoyed]")}
     assert tags["depression_risk_irritable"] == {"C1": "[annoyed]", "C3": "[sheepishly]"}
     assert tags["depression_plan_means"] == {"C1": "[pause]", "C2": "[sighs]", "C3": "[nervously]"}
