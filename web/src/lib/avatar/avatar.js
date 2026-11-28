@@ -1,3 +1,4 @@
+import { lite } from './lite.js';
 // Copied from kit/web/avatar2.js on the branch feat/avatar, where the slider page avatar2.html tries it out.
 // The Avatar: the drawn figure in the Patient tile. It has no lip-sync.
 //
@@ -293,7 +294,9 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     run(levelFn) {
       if (raf) return;
       let last = performance.now();
+      const gap = lite() ? 1000 / 30 - 2 : 0; // light mode: at most 30 frames a second
       const frame = (ts) => {
+        if (ts - last < gap) { raf = requestAnimationFrame(frame); return; }
         const dt = Math.min(0.1, (ts - last) / 1000);
         last = ts;
         if (levelFn) loud = clamp(levelFn(t), 0, 1);
