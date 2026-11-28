@@ -8,9 +8,10 @@
   header { padding: 8px 14px; background: #1c1c1e; display: flex; gap: 12px; align-items: center; }
   main { display: grid; grid-template-columns: 1fr 380px; gap: 12px; padding: 12px; min-height: 0; }
   #tile { background: #2a2a2e; border-radius: 12px; display: grid; place-items: center; position: relative; min-height: 300px; }
-  #tile .face { width: 160px; height: 160px; border-radius: 50%; background: #556; display: grid; place-items: center; font-size: 56px; }
+  #tile #avatar { position: absolute; inset: 0; overflow: hidden; border-radius: 12px; }
+  #tile #avatar svg { width: 100%; height: 100%; display: block; }
   #tile .label { position: absolute; bottom: 10px; left: 14px; color: #bbb; }
-  #tile.speaking .face { outline: 4px solid #4caf50; }
+  #tile.speaking { box-shadow: inset 0 0 0 3px rgba(76,175,80,.45); }
   #self { position: absolute; top: 10px; right: 10px; width: 200px; border-radius: 8px; transform: scaleX(-1); }
   #script { background: #1c1c1e; border-radius: 12px; padding: 10px; overflow: auto; }
   #script p { margin: 6px 0; padding: 6px 8px; border-radius: 6px; }
@@ -28,12 +29,13 @@
   <span id="status">Wear wired headphones. Turn off any camera "eye contact" or background effects.</span>
 </header>
 <main>
-  <div id="tile"><div class="face" id="initials">P</div><div class="label">Patient</div><video id="self" muted playsinline></video></div>
+  <div id="tile"><div id="avatar"></div><div class="label">Patient</div><video id="self" muted playsinline></video></div>
   <div id="script"></div>
 </main>
 <div id="overlay"><div class="msg" id="omsg"></div><div class="target" id="otarget"></div></div>
 <script type="module">
 import { Room, RoomEvent, Track, VideoPresets } from 'https://cdn.jsdelivr.net/npm/livekit-client@2.25.0/dist/livekit-client.esm.mjs';
+import { createAvatar } from './avatar.js';
 
 const q = new URLSearchParams(location.search);
 const session = q.get('session') || 'demo', scriptName = q.get('script') || '', auto = q.get('auto') === '1';
@@ -61,6 +63,7 @@ const ac = new AudioContext({ sampleRate: 48000 });
 const merger = ac.createChannelMerger(2), dest = ac.createMediaStreamDestination();
 merger.connect(dest);
 const tap = (track, ch) => ac.createMediaStreamSource(new MediaStream([track])).connect(merger, 0, ch);
+const avatar = createAvatar($('avatar'), { audioContext: ac });   // the Patient's figure; its messages are logged with their time by ev() in DataReceived
 
 async function start() {
   $('start').disabled = true;
@@ -72,7 +75,7 @@ async function start() {
     if (track.kind !== Track.Kind.Audio) return;
     patient = p;
     document.body.appendChild(track.attach());   // plays the patient; also needed for WebAudio to receive remote audio
-    if (!agentTapped) { tap(track.mediaStreamTrack, 1); agentTapped = true; }   // right channel = patient as heard
+    if (!agentTapped) { tap(track.mediaStreamTrack, 1); avatar.listen(track.mediaStreamTrack); agentTapped = true; }   // right channel = patient as heard; mouth follows its loudness
   });
   room.on(RoomEvent.DataReceived, (payload, p, kind, topic) => {
     if (topic !== 'trainr') return;
@@ -81,6 +84,7 @@ async function start() {
     if (m.type === 'speaking') { $('tile').classList.add('speaking'); highlight(m.line); }
     if (m.type === 'done') { $('tile').classList.remove('speaking'); highlight(m.line + 1); }
     if (m.type === 'finished' && auto) finish();
+    if (m.type === 'avatar' || m.type === 'avatar_moment') avatar.handle(m);
   });
   await room.connect(url, token);
   const mic = await room.localParticipant.setMicrophoneEnabled(true, { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: 1 });
