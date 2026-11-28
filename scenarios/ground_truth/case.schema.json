@@ -677,6 +677,14 @@
       "title": "Amdp Findings",
       "type": "object"
     },
+    "shown_findings": {
+      "description": "Items of amdp_findings the Patient shows rather than tells (e.g. slowed speech, little eye contact). The voice and the avatar are computed from it; such a finding needs no fact.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Shown Findings",
+      "type": "array"
+    },
     "terms": {
       "description": "Domain words for the speech-recognition vocabulary.",
       "items": {

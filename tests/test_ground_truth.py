@@ -169,6 +169,46 @@ def test_schizophrenia_one_of_a_to_d_or_two_of_e_to_h_for_a_month():
     assert r.classify(rule.id, _met(rule, {"F20_c_commenting_voices"}), r.Course(duration_weeks=2)) is None
 
 
+def test_new_amdp_items_are_known():
+    for item in ("blocking", "lowered_vigilance", "clouded_consciousness", "disoriented_time", "disoriented_place",
+                 "disoriented_situation", "disoriented_person", "lack_of_insight", "lack_of_feeling_ill",
+                 "reduced_eye_contact"):
+        assert amdp.is_item(item), item
+    assert {"consciousness", "orientation"} <= set(amdp.DOMAINS)
+
+
+def _mania(*ids):
+    return _met(r.MANIC_EPISODE, set(ids))
+
+
+MANIA_SIGNS = r.MANIC_EPISODE.group("sign")
+
+
+def test_mania_needs_three_signs_or_four_if_only_irritable():
+    week = r.Course(duration_weeks=2)
+    assert r.classify("manic_episode", _mania("F30_mood_elevated", *MANIA_SIGNS[:3]), week) == "F30.1"
+    assert r.classify("manic_episode", _mania("F30_mood_elevated", *MANIA_SIGNS[:2]), week) is None
+    assert r.classify("manic_episode", _mania("F30_mood_irritable", *MANIA_SIGNS[:3]), week) is None
+    assert r.classify("manic_episode", _mania("F30_mood_irritable", *MANIA_SIGNS[:4]), week) == "F30.1"
+    both = ("F30_mood_elevated", "F30_mood_irritable")
+    assert r.classify("manic_episode", _mania(*both, *MANIA_SIGNS[:3]), week) == "F30.1"
+    assert r.classify("manic_episode", _mania(*MANIA_SIGNS), week) is None  # no abnormal mood
+
+
+def test_mania_lasts_a_week_psychosis_and_earlier_episodes_change_the_code():
+    ok = ("F30_mood_elevated", *MANIA_SIGNS[:3])
+    psy = (*ok, "F30_psychotic_symptoms")
+    assert r.classify("manic_episode", _mania(*ok), r.Course(duration_weeks=0.5)) is None
+    assert r.classify("manic_episode", _mania(*ok), r.Course(duration_weeks=1)) == "F30.1"
+    assert r.classify("manic_episode", _mania(*psy), r.Course(duration_weeks=1)) == "F30.2"
+    earlier_dep = r.Course(duration_weeks=3, past_depressive_episodes=1)
+    earlier_mania = r.Course(duration_weeks=3, past_manic_or_hypomanic_episode=True)
+    assert r.classify("manic_episode", _mania(*ok), earlier_dep) == "F31.1"
+    assert r.classify("manic_episode", _mania(*psy), earlier_mania) == "F31.2"
+    assert r.rule_for_code("F31.1") is r.MANIC_EPISODE and r.rule_for_code("F31.3") is r.DEPRESSIVE_EPISODE
+    assert "UNVERIFIED" in r.MANIC_EPISODE.notes
+
+
 # --- validator ---------------------------------------------------------------------------------------
 
 import copy
@@ -223,6 +263,32 @@ def test_validator_catches_amdp_inconsistency():
     d["facts"]["fact_low_mood"]["amdp"].append("made_up_item")
     msgs = " | ".join(i.message for i in validate_case(d).errors)
     assert "marks it absent" in msgs and "euphoric = mild" in msgs and "made_up_item" in msgs
+
+
+def _amdp_errors(data):
+    return " | ".join(i.message for i in validate_case(data).errors if i.check == "amdp")
+
+
+def test_a_finding_that_is_only_shown_passes():
+    d = copy.deepcopy(CASE_001)
+    d["amdp_findings"]["reduced_eye_contact"] = "mild"  # no fact supports it
+    assert "reduced_eye_contact = mild but no fact supports it" in _amdp_errors(d)
+    d["shown_findings"] = ["reduced_eye_contact"]
+    assert validate_case(d).ok, validate_case(d).render()
+
+
+def test_shown_findings_must_be_known_present_findings():
+    d = copy.deepcopy(CASE_001)
+    d["shown_findings"] = ["psychomotor_retardation", "euphoric", "made_up_item"]
+    msgs = _amdp_errors(d)
+    assert "shown_findings: 'psychomotor_retardation' is not in amdp_findings" in msgs
+    assert "shown_findings: 'euphoric' is marked absent" in msgs
+    assert "shown_findings: 'made_up_item' is not in the AMDP item list" in msgs
+
+
+def test_case_001_has_no_shown_findings_yet():
+    assert "shown_findings" not in CASE_001  # whether Jordan is slowed is for a mentor (direction note 2.7)
+    assert Case.model_validate(CASE_001).shown_findings == []
 
 
 def test_validator_catches_risk_mismatch_and_schema_errors():
@@ -349,6 +415,17 @@ def test_preview_renders_every_fact():
     text = render(Case.model_validate(CASE_001))
     assert all(f["patient_wording"] in text for f in CASE_001["facts"].values())
     assert "Rules compute: **F32.1**" in text
+
+
+def test_preview_shows_the_shown_findings():
+    from ground_truth.preview import render
+
+    d = copy.deepcopy(CASE_001)
+    d["amdp_findings"]["reduced_eye_contact"] = "mild"
+    d["shown_findings"] = ["reduced_eye_contact"]
+    text = render(Case.model_validate(d))
+    assert "## Shown, not told" in text and "reduced_eye_contact (mild)" in text
+    assert "none yet" in render(Case.model_validate(CASE_001))
 
 
 def test_right_answer_without_asking_scores_lower_than_grounded_reasoning():

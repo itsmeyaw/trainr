@@ -9,7 +9,15 @@ from __future__ import annotations
 
 # item -> (AMDP domain, our definition)
 ITEMS: dict[str, tuple[str, str]] = {
-    # orientation / attention / memory
+    # consciousness (priority 3b, the confused patient). Names from memory of the AMDP list: UNVERIFIED, mentor to check.
+    "lowered_vigilance": ("consciousness", "Less awake than normal: drowsy, slow to respond, drifts off."),
+    "clouded_consciousness": ("consciousness", "Cannot grasp the situation clearly; perception and thinking are hazy."),
+    # orientation (priority 3b). Names from memory of the AMDP list: UNVERIFIED, mentor to check.
+    "disoriented_time": ("orientation", "Does not know the date, month, year or time of day."),
+    "disoriented_place": ("orientation", "Does not know where they are."),
+    "disoriented_situation": ("orientation", "Does not understand why they are here or what is happening."),
+    "disoriented_person": ("orientation", "Does not know who they are, e.g. their own name or age."),
+    # attention / memory
     "disturbed_concentration": ("attention_memory", "Has trouble keeping attention on a task or conversation."),
     "disturbed_memory": ("attention_memory", "Has trouble remembering recent events or information."),
     # formal thought disorder
@@ -21,6 +29,8 @@ ITEMS: dict[str, tuple[str, str]] = {
     "flight_of_ideas": ("formal_thought", "Jumps rapidly between ideas, loosely connected."),
     "incoherence": ("formal_thought", "Speech and thought lose logical connection."),
     "neologisms": ("formal_thought", "Uses invented words or new meanings."),
+    # priority 2, its own example. Name from memory of the AMDP list: UNVERIFIED, mentor to check.
+    "blocking": ("formal_thought", "The train of thought stops suddenly mid-sentence, without an outside reason."),
     # worries and compulsions
     "distrust": ("worries_compulsions", "Suspects that others mean harm, without delusional certainty."),
     "hypochondriasis": ("worries_compulsions", "Persistent fear of having a serious illness despite reassurance."),
@@ -90,6 +100,12 @@ ITEMS: dict[str, tuple[str, str]] = {
     "sweating": ("somatic", "Sweats noticeably without exertion."),
     "tremor": ("somatic", "Trembling of hands or body."),
     "headache": ("somatic", "Head pain, e.g. tension headache."),
+    # other features (priority 4, the patient who lacks insight). Names from memory of the AMDP list: UNVERIFIED,
+    # mentor to check, including whether they belong to one domain.
+    "lack_of_feeling_ill": ("other_features", "Does not feel ill, although others see clear signs of illness."),
+    "lack_of_insight": ("other_features", "Does not see their experiences or behaviour as signs of an illness."),
+    # observed behaviour (not AMDP; the avatar's first signal)
+    "reduced_eye_contact": ("observed_behaviour", "Rarely looks at the interviewer; gaze is mostly averted."),
     # substance-related (not AMDP psychopathology; kept here so facts can refer to them)
     "craving": ("substance", "Strong urge to use the substance."),
     "withdrawal_symptoms": ("substance", "Physical or mental symptoms when not using."),

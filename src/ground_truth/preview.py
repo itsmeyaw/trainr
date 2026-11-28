@@ -55,6 +55,9 @@ def render(case: Case) -> str:
             out.append(f"  _{'; '.join(tags)}: {f.reveal_condition}_  ")
             extra = supports.get(fid, []) + [f"AMDP {a}" for a in f.amdp]
             out.append(f"  `{fid}` {f.text}" + (f"  → {', '.join(extra)}" if extra else ""))
+    out += ["", "## Shown, not told",
+            "_Findings the Patient shows in voice and manner; the Student has to observe them._"]
+    out += [f"- {item} ({case.amdp_findings.get(item, 'NOT IN amdp_findings')})" for item in case.shown_findings] or ["- none yet"]
     out += ["", "## Cues (planted moments)"]
     for c in case.cues:
         out.append(f"- **{c.id} ({c.type}{', ' + c.emotion if c.emotion else ''})**: \"{c.patient_line}\""

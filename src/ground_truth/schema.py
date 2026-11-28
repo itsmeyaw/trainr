@@ -146,6 +146,10 @@ class Case(_Model):
     risk: Risk
     explanation: Explanation
     amdp_findings: dict[str, Severity] = Field(default_factory=dict)
+    shown_findings: list[str] = Field(
+        default_factory=list,
+        description="Items of amdp_findings the Patient shows rather than tells (e.g. slowed speech, little eye "
+                    "contact). The voice and the avatar are computed from it; such a finding needs no fact.")
     terms: list[str] = Field(default_factory=list, description="Domain words for the speech-recognition vocabulary.")
 
 

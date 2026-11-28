@@ -97,6 +97,10 @@
   _needs a fitting question: Asked what keeps him going or keeps him safe._  
   `fact_protective` Protective factors: sister nearby who checks daily; his dog.
 
+## Shown, not told
+_Findings the Patient shows in voice and manner; the Student has to observe them._
+- none yet
+
 ## Cues (planted moments)
 - **C1 (emotional, sadness)**: "I just feel like I'm letting everyone down." *(Looks down, voice drops.)*
   - when: When asked how all this affects his daily life.

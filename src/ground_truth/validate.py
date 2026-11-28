@@ -3,7 +3,7 @@
     uv run python -m ground_truth.validate scenarios/ground_truth/case_001.json [--llm]
 
 Errors: schema; criteria complete and evidenced; diagnosis equals what the ICD-10 rules compute; AMDP
-findings consistent with facts; every reference points to an existing fact / criterion; risk block consistent
+findings consistent with facts (or shown, see `shown_findings`); every reference points to an existing fact / criterion; risk block consistent
 with the self-harm criterion.
 Warnings: contradictions between facts (LLM, only with --llm); empty sections; missing standard must-cover
 items; jargon in the patient's wording; unreferenced facts; not yet reviewed by a mentor.
@@ -128,9 +128,17 @@ def validate_case(data: dict[str, Any], llm: bool = False, model: str | None = N
                 report.error("amdp", f"{fid}: '{item}' is missing from amdp_findings")
             elif case.amdp_findings[item] == "absent":
                 report.error("amdp", f"{fid} supports '{item}', but amdp_findings marks it absent")
+    shown = set(case.shown_findings)
+    for item in case.shown_findings:  # the Patient must not show what the Case does not have
+        if not amdp.is_item(item):
+            report.error("amdp", f"shown_findings: '{item}' is not in the AMDP item list (ground_truth/amdp.py)")
+        elif item not in case.amdp_findings:
+            report.error("amdp", f"shown_findings: '{item}' is not in amdp_findings")
+        elif case.amdp_findings[item] == "absent":
+            report.error("amdp", f"shown_findings: '{item}' is marked absent in amdp_findings")
     for item, sev in case.amdp_findings.items():
-        if sev != "absent" and item not in supported:
-            report.error("amdp", f"amdp_findings.{item} = {sev} but no fact supports it")
+        if sev != "absent" and item not in supported and item not in shown:
+            report.error("amdp", f"amdp_findings.{item} = {sev} but no fact supports it and it is not in shown_findings")
 
     # 5. references
     for cue in case.cues:
