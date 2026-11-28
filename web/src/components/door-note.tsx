@@ -39,7 +39,7 @@ export function ReferralLetter({ r }: { r: Referral }) {
 }
 
 export function DoorNote({ c, onContinue }: { c: Case; onContinue: () => void }) {
-  const e = c.encounter;
+  const e = c.door_note;
   return (
     <div className="mx-auto max-w-3xl space-y-6">
       <div className="space-y-1">

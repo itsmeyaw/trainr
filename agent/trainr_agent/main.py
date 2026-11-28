@@ -2,7 +2,7 @@
 
 Per student turn: ElevenLabs realtime speech-to-text → LiveKit's end-of-turn model → controller (OpenAI Decisions
 labels, then code decides what may be revealed) → Claude on Bedrock → ElevenLabs text-to-speech, lip-synced by a
-Simli avatar when SIMLI_API_KEY is set. Every turn is posted to the API so the grader knows what was asked and said.
+Simli avatar when the case names a face. Every turn is posted to the API so the grader knows what was asked and said.
 
 Run: python -m livekit.agents start trainr_agent/main.py
 """
@@ -29,11 +29,11 @@ from openai import AsyncOpenAI
 from trainr_agent import controller
 
 log = logging.getLogger("trainr.agent")
-CASES = Path(os.environ.get("CASES_DIR", Path(__file__).resolve().parents[2] / "scenarios" / "cases"))
+CASES = Path(__file__).resolve().parents[2] / "scenarios" / "cases"
 API = os.environ.get("API_URL", "http://localhost:8000")
 TOKEN = os.environ.get("INTERNAL_TOKEN", "")
 REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
-TTS_MODEL = os.environ.get("PATIENT_TTS_MODEL", "eleven_v4_turbo")
+TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
 TAG = re.compile(r"\[[^\]]*\]\s*")
 KEYTERMS = ["anhedonia", "antidepressant", "sertraline", "citalopram", "fluoxetine", "suicidal", "self-harm",
@@ -44,7 +44,7 @@ def setup(proc: JobProcess) -> None:
     proc.userdata["vad"] = silero.VAD.load(min_silence_duration=0.35)  # the end-of-turn model guards against cutting in
 
 
-server = AgentServer(setup_fnc=setup, num_idle_processes=int(os.environ.get("AGENT_IDLE_PROCESSES", "1")))
+server = AgentServer(setup_fnc=setup, num_idle_processes=1)  # each warm process holds ~0.5 GB of models
 
 
 class Patient(Agent):
@@ -65,12 +65,12 @@ class Patient(Agent):
         try:
             d = await asyncio.wait_for(self._decisions.decisions.create(
                 model="gpt-6-luna", questions=controller.questions(),
-                input=f'Psychiatric consultation. The patient last said: "{self.last_patient}"\nThe doctor now says: "{text}"'),
+                input=f'Psychiatric consultation. The patient last said: "{self.last_patient}"\nThe student now says: "{text}"'),
                 timeout=DECISIONS_TIMEOUT)
             labels = {a.name: round(a.probability, 3) for a in d.answers if a.type == "predicate"}
-        except Exception as e:  # a slow or failed call must not stall the conversation
+        except Exception as e:  # a slow or failed call must not stall the conversation, nor hide a direct risk question
             log.warning("decisions failed: %r", e)
-            labels = {}
+            labels = controller.fallback_labels(text)
         return {"labels": labels, "decisions_ms": round((time.perf_counter() - t0) * 1000)}
 
     def labels(self, text: str) -> asyncio.Task:
@@ -111,7 +111,7 @@ class Patient(Agent):
             st, guidance, _ = await self.plan(text)
         ctx = chat_ctx.copy()
         update_instructions(ctx, instructions=controller.instructions(self.case, st), add_if_missing=True)
-        ctx.add_message(role="system", content=guidance.text)  # sent as the last turn: hard facts end the prompt
+        ctx.add_message(role="system", content=guidance.text)  # sent as the last turn, ending with the hard facts
         async for chunk in Agent.default.llm_node(self, ctx, tools, model_settings):
             yield chunk
 

@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { api, type Case, type SessionSummary, type Status } from "@/lib/api";
+import { api, mySessions, type Case, type SessionSummary, type Status } from "@/lib/api";
 import { formatDateTime } from "@/lib/utils";
 
 const STATUS: Record<Status, { label: string; variant: "default" | "secondary" | "destructive" | "outline" }> = {
@@ -30,10 +30,12 @@ export default function Home() {
   const [starting, startTransition] = useTransition();
 
   useEffect(() => {
-    Promise.all([api.cases(), api.sessions()]).then(
+    // a Session that no longer exists (e.g. after the database was reset) just drops out of the list
+    const mine = Promise.all(mySessions().map((id) => api.session(id).catch(() => null)));
+    Promise.all([api.cases(), mine]).then(
       ([c, s]) => {
         setCases(c);
-        setSessions(s);
+        setSessions(s.filter((x) => x !== null));
       },
       (e: Error) => setError(e.message),
     );
@@ -75,8 +77,8 @@ export default function Home() {
                   <h2>{c.title}</h2>
                 </CardTitle>
                 <CardDescription>
-                  {c.identity.name}, {c.identity.age} · Interview {c.encounter.interview_minutes} min, note{" "}
-                  {c.encounter.note_minutes} min
+                  {c.identity.name}, {c.identity.age} · Interview {c.door_note.interview_minutes} min, note{" "}
+                  {c.door_note.note_minutes} min
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -93,7 +95,7 @@ export default function Home() {
       </section>
 
       <section className="space-y-4">
-        <h2 className="text-xl font-semibold">Past Sessions</h2>
+        <h2 className="text-xl font-semibold">Your Sessions in this browser</h2>
         {sessions?.length === 0 && <p className="text-muted-foreground">No Sessions yet.</p>}
         {!!sessions?.length && (
           <Table>

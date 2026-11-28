@@ -153,3 +153,12 @@ def test_elevenlabs_transcript_becomes_timed_words_with_fillers_kept():
     assert [w["w"] for w in words] == ["Um", "how", "are", "you?"]
     assert words[0]["start"] == 0.10 and words[3]["end"] == 1.30
     assert words[1]["conf"] == 0.5 and words[0]["conf"] == 1.0
+
+
+def test_direct_question_that_draws_out_a_risk_disclosure_counts_for_the_cue():
+    case = {"cues": [{"id": "C2", "type": "risk"}]}
+    tl = {"utterances": [
+        {"id": "U001", "speaker": "student", "t_start": 10.0, "t_end": 13.0, "text": "Any thoughts of ending your life?"},
+        {"id": "U002", "speaker": "patient", "t_start": 15.5, "t_end": 20.0, "text": "Yes, sometimes.", "cues": ["C2"]}]}
+    (unit,) = judge.units_for({"unit": "cue", "cue_types": ["risk"]}, case, tl)
+    assert unit.reply_window == (10.0, 110.0)

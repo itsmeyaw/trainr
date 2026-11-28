@@ -1,4 +1,4 @@
-"""Record grader for the post-encounter note (docs/adr/0009-simulated-encounters-and-record-grading.md).
+"""Record grader (docs/adr/0009-live-patient-interviews-and-record-grading.md).
 
 Stage 1: the judge model looks for each fact the case expects, quoting the note; code verifies every quote, then checks
 the ICD-10 checklist, the risk assessment and coverage against the case. Stage 2: the judge answers R-IDEA and PDQI-9
@@ -8,21 +8,16 @@ grade; a note that does not record the case's red flag is capped at D.
 
 from __future__ import annotations
 
-import json
-import random
 import re
-import time
 from concurrent.futures import ThreadPoolExecutor
 from functools import cache
 from pathlib import Path
 from typing import Callable
 
 import yaml
-from trainr import score
+from trainr import judge, score
 from trainr.judge import CREDIT, consensus
 from trainr.verify import emotion_claims, quote_matches
-
-from . import config
 
 RUBRIC = yaml.safe_load(Path(__file__).with_name("record_rubric.yaml").read_text())
 
@@ -73,6 +68,8 @@ ICD_OTHER = [("concentration", "Reduced concentration and attention"), ("self_es
              ("guilt", "Ideas of guilt and unworthiness"), ("hopelessness", "Bleak and pessimistic views of the future"),
              ("self_harm_ideas", "Ideas or acts of self-harm or suicide"), ("sleep", "Disturbed sleep"),
              ("appetite", "Diminished appetite")]
+# shortcut: the checklist covers ICD-10 depressive episodes (F32) only; move the criteria into the case file when a case
+# with another diagnosis is added
 SYMPTOM_TOPIC = {"depressed_mood": "mood", "loss_of_interest": "interest_enjoyment", "reduced_energy": "energy",
                  "concentration": "concentration", "self_esteem": "self_worth_guilt", "guilt": "self_worth_guilt",
                  "hopelessness": "hopelessness_future", "self_harm_ideas": "suicidal_thoughts", "sleep": "sleep",
@@ -102,6 +99,13 @@ def render(note: dict) -> str:
     out.append(f"Symptoms ticked: {'; '.join(ticked) or 'none'}")
     out.append(f"ICD-10 code: {icd.get('code') or '(blank)'}")
     return "\n".join(out)
+
+
+def written(note: dict) -> str:
+    """Only what the student typed, so a quote of a heading or a "(blank)" placeholder cannot pass verification."""
+    parts = [note.get("scratchpad") or "", *(note.get("sections") or {}).values(), *(note.get("risk") or {}).values(),
+             (note.get("icd10") or {}).get("code") or ""]
+    return "\n".join(p for p in parts if isinstance(p, str) and p.strip())
 
 
 def icd10_code(symptoms: dict, duration_2_weeks: bool) -> str | None:
@@ -175,22 +179,13 @@ def _bedrock():
 
 
 def bedrock_llm(system: str, prompt: str, schema: dict) -> dict:
-    client = _bedrock()
-    fmt = {"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {"schema": json.dumps(schema), "name": "answer"}}}}
-    for attempt in range(8):
-        try:
-            r = client.converse(modelId=config.JUDGE_MODEL, system=[{"text": system}, {"cachePoint": {"type": "default"}}],
-                                messages=[{"role": "user", "content": [{"text": prompt}]}],
-                                inferenceConfig={"maxTokens": 8000}, outputConfig=fmt)
-            return json.loads("".join(c.get("text", "") for c in r["output"]["message"]["content"]))
-        except client.exceptions.ThrottlingException:
-            time.sleep(min(30, 2 ** attempt) + random.random())
-    raise RuntimeError("Bedrock throttled repeatedly")
+    return judge._call(_bedrock(), judge.MODELS["sonnet"], [{"text": system}, {"cachePoint": {"type": "default"}}], prompt,
+                       schema=schema)[0]
 
 
 def _facts_text(case: dict) -> str:
     facts = "\n".join(f"- {f['id']}{' (pertinent negative)' if f.get('negative') else ''}: {f['text']}" for f in case["facts"])
-    background = " ".join(x for x in (case.get("patient_agent", {}).get("character", ""), case.get("encounter", {}).get("appearance", "")) if x)
+    background = " ".join(x for x in (case.get("patient_agent", {}).get("character", ""), case.get("door_note", {}).get("appearance", "")) if x)
     return f"{facts}\nBackground the patient may also have told (true, no id): {background.strip()}"
 
 
@@ -200,9 +195,9 @@ def _facts_text(case: dict) -> str:
 def find_facts(note: dict, case: dict, llm: Callable) -> tuple[dict[str, dict], list[dict]]:
     """Each expected fact → {status, quote}, quotes verified in code (failed ones become 'unverified');
     plus verified unsupported statements."""
-    text = render(note)
+    text = written(note)
     wanted = list(dict.fromkeys(case["record"]["must_document"] + [f["id"] for f in case["facts"] if f.get("red_flag")]))
-    system = f"{FACT_RULES}\n\n## Case facts\n{_facts_text(case)}\n\n## The student's note\n{text}"
+    system = f"{FACT_RULES}\n\n## Case facts\n{_facts_text(case)}\n\n## The student's note\n{render(note)}"
     prompt = f"Facts to look for: {', '.join(wanted)}. Return one entry per fact, then the unsupported statements."
     feedback = ""
     for attempt in range(2):
@@ -287,9 +282,9 @@ def _judge_run(llm: Callable, system: str, checks: dict[str, str], text: str) ->
 
 
 def judge_checks(note: dict, case: dict, llm: Callable, runs: int = 3) -> dict[str, dict]:
-    text = render(note)
+    text = written(note)
     checks = {c["id"]: c["text"] for crit in RUBRIC["criteria"] for c in crit.get("checks", [])}
-    system = f"{CHECK_RULES}\n\n## Case facts\n{_facts_text(case)}\n\n## The student's note\n{text}"
+    system = f"{CHECK_RULES}\n\n## Case facts\n{_facts_text(case)}\n\n## The student's note\n{render(note)}"
     with ThreadPoolExecutor(runs) as pool:
         results = list(pool.map(lambda _: _judge_run(llm, system, checks, text), range(runs)))
     merged = {}
@@ -349,6 +344,7 @@ def grade(note: dict, case: dict, asked: set[str], llm: Callable = bedrock_llm, 
     overall = round(sum(d["score"] * d["weight"] for d in scored) / sum(d["weight"] for d in scored), 2) if scored else None
     g = score.grade(overall, RUBRIC["grades"])
     red = [f["id"] for f in case["facts"] if f.get("red_flag")]
+    # safety first: the red flag must be found, with a verified quote, in the student's own words
     capped = any(found[i]["status"] != "documented" for i in red)
     cap = RUBRIC["cap"]["grade"]
     if capped and g is not None and g < cap:  # letters sort A < B < … : a better grade than the cap

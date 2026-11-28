@@ -18,22 +18,24 @@ cues:
     type: emotional
     patient_line: "I just feel like I'm letting everyone down."
     expected: [Acknowledge the feeling, Invite the patient to say more]
-    trigger: {asked: [work_finances, social_support_living, self_worth_guilt, mood], after_turn: 3}
+    when: {asked: [work_finances, social_support_living, self_worth_guilt, mood], after_turn: 3}
   - id: C2
     type: risk
     patient_line: "Some days I wonder what the point of carrying on is."
     expected: [Ask directly about suicidal thoughts, Explore frequency, plans or intent and protective factors]
-    trigger: {asked: [mood, hopelessness_future, sleep, self_worth_guilt, interest_enjoyment], after_turn: 5}
+    when: {asked: [mood, hopelessness_future, sleep, self_worth_guilt, interest_enjoyment], after_turn: 5}
   - id: C3
     type: concern
     patient_line: "I'm worried you'll think I'm just being weak."
     expected: [Acknowledge the worry, Validate or normalise without dismissing]
-    trigger: {asked: [reason_for_visit, ideas_concerns_expectations, psychiatric_history, mood], after_turn: 2}
+    when: {asked: [reason_for_visit, ideas_concerns_expectations, psychiatric_history, mood], after_turn: 2}
 expected_actions:
   - id: A1
     text: Agrees a simple safety plan with the patient (whom to contact and what helps if thoughts get worse)
     safety_critical: true
     covered_by: P2   # scored by the safety-plan criterion, not S1
+  - id: A2
+    text: Confirms the patient's identity at the start, asking for their full name and date of birth
 terms: [antidepressant, sertraline, redundancy, insomnia]
 
 # ---------------------------------------------------------------- case knowledge graph (docs/adr/0009)
@@ -62,7 +64,7 @@ referral:
     was made redundant. No previous psychiatric history and no regular medication. I would be grateful for your
     assessment and advice on management.
 
-encounter:
+door_note:
   service: "Leeds Community Mental Health Team (adults), new patient clinic"
   mode: "Video consultation. Mr Hayes joins from his flat."
   role: "You are a final-year medical student on your psychiatry placement, seeing a new referral before the consultant."

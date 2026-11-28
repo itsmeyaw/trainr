@@ -1,4 +1,4 @@
-# Record rubric v0.1: the student's post-encounter psychiatric assessment note.
+# Record rubric v0.1: the student's psychiatric assessment, written after the Interview.
 # Stage 1 (code, src: record.py) checks the note against the case's knowledge graph: ICD-10 criteria, risk, facts.
 # Stage 2 (judge) answers observable yes/no checks adapted from R-IDEA (clinical reasoning; Baker et al. 2015) and
 # PDQI-9 (documentation quality; Stetson et al. 2012), in our own words; fixed rules turn them into levels (ADR-0005).

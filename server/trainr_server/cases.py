@@ -28,7 +28,7 @@ def playable() -> list[dict]:
 
 def public(case: dict) -> dict:
     """Door note and chart header: no facts, cues or hidden concerns."""
-    out = {k: case.get(k) for k in ("id", "title", "identity", "referral", "encounter")}
+    out = {k: case.get(k) for k in ("id", "title", "identity", "referral", "door_note")}
     out["portrait"] = f"/api/cases/{case['id']}/portrait" if portrait(case) else None
     return out
 

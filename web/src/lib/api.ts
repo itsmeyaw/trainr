@@ -16,7 +16,7 @@ export type Identity = {
   occupation: string;
 };
 export type Referral = { from: string; date: string; urgency: string; text: string };
-export type Encounter = {
+export type DoorNote = {
   service: string;
   mode: string;
   role: string;
@@ -30,7 +30,7 @@ export type Case = {
   title: string;
   identity: Identity;
   referral: Referral;
-  encounter: Encounter;
+  door_note: DoorNote;
   portrait: string | null; // image path relative to the API base, e.g. /api/cases/<id>/portrait
 };
 
@@ -160,12 +160,20 @@ async function call<T>(path: string, method = "GET", body?: unknown): Promise<T>
 
 const s = (id: string) => `/api/sessions/${encodeURIComponent(id)}`;
 
+// No login and no server-side list: each browser remembers the Sessions it started (an id is the only key to one).
+const MINE = "trainr.sessions";
+export const mySessions = (): string[] => JSON.parse(localStorage.getItem(MINE) ?? "[]");
+const remember = (id: string) => localStorage.setItem(MINE, JSON.stringify([id, ...mySessions().filter((x) => x !== id)]));
+
 export const api = {
   cases: () => call<Case[]>("/api/cases"),
   noteTemplate: () => call<NoteTemplate>("/api/note-template"),
-  sessions: () => call<SessionSummary[]>("/api/sessions"),
   session: (id: string) => call<SessionDetail>(s(id)),
-  createSession: (caseId: string) => call<SessionDetail>("/api/sessions", "POST", { case_id: caseId }),
+  createSession: async (caseId: string) => {
+    const created = await call<SessionDetail>("/api/sessions", "POST", { case_id: caseId });
+    remember(created.id);
+    return created;
+  },
   connect: (id: string) => call<{ url: string; token: string; room: string }>(`${s(id)}/connect`, "POST"),
   putClientLog: (id: string, log: ClientLog) => call(`${s(id)}/client-log`, "PUT", log),
   endInterview: (id: string) => call<SessionDetail>(`${s(id)}/end-interview`, "POST"),

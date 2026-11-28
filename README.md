@@ -22,7 +22,7 @@ It never infers emotions: it reports behaviour ("smiled at 00:43 while the patie
 
 ## Web app
 
-A student holds a 15-minute video consultation with a live AI patient, writes a psychiatric assessment note, and gets two grades: the interview (the pipeline below, on their own recording) and the record (two-stage grader with a safety cap). Design: [`docs/adr/0009`](docs/adr/0009-simulated-encounters-and-record-grading.md).
+A student holds a 15-minute video consultation with a live AI patient, writes a psychiatric assessment note, and gets two grades: the interview (the pipeline below, on their own recording) and the record (two-stage grader with a safety cap). Design: [`docs/adr/0009`](docs/adr/0009-live-patient-interviews-and-record-grading.md).
 
 ```
 browser (web/, Next.js) ──LiveKit Cloud──▶ agent/ (patient: ElevenLabs STT → controller + Decisions API → Claude Haiku → ElevenLabs TTS, optional Simli avatar)
@@ -31,13 +31,26 @@ browser (web/, Next.js) ──LiveKit Cloud──▶ agent/ (patient: ElevenLabs
 ```
 
 ```sh
-cp .env.example .env          # OpenAI, ElevenLabs (the sk_ secret) and LiveKit Cloud keys, and an INTERNAL_TOKEN
-docker compose up --build     # http://localhost:3000; Bedrock credentials come from ~/.aws
+cp .env.example .env          # OpenAI, ElevenLabs (the sk_ secret) and LiveKit Cloud keys, an INTERNAL_TOKEN and an AWS key
+docker compose up --build     # http://localhost:3000
 ```
+
+The AWS key in `.env` only needs Claude on Bedrock, through the US inference profiles in `us-east-1` (replace `<account>`):
+
+```json
+{"Version": "2012-10-17", "Statement": [{"Effect": "Allow",
+  "Action": ["bedrock:InvokeModel", "bedrock:InvokeModelWithResponseStream"],
+  "Resource": ["arn:aws:bedrock:us-east-1:<account>:inference-profile/us.anthropic.claude-haiku-5-5",
+               "arn:aws:bedrock:us-east-1:<account>:inference-profile/us.anthropic.claude-sonnet-5-5",
+               "arn:aws:bedrock:*::foundation-model/anthropic.claude-haiku-5-5",
+               "arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-5-5"]}]}
+```
+
+Several people sharing one LiveKit project each set their own `AGENT_NAME` in `.env`, or LiveKit may send one person's Interview to another's patient.
 
 Wear wired headphones (the patient's voice must not reach the microphone) and use Chrome or Edge. Recordings and session folders land in `data/app/`, so `uv run trainr score data/app/sessions/<id>` works on them too. For a public demo on one EC2 instance (x86, 8 vCPU, ports 80 and 443): `SITE_ADDRESS=<ip-with-dashes>.sslip.io docker compose -f compose.yaml -f compose.ec2.yaml up --build -d` gives HTTPS through Caddy. `scripts/agent_smoke.py` talks to a running patient with a synthetic voice and prints its response delays. Tests: `uv run pytest` in the repo root, `server/` and `agent/`.
 
-Cases are playable when their file has a knowledge graph (`facts`, `icd10`, `risk`, `record`, as in `scenarios/cases/depression_risk.yaml`).
+Cases are playable when their file has a knowledge graph (`facts`, `icd10`, `risk`, `record`, as in `scenarios/cases/depression_risk.yaml`); the record grader's ICD-10 checklist is written for depressive episodes, so a case with another diagnosis needs its criteria first. Captions in the call are off by default, as in a real consultation, and one click turns them on.
 
 ## Setup
 

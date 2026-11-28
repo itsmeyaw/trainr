@@ -7,6 +7,7 @@ import logging
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 from sqlalchemy import select, update
 
@@ -41,12 +42,23 @@ def trainr(*args, timeout: int) -> None:
         raise RuntimeError((r.stderr or r.stdout).strip()[-1500:])
 
 
+def join_recording(raw: Path) -> None:
+    """student.webm from the uploaded slices, in order: MediaRecorder slices concatenate into one valid file."""
+    parts = sorted((raw / "parts").glob("*.webm"))
+    if [int(p.stem) for p in parts] != list(range(len(parts))):
+        raise RuntimeError("slices of the recording are missing")
+    with open(raw / "student.webm", "wb") as out:
+        for p in parts:
+            out.write(p.read_bytes())
+
+
 def interview(s: Session, turns: list[Turn]) -> dict:
     raw, out = config.DATA / "raw" / s.id, config.DATA / "sessions" / s.id
-    if not (raw / "student.webm").is_file() or not (raw / "client_log.json").is_file():
+    if not (raw / "parts").is_dir() or not (raw / "client_log.json").is_file():
         raise RuntimeError("no recording was uploaded")
     if s.begin_received is None:
         raise RuntimeError("the patient never received the start of the interview")
+    join_recording(raw)
     (raw / "patient_log.raw.json").write_text(json.dumps(patient_log(s, turns), indent=1))
     trainr("ingest", raw, out, "--case", s.case_id, timeout=20 * 60)
     trainr("score", out, timeout=40 * 60)

@@ -53,6 +53,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const [selfVideo, setSelfVideo] = useState<Track | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [lines, setLines] = useState({ patient: "", student: "" });
+  const [captions, setCaptions] = useState(false); // off by default, as in a real consultation
   const [target, setTarget] = useState<{ text: string; x: number; y: number } | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [upload, setUpload] = useState<UploadState | null>(null);
@@ -293,7 +294,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     log.interview_start = now() + 0.5;
     await room.localParticipant.publishData(signal("begin"), { reliable: true, topic: "trainr" });
     ev("begin_sent");
-    setDeadline(Date.now() + 500 + c.encounter.interview_minutes * 60_000);
+    setDeadline(Date.now() + 500 + c.door_note.interview_minutes * 60_000);
     setPhase("live");
   }
 
@@ -312,6 +313,9 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
           {STATUS[phase]}
         </span>
         <div className="ml-auto flex items-center gap-4">
+          <Button variant="outline" size="sm" aria-pressed={captions} onClick={() => setCaptions((on) => !on)}>
+            Captions {captions ? "on" : "off"}
+          </Button>
           <Countdown left={left} />
           <Button
             variant="destructive"
@@ -352,8 +356,10 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
             <TrackVideo track={selfVideo} className="absolute top-3 right-3 w-48 -scale-x-100 rounded-lg shadow-lg" />
           )}
           <div className="absolute inset-x-6 bottom-4 flex flex-col items-center gap-1 text-center">
-            {lines.patient && <p className="rounded-md bg-black/70 px-3 py-1 text-lg text-white">{lines.patient}</p>}
-            {lines.student && (
+            {captions && lines.patient && (
+              <p className="rounded-md bg-black/70 px-3 py-1 text-lg text-white">{lines.patient}</p>
+            )}
+            {captions && lines.student && (
               <p className="rounded-md bg-black/50 px-3 py-1 text-sm text-white/80">You: {lines.student}</p>
             )}
           </div>

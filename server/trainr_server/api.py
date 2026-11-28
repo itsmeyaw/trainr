@@ -7,16 +7,19 @@ import secrets
 from contextlib import asynccontextmanager
 from typing import Literal
 
+from typing import Annotated
+
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
 from . import cases, config, db as store, record
 from .db import Session, Turn, now
 
 MAX_CHUNK = 64 << 20  # one MediaRecorder slice is a few MB
+MAX_LOG = 5 << 20
 
 
 @asynccontextmanager
@@ -26,7 +29,7 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="trainr", lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=config.WEB_ORIGINS, allow_methods=["*"], allow_headers=["*"])
+app.add_middleware(CORSMiddleware, allow_origins=[config.WEB_ORIGIN], allow_methods=["*"], allow_headers=["*"])
 
 
 def get_db():
@@ -105,11 +108,6 @@ def create_session(body: NewSession, db=Depends(get_db)):
     return _detail(s)
 
 
-@app.get("/api/sessions")
-def list_sessions(db=Depends(get_db)):
-    return [_summary(s) for s in db.scalars(select(Session).order_by(Session.created_at.desc()).limit(200))]
-
-
 @app.get("/api/sessions/{sid}")
 def get_session(sid: str, db=Depends(get_db)):
     return _detail(_get(db, sid))
@@ -134,39 +132,50 @@ def student_token(room: str) -> str:
 
 @app.post("/api/sessions/{sid}/connect")
 async def connect(sid: str, db=Depends(get_db)):
-    """LiveKit token for the student; the first call also sends the patient agent into the room."""
+    """The student's LiveKit token, once: it also sends the patient into the room, and a second "student" would end
+    the first one's call."""
     s = _get(db, sid)
-    _need(s, "created", "interview")
+    _need(s, "created")
     room = f"trainr-{sid}"
-    if s.status == "created":
-        await dispatch_agent(room, {"session_id": sid, "case_id": s.case_id})
-        s.status, s.interview_started_at = "interview", now()
-        db.commit()
+    await dispatch_agent(room, {"session_id": sid, "case_id": s.case_id})
+    s.status, s.interview_started_at = "interview", now()
+    db.commit()
     return {"url": config.LIVEKIT_URL, "token": student_token(room), "room": room}
+
+
+def _too_big(request: Request, limit: int) -> None:
+    if int(request.headers.get("content-length") or 0) > limit:
+        raise HTTPException(413, "request too large")
 
 
 @app.post("/api/sessions/{sid}/recording")
 async def recording(sid: str, seq: int, request: Request, db=Depends(get_db)):
-    """Append the next MediaRecorder slice to student.webm; slices must arrive in order (seq 0, 1, …)."""
-    s = _get(db, sid)
-    _need(s, "interview", "note")
-    if seq != s.recording_parts:
-        raise HTTPException(409, {"expected_seq": s.recording_parts})
-    body = await request.body()  # whole slice first, so a broken upload never leaves half a slice in the file
+    """Store MediaRecorder slice `seq` (0, 1, …) of the Recording; the worker joins the slices in order. Sending a
+    slice again overwrites it, so retrying after a lost response cannot duplicate it."""
+    _too_big(request, MAX_CHUNK)
+    body = await request.body()
     if not body or len(body) > MAX_CHUNK:
         raise HTTPException(413, "empty or oversized slice")
-    d = raw_dir(sid)
+    s = db.scalars(select(Session).where(Session.id == sid).with_for_update()).first()
+    if s is None:
+        raise HTTPException(404, "no such session")
+    _need(s, "interview", "note")
+    if not 0 <= seq <= s.recording_parts:
+        raise HTTPException(409, {"expected_seq": s.recording_parts})
+    d = raw_dir(sid) / "parts"
     d.mkdir(parents=True, exist_ok=True)
-    with open(d / "student.webm", "ab") as f:
-        f.write(body)
-    s.recording_parts += 1
+    tmp = d / f"{seq:05d}.tmp"
+    tmp.write_bytes(body)
+    tmp.replace(d / f"{seq:05d}.webm")
+    s.recording_parts = max(s.recording_parts, seq + 1)
     db.commit()
     return {"parts": s.recording_parts}
 
 
 @app.put("/api/sessions/{sid}/client-log")
-def client_log(sid: str, log: dict = Body(...), db=Depends(get_db)):
+def client_log(sid: str, request: Request, log: dict = Body(...), db=Depends(get_db)):
     """The page's own log on the recording's clock: events (incl. begin_sent), calibration, layout, device settings."""
+    _too_big(request, MAX_LOG)
     s = _get(db, sid)
     _need(s, "interview", "note")
     if not isinstance(log.get("events"), list):
@@ -186,11 +195,28 @@ def end_interview(sid: str, db=Depends(get_db)):
     return _detail(s)
 
 
+Text = Annotated[str, StringConstraints(max_length=20_000)]
+
+
+class ICD10(BaseModel):
+    duration_2_weeks: bool = False
+    symptoms: dict[str, bool] = {}
+    code: Annotated[str, StringConstraints(max_length=40)] = ""
+
+
+class Note(BaseModel):
+    """The Record (and the scratchpad written during the Interview), in the shape of GET /api/note-template."""
+    scratchpad: Text = ""
+    sections: dict[str, Text] = {}
+    risk: dict[str, Text] = {}
+    icd10: ICD10 = ICD10()
+
+
 @app.put("/api/sessions/{sid}/note")
-def save_note(sid: str, note: dict = Body(...), db=Depends(get_db)):
+def save_note(sid: str, note: Note, db=Depends(get_db)):
     s = _get(db, sid)
     _need(s, "interview", "note")
-    s.note = note
+    s.note = note.model_dump()
     db.commit()
     return {"ok": True}
 
@@ -214,9 +240,9 @@ def regrade(sid: str, db=Depends(get_db)):
 
 
 @app.get("/api/sessions/{sid}/files/{path:path}")
-def files(sid: str, path: str):
+def files(sid: str, path: str, db=Depends(get_db)):
     """The trainr session folder: out/report.html and the student.mp4 it plays (range requests let the video seek)."""
-    root = (config.DATA / "sessions" / sid).resolve()
+    root = (config.DATA / "sessions" / _get(db, sid).id).resolve()
     p = (root / path).resolve()
     if not p.is_relative_to(root) or not p.is_file():
         raise HTTPException(404, "no such file")

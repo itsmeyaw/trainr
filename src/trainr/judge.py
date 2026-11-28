@@ -106,7 +106,11 @@ def units_for(crit: dict, case: dict, tl: dict) -> list[Unit]:
             u = next((x for x in tl["utterances"] if c["id"] in x.get("cues", [])), None)
             if u is None:
                 continue  # the cue never reached the student (e.g. the interview ended first)
-            out.append(Unit(c["id"], f"{c['id']}: patient {u['id']} \"{u['text']}\"", u["t_start"], (u["t_start"], u["t_end"] + 90)))
+            # a live patient may give the cue in answer to the student's direct question: that question counts too
+            asked = next((x for x in reversed(tl["utterances"]) if x["speaker"] == "student" and x["t_end"] <= u["t_start"]
+                          and u["t_start"] - x["t_end"] <= 5), None)
+            start = asked["t_start"] if asked else u["t_start"]
+            out.append(Unit(c["id"], f"{c['id']}: patient {u['id']} \"{u['text']}\"", u["t_start"], (start, u["t_end"] + 90)))
         return out
     if kind == "action":
         return [Unit(a["id"], f"{a['id']}: {a['text']}") for a in case.get("expected_actions", []) if not a.get("covered_by")]
@@ -129,11 +133,11 @@ def criterion_prompt(crit: dict, units: list[Unit]) -> str:
     return "\n".join(lines)
 
 
-def _call(client, model: str, system: list, prompt: str, feedback: str | None = None) -> tuple[dict, dict]:
+def _call(client, model: str, system: list, prompt: str, feedback: str | None = None, schema: dict = SCHEMA) -> tuple[dict, dict]:
     msgs = [{"role": "user", "content": [{"text": prompt}]}]
     if feedback:
         msgs[0]["content"].append({"text": feedback})
-    fmt = {"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {"schema": json.dumps(SCHEMA), "name": "checks"}}}}
+    fmt = {"textFormat": {"type": "json_schema", "structure": {"jsonSchema": {"schema": json.dumps(schema), "name": "checks"}}}}
     for attempt in range(8):
         try:
             r = client.converse(modelId=model, system=system, messages=msgs, inferenceConfig={"maxTokens": 8000}, outputConfig=fmt)

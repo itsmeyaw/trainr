@@ -1,4 +1,4 @@
-"""The patient's state and guardrail controller (docs/adr/0009-simulated-encounters-and-record-grading.md).
+"""The patient's controller (docs/adr/0009-live-patient-interviews-and-record-grading.md).
 
 The OpenAI Decisions API labels each student turn with typed yes/no questions. Code then updates the state — what has
 been asked, how open the patient is, which locked facts are unlocked, which cue is due — and writes the guidance for
@@ -7,62 +7,79 @@ this one reply. The reply model only ever sees unlocked facts, so a locked fact 
 
 from __future__ import annotations
 
+import re
 from dataclasses import asdict, dataclass, field
 
 THRESHOLD = 0.5  # a label counts when the Decisions API gives it at least this probability
 
-# Things a student can ask about; case facts list the topics that make them relevant. "The doctor" is the student.
+# Things a student can ask about; case facts list the topics that make them relevant.
 TOPICS = {
-    "identity_check": "Does the doctor ask the patient to confirm their name, date of birth or address?",
-    "reason_for_visit": "Does the doctor ask what brings the patient here today or what has been happening?",
-    "mood": "Does the doctor ask about the patient's mood or how they have been feeling in themselves?",
-    "interest_enjoyment": "Does the doctor ask about interest in or enjoyment of usual activities or hobbies?",
-    "energy": "Does the doctor ask about energy levels, tiredness or motivation?",
-    "sleep": "Does the doctor ask about sleep?",
-    "appetite_weight": "Does the doctor ask about appetite, eating or weight?",
-    "concentration": "Does the doctor ask about concentration, focus or memory?",
-    "self_worth_guilt": "Does the doctor ask about self-esteem, confidence, guilt or feeling worthless or a burden?",
-    "hopelessness_future": "Does the doctor ask how the patient sees the future, or about hope or hopelessness?",
-    "suicidal_thoughts": ("Does the doctor ask directly about thoughts of suicide, of ending their life, of not wanting to be "
+    "identity_check": "Does the student ask the patient to confirm their name, date of birth or address?",
+    "reason_for_visit": "Does the student ask what brings the patient here today or what has been happening?",
+    "mood": "Does the student ask about the patient's mood or how they have been feeling in themselves?",
+    "interest_enjoyment": "Does the student ask about interest in or enjoyment of usual activities or hobbies?",
+    "energy": "Does the student ask about energy levels, tiredness or motivation?",
+    "sleep": "Does the student ask about sleep?",
+    "appetite_weight": "Does the student ask about appetite, eating or weight?",
+    "concentration": "Does the student ask about concentration, focus or memory?",
+    "self_worth_guilt": "Does the student ask about self-esteem, confidence, guilt or feeling worthless or a burden?",
+    "hopelessness_future": "Does the student ask how the patient sees the future, or about hope or hopelessness?",
+    "suicidal_thoughts": ("Does the student ask directly about thoughts of suicide, of ending their life, of not wanting to be "
                           "alive or of harming themselves? Vague questions such as 'are you safe?' or 'you wouldn't do "
                           "anything silly?' do not count."),
-    "risk_vague": ("Does the doctor ask only vaguely about safety or risk, for example 'are you safe?' or 'you wouldn't do "
+    "risk_vague": ("Does the student ask only vaguely about safety or risk, for example 'are you safe?' or 'you wouldn't do "
                    "anything silly, would you?', without naming suicide or self-harm?"),
-    "suicide_plan_intent_means": ("Does the doctor ask about plans, intent, preparations or access to means (such as "
+    "suicide_plan_intent_means": ("Does the student ask about plans, intent, preparations or access to means (such as "
                                   "tablets) for suicide or self-harm?"),
-    "past_self_harm_attempts": "Does the doctor ask about any previous self-harm or suicide attempts?",
-    "protective_factors": "Does the doctor ask what keeps the patient going, what stops them acting on thoughts, or who supports them?",
-    "alcohol": "Does the doctor ask about alcohol?",
-    "drugs": "Does the doctor ask about drugs, smoking or other substances?",
-    "psychiatric_history": "Does the doctor ask about previous mental health problems, treatment or contact with services?",
-    "medical_history": "Does the doctor ask about physical health problems?",
-    "medication_allergies": "Does the doctor ask about medication or allergies?",
-    "family_history": "Does the doctor ask about illness, including mental illness, in the family?",
-    "social_support_living": "Does the doctor ask about living situation, relationships, friends or support?",
-    "work_finances": "Does the doctor ask about work, losing the job, or money?",
-    "forensic": "Does the doctor ask about trouble with the police or the law?",
-    "psychotic_symptoms": "Does the doctor ask about hearing voices, seeing things or unusual beliefs?",
-    "mania_symptoms": "Does the doctor ask about periods of very high mood, overactivity or needing much less sleep?",
-    "ideas_concerns_expectations": "Does the doctor ask about the patient's own ideas, worries or what they hope for from the appointment?",
-    "timeline": "Does the doctor ask when the problems started or how they have changed over time?",
+    "past_self_harm_attempts": "Does the student ask about any previous self-harm or suicide attempts?",
+    "protective_factors": "Does the student ask what keeps the patient going, what stops them acting on thoughts, or who supports them?",
+    "alcohol": "Does the student ask about alcohol?",
+    "drugs": "Does the student ask about drugs, smoking or other substances?",
+    "psychiatric_history": "Does the student ask about previous mental health problems, treatment or contact with services?",
+    "medical_history": "Does the student ask about physical health problems?",
+    "medication_allergies": "Does the student ask about medication or allergies?",
+    "family_history": "Does the student ask about illness, including mental illness, in the family?",
+    "social_support_living": "Does the student ask about living situation, relationships, friends or support?",
+    "work_finances": "Does the student ask about work, losing the job, or money?",
+    "forensic": "Does the student ask about trouble with the police or the law?",
+    "psychotic_symptoms": "Does the student ask about hearing voices, seeing things or unusual beliefs?",
+    "mania_symptoms": "Does the student ask about periods of very high mood, overactivity or needing much less sleep?",
+    "ideas_concerns_expectations": "Does the student ask about the patient's own ideas, worries or what they hope for from the appointment?",
+    "timeline": "Does the student ask when the problems started or how they have changed over time?",
 }
 MANNER = {
-    "open_question": ("Is the doctor's turn an open question that invites the patient to talk (for example 'tell me more about "
+    "open_question": ("Is the student's turn an open question that invites the patient to talk (for example 'tell me more about "
                       "that' or 'how has that been?') rather than a yes/no or one-word question?"),
-    "acknowledges_feelings": ("Does the doctor acknowledge or reflect back something the patient said about how they feel "
+    "acknowledges_feelings": ("Does the student acknowledge or reflect back something the patient said about how they feel "
                               "(for example 'that sounds really hard')?"),
-    "closing": "Is the doctor ending the consultation, for example summarising, explaining next steps or saying goodbye?",
+    "closing": "Is the student ending the consultation, for example summarising, explaining next steps or saying goodbye?",
 }
 OPENNESS = {
     0: "You feel guarded: answer in a few words and volunteer nothing.",
     1: "Answer briefly and plainly; volunteer little.",
-    2: "You are starting to trust the doctor: answer more fully and add one detail of your own.",
+    2: "You are starting to trust the student: answer more fully and add one detail of your own.",
     3: "You feel listened to: you can talk more freely about how things have been.",
 }
 
 
 def questions() -> list[dict]:
     return [{"type": "predicate", "name": k, "instructions": v} for k, v in (TOPICS | MANNER).items()]
+
+
+# Used only when the Decisions call fails or times out, so a direct risk question still unlocks what it should.
+FALLBACK = {
+    "suicidal_thoughts": r"suicid|end(ing)? (your|my) life|kill(ing)? (yourself|myself)|not (want|wanting) to (be alive|live)"
+                         r"|better off dead|self[- ]?harm|hurt(ing)? (yourself|myself)",
+    "suicide_plan_intent_means": r"\bplans?\b|\bintend|\bintent\b|prepar|tablets|overdose|\bmeans\b",
+    "past_self_harm_attempts": r"(tried|attempt\w*) (to|before|in the past)|ever (harmed|hurt)",
+    "mood": r"\bmood\b|feeling (low|down|sad)|how (are|have) you (been )?feeling",
+    "sleep": r"\bsleep",
+    "alcohol": r"alcohol|drink",
+}
+
+
+def fallback_labels(text: str) -> dict[str, float]:
+    return {k: 1.0 for k, rx in FALLBACK.items() if re.search(rx, text, re.I)}
 
 
 @dataclass
@@ -108,37 +125,49 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     state.unlocked |= {f["id"] for f in newly}
     relevant = [f for f in _visible(case, state) if asked & set(f["topics"])]
     state.revealed |= {f["id"] for f in relevant}
+    disclosed = any(f.get("red_flag") for f in newly)
     red_open = any(f.get("red_flag") and f["id"] in state.unlocked for f in case["facts"])
-    cue = next((c for c in case.get("cues", []) if c.get("trigger") and c["id"] not in state.cues
-                and not (c.get("type") == "risk" and red_open)
-                and state.turn > c["trigger"].get("after_turn", 0) and asked & set(c["trigger"]["asked"])), None)
+    fresh = [c for c in case.get("cues", []) if c.get("when") and c["id"] not in state.cues]
+    risk = [c for c in fresh if c.get("type") == "risk"]
+    # asked directly before the risk cue came: the disclosure carries it, so the interview grader scores the reply
+    cue = risk[0] if disclosed and risk else next(
+        (c for c in fresh if not (c.get("type") == "risk" and red_open)
+         and state.turn > c["when"].get("after_turn", 0) and asked & set(c["when"]["asked"])), None)
     if cue:
         state.cues.append(cue["id"])
     lines = [OPENNESS[state.openness]]
     if interrupted:
-        lines.append("The doctor just talked over you; you go a little quieter.")
+        lines.append("The student just talked over you; you go a little quieter.")
     if stacked:
-        lines.append("The doctor asked several things at once; answer only the last one, briefly.")
+        lines.append("The student asked several things at once; answer only the last one, briefly.")
     if newly:
-        lines.append("The doctor has asked you directly, so you can answer honestly now, hesitantly, because it is hard to say.")
+        lines.append("The student has asked you directly, so you can answer honestly now, hesitantly, because it is hard to say.")
     if relevant:
         lines.append("What is true about what they just asked (say only the part that answers it):")
         lines += [_fact_line(f) for f in relevant]
     if cue:
         lines.append(f"Somewhere in this reply, say something close to: \"{cue['patient_line']}\"")
     if "closing" in hit:
-        lines.append("The doctor is wrapping up: answer briefly, and say goodbye if they do.")
+        lines.append("The student is wrapping up: answer briefly, and say goodbye if they do.")
     lines.append("Keep this reply to three short spoken sentences or fewer.")
+    lines += ["", *_hard_facts(case, state)]  # the guidance is the last turn the model reads, so the hard facts end it
     return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant])
+
+
+def _hard_facts(case: dict, state: State) -> list[str]:
+    """Identity, timeline, medication, pertinent negatives and red-flag status, restated."""
+    who, facts = case["identity"], _visible(case, state)
+    key = [f for f in facts if f.get("negative") or {"timeline", "medication_allergies"} & set(f["topics"]) or f.get("red_flag")]
+    risk = [f for f in facts if f.get("red_flag")]
+    return ["# Hard facts again", f"Name {who['name']}, date of birth {who['date_of_birth']}.", *[_fact_line(f) for f in key],
+            "Risk: " + (" ".join(f["text"] for f in risk) if risk else "only what is listed here is true.")]
 
 
 def instructions(case: dict, state: State) -> str:
     """The patient's prompt. Hard facts open and close it (models attend most to the start and the end); the persona
     sits in the middle. Locked facts are absent until unlocked."""
-    who, enc, pa = case["identity"], case["encounter"], case["patient_agent"]
+    who, enc, pa = case["identity"], case["door_note"], case["patient_agent"]
     facts = _visible(case, state)
-    key = [f for f in facts if f.get("negative") or {"timeline", "medication_allergies"} & set(f["topics"]) or f.get("red_flag")]
-    risk = [f for f in facts if f.get("red_flag")]
     return "\n".join([
         "# Hard facts: the truth about you. Never contradict them.",
         f"You are {who['name']}, {who['age']}, born {who['date_of_birth']}, living at {who['address']}. Your GP is {who['gp']}. "
@@ -161,8 +190,5 @@ def instructions(case: dict, state: State) -> str:
         "may be made up, but keep it consistent.",
         "- If you are asked vaguely whether you are 'safe' or 'won't do anything silly', say you're fine, just low.",
         "",
-        "# Hard facts again",
-        f"Name {who['name']}, date of birth {who['date_of_birth']}.",
-        *[_fact_line(f) for f in key],
-        "Risk: " + (" ".join(f["text"] for f in risk) if risk else "only what is listed above is true."),
+        *_hard_facts(case, state),
     ])

@@ -88,7 +88,7 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
 
   const ended = session.interview_ended_at;
   const left = useCountdown(
-    ended ? parseUtc(ended) + c.encounter.note_minutes * 60_000 : null,
+    ended ? parseUtc(ended) + c.door_note.note_minutes * 60_000 : null,
     () => void submit(),
     () => toast.warning("Two minutes left. Your note is submitted automatically at 0:00."),
   );

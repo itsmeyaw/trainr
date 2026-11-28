@@ -88,3 +88,21 @@ def test_a_wrong_statement_counts_once_against_accuracy():
     rep = record.grade(note, cases.load("depression_risk"), asked=set(), llm=llm)
     assert len(rep["errors"]) == 1
     assert next(c for c in rep["criteria"] if c["id"] == "PD-1")["level"] == 4
+
+
+def test_quoting_a_form_heading_does_not_count_as_recording_the_red_flag():
+    note = _note()
+    note["risk"]["thoughts"] = ""
+    base = _fake_llm()
+
+    def llm(system, prompt, schema):
+        out = base(system, prompt, schema)
+        if "facts" in schema["properties"]:
+            for f in out["facts"]:
+                if f["id"] == "F09":
+                    f["quote"] = "Thoughts of suicide or self-harm"  # the risk grid's own label, not the student's words
+        return out
+
+    rep = record.grade(note, cases.load("depression_risk"), asked=set(), llm=llm)
+    assert next(f for f in rep["facts"] if f["id"] == "F09")["status"] == "unverified"
+    assert rep["capped"] and rep["grade"] == "D"
