@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
-from . import cases, config, db as store, record
+from . import cases, config, db as store, observed, record
 from .db import Session, Turn, now
 
 MAX_CHUNK = 64 << 20  # one MediaRecorder slice is a few MB
@@ -63,7 +63,19 @@ def _detail(s: Session) -> dict:
     return {**_summary(s), "case": cases.public(cases.load(s.case_id)), "note": s.note or {}, "result": s.result or {},
             "error": s.error, "interview_started_at": s.interview_started_at, "interview_ended_at": s.interview_ended_at,
             "submitted_at": s.submitted_at, "graded_at": s.graded_at,
-            "has_report": (config.DATA / "sessions" / s.id / "out" / "report.html").is_file()}
+            "has_report": (config.DATA / "sessions" / s.id / "out" / "report.html").is_file(),
+            "observed": _observed(s)}
+
+
+def _observed(s: Session) -> list[str]:
+    """What the Patient's figure showed, once the note is submitted: before that it would tell the Student what to write."""
+    if s.submitted_at is None:
+        return []
+    try:
+        log = json.loads((raw_dir(s.id) / "client_log.json").read_text())
+    except (OSError, ValueError):
+        return []
+    return observed.observed(log)
 
 
 @app.get("/api/health")

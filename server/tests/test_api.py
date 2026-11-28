@@ -29,20 +29,24 @@ def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
         for i, part in enumerate([b"webm-head", b"webm-rest"]):
             assert c.post(f"/api/sessions/{sid}/recording?seq={i}", content=part).status_code == 200
         assert c.post(f"/api/sessions/{sid}/recording?seq=0", content=b"webm-head").json()["parts"] == 2  # a retry
-        assert c.put(f"/api/sessions/{sid}/client-log", json={"events": [{"t": 1.0, "type": "begin_sent"}]}).status_code == 200
+        events = [{"t": None, "type": "avatar_ready"}, {"t": 1.0, "type": "begin_sent"},
+                  {"t": 30.0, "type": "avatar_behaviour", "id": "sigh"}]
+        assert c.put(f"/api/sessions/{sid}/client-log", json={"events": events}).status_code == 200
 
         turn = {"speaker": "patient", "text": "Hello.", "t_start": 1.0, "t_end": 2.0, "cues": ["C3"]}
         assert c.post(f"/api/internal/sessions/{sid}/turns", json=turn).status_code == 403
         assert c.post(f"/api/internal/sessions/{sid}/turns", json=turn, headers={"X-Internal-Token": "test-token"}).status_code == 200
 
         assert c.post(f"/api/sessions/{sid}/submit").status_code == 409  # the note comes after the interview
-        assert c.post(f"/api/sessions/{sid}/end-interview").json()["status"] == "note"
+        noting = c.post(f"/api/sessions/{sid}/end-interview").json()
+        assert noting["status"] == "note" and noting["observed"] == []  # not shown before the note is submitted
         assert c.put(f"/api/sessions/{sid}/note", json={"sections": {"hpc": ["not", "text"]}}).status_code == 422
         assert c.put(f"/api/sessions/{sid}/note", json={"icd10": {"symptoms": {"sleep": "maybe"}}}).status_code == 422
         assert c.put(f"/api/sessions/{sid}/note", json={"icd10": {"symptoms": {"sleep": "absent", "guilt": True}}}).status_code == 200
         assert c.put(f"/api/sessions/{sid}/note", json={"sections": {"hpc": "Low mood."}}).status_code == 200
         done = c.post(f"/api/sessions/{sid}/submit").json()
         assert done["status"] == "submitted" and done["note"]["sections"]["hpc"] == "Low mood."
+        assert done["observed"] == ["1. Sighed at 00:30."]
 
         (data / "sessions" / sid / "out").mkdir(parents=True)
         (data / "sessions" / sid / "out" / "report.html").write_text("<html></html>")
