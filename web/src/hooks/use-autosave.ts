@@ -8,6 +8,7 @@ export const SAVE_LABEL: Record<SaveState, string> = {
   saving: "Saving…",
   error: "Not saved: check your connection",
 };
+export const SAVE_SHORT: Record<SaveState, string> = { saved: "Saved", saving: "Saving…", error: "Not saved" };
 
 /** Debounced save of the latest value. flush() saves now and resolves to whether everything is saved. */
 export function useAutosave<T>(save: (value: T) => Promise<unknown>, delay = 1000) {

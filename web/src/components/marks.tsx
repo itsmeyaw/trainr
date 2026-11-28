@@ -1,0 +1,87 @@
+import { cn } from "@/lib/utils";
+
+/** Scores read good → mid → low; `low` is not the error red, which stays for failures and destructive actions. */
+export type Tone = "good" | "mid" | "low" | "none";
+
+const PILL: Record<Tone, string> = {
+  good: "bg-success-soft text-success",
+  mid: "bg-warning-soft text-warning",
+  low: "bg-low-soft text-low",
+  none: "bg-muted text-muted-foreground",
+};
+export const FILL: Record<Tone, string> = {
+  good: "bg-success",
+  mid: "bg-warning",
+  low: "bg-low",
+  none: "bg-muted-foreground/30",
+};
+
+export const levelTone = (level: number | null): Tone =>
+  level === null ? "none" : level <= 2 ? "low" : level === 3 ? "mid" : "good";
+export const gradeTone = (grade: string | null): Tone =>
+  !grade ? "none" : "AB".includes(grade) ? "good" : grade === "C" ? "none" : grade === "D" ? "mid" : "low";
+
+/** A short status word with its icon; the colour only repeats what the word says. */
+export function Pill({ tone, icon: Icon, children, className }: {
+  tone: Tone;
+  icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <span className={cn("inline-flex h-5 shrink-0 items-center gap-1 rounded-md px-1.5 text-xs font-medium whitespace-nowrap", PILL[tone], className)}>
+      {Icon && <Icon className="size-3" aria-hidden />}
+      {children}
+    </span>
+  );
+}
+
+/** A Level of 1–5 as five bars and the number; without a Level, why there is none. */
+export function LevelMark({ level, empty = "Not scored" }: { level: number | null; empty?: string }) {
+  if (level === null) return <span className="text-xs leading-tight text-muted-foreground">{empty}</span>;
+  const tone = levelTone(level);
+  return (
+    <span className="inline-flex items-center gap-2" title={`Level ${level} of 5`}>
+      <span className="flex items-end gap-0.5" aria-hidden>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <span key={n} className={cn("h-3 w-1.5 rounded-[2px]", n <= level ? FILL[tone] : "bg-border")} />
+        ))}
+      </span>
+      <span className="text-xs font-medium tabular-nums">
+        <span className="sr-only">Level </span>
+        {level}
+        <span className="text-muted-foreground">/5</span>
+      </span>
+    </span>
+  );
+}
+
+/** A Domain score out of 5 as a bar, coloured on the same scale as Levels. */
+export function ScoreBar({ score }: { score: number | null }) {
+  return (
+    <span className="relative block h-1.5 w-full overflow-hidden rounded-full bg-muted" aria-hidden>
+      {score !== null && (
+        <span
+          className={cn("absolute inset-y-0 left-0 rounded-full", FILL[levelTone(Math.round(score))])}
+          style={{ width: `${(score / 5) * 100}%` }}
+        />
+      )}
+    </span>
+  );
+}
+
+/** A Grade letter in a tinted square. */
+export function Grade({ grade, className }: { grade: string | null; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-grid size-7 shrink-0 place-items-center rounded-md font-heading text-sm font-semibold",
+        PILL[gradeTone(grade)],
+        className,
+      )}
+    >
+      {grade ?? "–"}
+      {!grade && <span className="sr-only">No grade</span>}
+    </span>
+  );
+}
