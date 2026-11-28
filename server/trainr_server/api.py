@@ -200,7 +200,7 @@ Text = Annotated[str, StringConstraints(max_length=20_000)]
 
 class ICD10(BaseModel):
     duration_2_weeks: bool = False
-    symptoms: dict[str, bool] = {}
+    symptoms: dict[str, bool | Literal["present", "absent"]] = {}  # a missing key is not assessed; true is a legacy tick
     code: Annotated[str, StringConstraints(max_length=40)] = ""
 
 

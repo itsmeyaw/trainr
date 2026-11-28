@@ -564,7 +564,7 @@ async def test_an_unclosed_bracket_is_spoken_as_written():
 
 
 async def test_after_a_clip_the_patient_does_not_sigh_again_and_its_first_audio_fades_the_clip(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test")  # main.Patient builds the Jev client
     from livekit.agents import Agent
 
     from trainr_agent import main
@@ -654,7 +654,7 @@ async def test_attached_to_a_session_it_asks_the_model_at_the_end_of_speech_once
 
 
 async def test_a_clip_is_not_a_patient_turn(monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test")  # main.Patient builds the Jev client
     from livekit.agents import llm
 
     from trainr_agent import main
