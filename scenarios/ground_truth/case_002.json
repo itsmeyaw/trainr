@@ -418,10 +418,7 @@
         "Visible alarm or rushing to end the topic"
       ],
       "linked_facts": [
-        "fact_pessimism",
-        "fact_passive_si",
-        "fact_no_plan",
-        "fact_protective"
+        "fact_pessimism"
       ]
     },
     {

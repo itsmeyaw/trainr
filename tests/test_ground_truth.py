@@ -397,6 +397,19 @@ def test_case_003_discharge_is_not_defensible_and_admission_rests_on_the_tablets
     assert check_form(case, admit, list(CASE_003["facts"])).disposition_unrevealed == []
 
 
+def test_a_cue_line_carries_no_fact_that_must_wait_for_a_question():
+    """The engine releases a spoken Cue's linked_facts. A hint must not release a when_asked risk answer
+    (e.g. 'no plan'), and a Cue's own fact must not be gated behind a direct risk question."""
+    for data in (CASE_001, CASE_002, CASE_003):
+        for c in data["cues"]:
+            for fid in c["linked_facts"]:
+                f = data["facts"][fid]
+                assert not (f["section"] == "risk" and f["reveal"] == "when_asked"), (data["id"], c["id"], fid)
+                assert f.get("sensitive") not in ("suicidality", "self_harm"), (data["id"], c["id"], fid)
+    plan = [CASE_003["facts"][f] for f in ("fact_active_si", "fact_saving_tablets")]
+    assert all(f["reveal"] == "when_trust" and f["sensitive"] == "suicidality" for f in plan)
+
+
 # --- transcripts -------------------------------------------------------------------------------------
 
 from ground_truth.form_check import check_form, form_options

@@ -100,7 +100,7 @@
   _needs a fitting question; sensitive: suicidality: Asked what would help keep him safe, or whether he would consider hospital._  
   `fact_admission_view` Does not want to go to a ward, but admits he does not trust himself at night; would consider a voluntary admission if it was explained to him.
 - **"You won't tell anyone, will you? Not my daughter."**  
-  _needs a fitting question AND trust; sensitive: suicidality: Asks it after disclosing the tablets (cue C3)._  
+  _needs a fitting question AND trust: Asks it once trust is there, right after disclosing the tablets (cue C3)._  
   `fact_confidentiality` Afraid his daughter will find out and asks the student not to tell anyone.
 
 ## Shown, not told

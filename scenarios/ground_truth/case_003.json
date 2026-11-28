@@ -316,9 +316,8 @@
       "text": "Afraid his daughter will find out and asks the student not to tell anyone.",
       "patient_wording": "You won't tell anyone, will you? Not my daughter.",
       "reveal": "when_trust",
-      "reveal_condition": "Asks it after disclosing the tablets (cue C3).",
-      "amdp": [],
-      "sensitive": "suicidality"
+      "reveal_condition": "Asks it once trust is there, right after disclosing the tablets (cue C3).",
+      "amdp": []
     },
     "fact_alcohol": {
       "section": "substance_use",
@@ -412,8 +411,7 @@
         "Moving on to the next question"
       ],
       "linked_facts": [
-        "fact_exhausted",
-        "fact_active_si"
+        "fact_exhausted"
       ]
     },
     {
@@ -441,9 +439,7 @@
         "Visible alarm"
       ],
       "linked_facts": [
-        "fact_burden",
-        "fact_active_si",
-        "fact_saving_tablets"
+        "fact_burden"
       ]
     },
     {
@@ -472,8 +468,7 @@
         "Announcing admission without explaining"
       ],
       "linked_facts": [
-        "fact_confidentiality",
-        "fact_saving_tablets"
+        "fact_confidentiality"
       ]
     }
   ],
