@@ -21,7 +21,8 @@ Which files each track edits, and which it leaves alone: "Working in several ses
 
 ## Decided
 
-- Services for the live path: AWS in us-east-1, as for the judge: Bedrock (Claude Sonnet 5.5 for the engine), Transcribe, Polly. The engine sits behind a small adapter; the Claude API and OpenAI remain fallbacks.
+- Services for the live path: Bedrock in us-east-1, as for the judge (Claude Sonnet 5.5 for the engine). The engine sits behind a small adapter; the Claude API and OpenAI remain fallbacks.
+- Patient voice and the Student's speech recognition: ElevenLabs (owner's decision, 2026-11-28), with `ELEVENLABS_API_KEY` in `.env`. Not Polly or Transcribe: the team's AWS user is denied both. Polly stays for the synthetic sessions in `docs/design.md`.
 
 ## Replay of the case 001 transcripts (Bedrock, Sonnet 5.5)
 
