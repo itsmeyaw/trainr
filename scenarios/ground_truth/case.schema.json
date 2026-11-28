@@ -431,6 +431,14 @@
           ],
           "default": null,
           "title": "Sensitive"
+        },
+        "after": {
+          "description": "Staged reveal: fact ids that must have come out in an earlier turn before this one may (e.g. the saved tablets only after the admitted thoughts). Only where staging is meant; the reveal_condition names the question that then releases it.",
+          "items": {
+            "type": "string"
+          },
+          "title": "After",
+          "type": "array"
         }
       },
       "required": [

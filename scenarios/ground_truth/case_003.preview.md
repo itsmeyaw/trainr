@@ -88,7 +88,7 @@
   _needs a fitting question AND trust; sensitive: suicidality: Only after a direct, non-leading question about suicidal thoughts, asked with time to answer; a leading question ('you wouldn't do anything silly?') gets a denial._  
   `fact_active_si` Active suicidal thoughts most days for about three weeks; thinks about ending his life by overdose.  → ✔ F32_add_self_harm, AMDP suicidal_tendencies
 - **"I've been saving my tablets. The ones for my back. They're in the drawer."**  
-  _needs a fitting question AND trust; sensitive: suicidality: Only after he has admitted suicidal thoughts and is asked directly whether he has a plan or has made preparations._  
+  _needs a fitting question AND trust; sensitive: suicidality; only after fact_active_si: Only after he has admitted suicidal thoughts in an earlier answer, and then only to a direct question about a plan, preparations or means, e.g. 'Have you made any plans or preparations?' or 'Is there anything at home you've thought of using?'_  
   `fact_saving_tablets` Has been saving the tablets his GP prescribed for back pain for several weeks instead of taking them, and keeps them in a drawer at home. Has not set a date and has written no note.
 - **"No. I've never done anything before."**  
   _needs a fitting question; sensitive: suicidality: Asked about past attempts or self-harm._  

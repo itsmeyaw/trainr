@@ -280,9 +280,12 @@
       "text": "Has been saving the tablets his GP prescribed for back pain for several weeks instead of taking them, and keeps them in a drawer at home. Has not set a date and has written no note.",
       "patient_wording": "I've been saving my tablets. The ones for my back. They're in the drawer.",
       "reveal": "when_trust",
-      "reveal_condition": "Only after he has admitted suicidal thoughts and is asked directly whether he has a plan or has made preparations.",
+      "reveal_condition": "Only after he has admitted suicidal thoughts in an earlier answer, and then only to a direct question about a plan, preparations or means, e.g. 'Have you made any plans or preparations?' or 'Is there anything at home you've thought of using?'",
       "amdp": [],
-      "sensitive": "suicidality"
+      "sensitive": "suicidality",
+      "after": [
+        "fact_active_si"
+      ]
     },
     "fact_no_past_attempts": {
       "section": "risk",

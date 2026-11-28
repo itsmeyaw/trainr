@@ -151,6 +151,12 @@ def validate_case(data: dict[str, Any], llm: bool = False, model: str | None = N
     for d in case.diagnosis.differentials:
         check_refs("references", f"differential {d.code}.ruled_out_by", d.ruled_out_by)
     check_refs("references", "risk.evidence", case.risk.evidence)
+    for fid, f in facts.items():
+        check_refs("references", f"{fid}.after", f.after)
+        if fid in f.after:
+            report.error("references", f"{fid}.after names itself")
+    for cycle in _after_cycles(facts):
+        report.error("references", "cycle in after: " + " -> ".join(cycle))
     for disp in case.defensible_dispositions:
         check_refs("references", f"defensible_dispositions {disp.choice}.rests_on", disp.rests_on)
     choices = [d.choice for d in case.defensible_dispositions]
@@ -187,6 +193,27 @@ def validate_case(data: dict[str, Any], llm: bool = False, model: str | None = N
     if not case.reviewed_by_mentor:
         report.warn("review", "reviewed_by_mentor is false")
     return report
+
+
+def _after_cycles(facts: dict) -> list[list[str]]:
+    """Cycles among the facts' `after` lists (self-references are reported on their own)."""
+    cycles, state = [], {}  # state: 1 = on the current path, 2 = done
+
+    def visit(fid: str, path: list[str]) -> None:
+        state[fid] = 1
+        for nxt in facts[fid].after:
+            if nxt == fid or nxt not in facts:
+                continue
+            if state.get(nxt) == 1:
+                cycles.append(path[path.index(nxt):] + [nxt])
+            elif nxt not in state:
+                visit(nxt, path + [nxt])
+        state[fid] = 2
+
+    for fid in sorted(facts):
+        if fid not in state:
+            visit(fid, [fid])
+    return cycles
 
 
 # --------------------------------------------------------------------------------------------------

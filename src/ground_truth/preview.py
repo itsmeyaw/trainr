@@ -51,7 +51,8 @@ def render(case: Case) -> str:
             continue
         out += ["", f"### {title}"]
         for fid, f in items:
-            tags = [REVEAL[f.reveal]] + ([f"sensitive: {f.sensitive}"] if f.sensitive else [])
+            tags = [REVEAL[f.reveal]] + ([f"sensitive: {f.sensitive}"] if f.sensitive else []) \
+                + ([f"only after {', '.join(f.after)}"] if f.after else [])
             out.append(f"- **\"{f.patient_wording}\"**  ")
             out.append(f"  _{'; '.join(tags)}: {f.reveal_condition}_  ")
             extra = supports.get(fid, []) + [f"AMDP {a}" for a in f.amdp]
