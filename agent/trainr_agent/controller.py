@@ -11,6 +11,7 @@ import re
 from dataclasses import asdict, dataclass, field
 
 THRESHOLD = 0.5  # a label counts when the Decisions API gives it at least this probability
+ONSET_EVERY = 5  # at most one routine in-breath in five replies, never two in a row (docs/research/11 §6)
 
 # Things a student can ask about; case facts list the topics that make them relevant.
 TOPICS = {
@@ -91,6 +92,7 @@ class State:
     revealed: set[str] = field(default_factory=set)  # facts the patient could tell: asked about and unlocked
     cues: list[str] = field(default_factory=list)  # delivered, in order
     interruptions: int = 0
+    last_onset: int = 0  # the turn whose reply last opened with a breath or a sigh
 
     def to_dict(self) -> dict:
         return {k: sorted(v) if isinstance(v, set) else v for k, v in asdict(self).items()}
@@ -101,6 +103,7 @@ class Guidance:
     text: str  # a system note for this one reply
     cue: str | None
     revealed: list[str]
+    onset: str | None = None  # "inhale" or "sigh": the reply opens with that sound
 
 
 def _fact_line(f: dict) -> str:
@@ -124,6 +127,7 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])]
     state.unlocked |= {f["id"] for f in newly}
     relevant = [f for f in _visible(case, state) if asked & set(f["topics"])]
+    first = [f for f in relevant if f["id"] not in state.revealed]
     state.revealed |= {f["id"] for f in relevant}
     disclosed = any(f.get("red_flag") for f in newly)
     red_open = any(f.get("red_flag") and f["id"] in state.unlocked for f in case["facts"])
@@ -149,9 +153,16 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
         lines.append(f"Somewhere in this reply, say something close to: \"{cue['patient_line']}\"")
     if "closing" in hit:
         lines.append("The student is wrapping up: answer briefly, and say goodbye if they do.")
+    # a sigh before a hard disclosure; otherwise now and then a breath, never before a name or a plain no
+    plain = (hit & {"identity_check", "closing"}) or (relevant and all(f.get("negative") for f in relevant))
+    onset = ("sigh" if any(f.get("pause") for f in first) or (cue and cue.get("type") == "risk")
+             else "inhale" if state.turn - state.last_onset >= ONSET_EVERY and not plain else None)
+    if onset:
+        state.last_onset = state.turn
+        lines.append(f"You have just {'sighed' if onset == 'sigh' else 'drawn a breath'}: start with words, not a sound.")
     lines.append("Keep this reply to three short spoken sentences or fewer.")
     lines += ["", *_hard_facts(case, state)]  # the guidance is the last turn the model reads, so the hard facts end it
-    return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant])
+    return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant], onset)
 
 
 def _hard_facts(case: dict, state: State) -> list[str]:

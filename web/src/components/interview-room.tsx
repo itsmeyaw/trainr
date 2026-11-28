@@ -2,7 +2,7 @@
 
 // The consultation, ported from the recording kit (kit/web/index.html): the same capture settings, stereo Recording,
 // Calibration and client log, because `trainr ingest` reads them.
-import { Room, RoomEvent, Track, VideoPresets } from "livekit-client";
+import { Room, RoomEvent, Track, VideoPresets, type RemoteTrack } from "livekit-client";
 import Image from "next/image";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -128,6 +128,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const players: HTMLMediaElement[] = [];
     let rec: MediaRecorder | null = null;
     let patient = false;
+    let patientAudio: RemoteTrack | null = null;
     let tapped = false;
     let ending = false;
     let dead = false;
@@ -168,6 +169,18 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
           await stopped; // the last slice is queued before onstop
         }
         resize.disconnect();
+        // how long the browser held the Patient's audio before playing it (docs/research/11-voice-latency.md §5)
+        const report = await patientAudio?.getRTCStatsReport().catch(() => undefined);
+        report?.forEach((s) => {
+          if (s.type === "inbound-rtp" && s.jitterBufferEmittedCount)
+            ev("patient_audio", {
+              jitter_buffer_s: s.jitterBufferDelay / s.jitterBufferEmittedCount,
+              jitter_target_s: s.jitterBufferTargetDelay / s.jitterBufferEmittedCount,
+              jitter_minimum_s: s.jitterBufferMinimumDelay / s.jitterBufferEmittedCount,
+            });
+          if (s.type === "media-playout" && s.totalSamplesCount)
+            ev("patient_playout", { playout_s: s.totalPlayoutDelay / s.totalSamplesCount });
+        });
         await uploader.drain();
         await api.putClientLog(id, log);
         await room.localParticipant.publishData(signal("end"), { reliable: true, topic: "trainr" }).catch(() => {});
@@ -195,6 +208,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
         players.push(document.body.appendChild(track.attach()));
         if (!tapped) {
           tap(track.mediaStreamTrack, 1); // right channel = the Patient as heard
+          patientAudio = track;
           tapped = true;
         }
       } else if (track.kind === Track.Kind.Video) {
