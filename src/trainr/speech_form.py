@@ -12,6 +12,9 @@ cannot show what the Case does not contain. A finding without a row changes noth
   from the Cue's `emotion`. `tts_text(line, emotion)` is that line as an acting TTS gets it.
 - `wait(form)` -> `Wait`: the Patient's own pause before a reply, and what covers a reply
   that takes the system longer than that.
+- `elevenlabs_settings(form)` -> (`voice_settings`, rest): the form as ElevenLabs settings
+  (speed, stability, style), and the rest of the form for `reshape` to finish. The live
+  Patient's voice is ElevenLabs.
 
 How the table is read:
 
@@ -208,6 +211,32 @@ def wait(form: SpeechForm, u: float = 0.5) -> Wait:
     lo, hi = form.reply_delay_s
     pause = round(lo + u * (hi - lo), 2)
     return Wait(pause, tuple((round(pause + after, 2), sound) for after, sound in FILL))
+
+
+#: ElevenLabs' own defaults, asked for by the neutral form, and the range it accepts for `speed`.
+ELEVENLABS_DEFAULTS = {"stability": 0.5, "similarity_boost": 0.75, "style": 0.0, "speed": 1.0}
+ELEVENLABS_SPEED = (0.7, 1.2)
+
+
+def elevenlabs_settings(form: SpeechForm) -> tuple[dict, SpeechForm]:
+    """ElevenLabs `voice_settings` for this form, and what is left for `reshape` after it.
+
+    - `speed` is the form's rate, within ElevenLabs' range; a rate outside it is finished by reshape.
+    - A narrow pitch range asks for a steadier voice (higher `stability`); a wide one for a
+      livelier one (lower `stability`, some `style`). These only lean the voice the same way:
+      the measured pitch range is still set by reshape, relative to the render.
+    - The level is not an ElevenLabs setting, so reshape sets it.
+    - The delay and the word limit are not for the TTS; they stay on the form as they are.
+
+    The stability and style values are starting values, to be set by ear and checked by a mentor.
+    """
+    lo, hi = ELEVENLABS_SPEED
+    speed = round(min(max(form.rate, lo), hi), 3)
+    lean = math.log2(form.pitch_range)  # < 0 narrower, > 0 wider; log2(0.4) is about -1.3
+    stability = round(min(max(0.5 - 0.35 * lean, 0.2), 0.9), 2)
+    style = round(min(max(0.5 * lean, 0.0), 0.5), 2)
+    settings = {**ELEVENLABS_DEFAULTS, "stability": stability, "style": style, "speed": speed}
+    return settings, replace(form, rate=round(form.rate / speed, 3))
 
 
 def reshape(audio: np.ndarray, sr: int, form: SpeechForm) -> np.ndarray:
