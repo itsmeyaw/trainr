@@ -133,6 +133,7 @@ class Patient(Agent):
         self.state = controller.State()
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
+        self.cut: str | None = None  # what they heard of it, when they cut it off
         self.last_patient = ""
         self.committed: tuple[str, controller.Guidance, dict] | None = None
         self.words = Preflight()  # the student's words this turn
@@ -177,22 +178,22 @@ class Patient(Agent):
 
     def plan(self, text: str) -> asyncio.Task:
         """The controller step for this transcript, computed once: preemptive and final generations share it."""
-        key = (text, self.interrupted)
+        key = (text, self.interrupted, self.cut)
         if key not in self._plans:
-            self._plans[key] = asyncio.create_task(self._plan(text, self.labels(text), self.interrupted))
+            self._plans[key] = asyncio.create_task(self._plan(text, self.labels(text), self.interrupted, self.cut))
         return self._plans[key]
 
-    async def _plan(self, text: str, labels: asyncio.Task, interrupted: bool):
+    async def _plan(self, text: str, labels: asyncio.Task, interrupted: bool, cut: str | None):
         got = await labels
         st = copy.deepcopy(self.state)
-        return st, controller.step(self.case, st, got["labels"], text, interrupted), got
+        return st, controller.step(self.case, st, got["labels"], text, interrupted, cut), got
 
     def _guess(self, text: str):
         """The plan on the newest labels this turn, to start the reply on while the final ones are on their way."""
         if self._latest is None:
             return None
         st = copy.deepcopy(self.state)
-        return st, controller.step(self.case, st, self._latest[1], text, self.interrupted)
+        return st, controller.step(self.case, st, self._latest[1], text, self.interrupted, self.cut)
 
     def speech_ended(self) -> None:
         self.stopped_at = time.time()
@@ -207,7 +208,7 @@ class Patient(Agent):
             raise StopResponse()  # calibration is still running: the interview has not begun
         text = new_message.text_content or ""
         plan = self.plan(text)
-        self._turn, self.interrupted = (new_message.id, plan), False
+        self._turn, self.interrupted, self.cut = (new_message.id, plan), False, None
         self._plans.clear()
         self._labels.clear()
         self._latest = None
@@ -448,6 +449,8 @@ async def entrypoint(ctx: JobContext) -> None:
         guidance = patient.committed[1] if patient.committed else None
         if item.interrupted and said and stop and stop - said >= CUT_IN:
             patient.interrupted = True
+        if item.interrupted and text:
+            patient.cut = text  # the next reply must not lean on the words they did not hear
         if start and last_user_stop[0]:
             m["response_delay_s"] = round(start - last_user_stop[0], 3)  # to the first sound
             if said:

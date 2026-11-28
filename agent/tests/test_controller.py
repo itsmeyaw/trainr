@@ -71,3 +71,11 @@ def test_a_sigh_opens_hard_disclosures_and_breaths_stay_rare():
 def test_fallback_catches_a_question_about_people_ending_their_life():
     text = "Sometimes when people feel this low, they have thoughts of ending their life. Have you had any thoughts like that?"
     assert controller.fallback_labels(text).get("suicidal_thoughts") == 1.0
+
+
+def test_after_a_cut_off_the_patient_is_told_what_was_heard():
+    state = controller.State()
+    g = controller.step(CASE, state, {"suicide_plan_intent_means": 0.9}, "Have you made any plans?", interrupted=True,
+                        cut="Yeah, a bit. Just a")
+    assert 'cut off after "Yeah, a bit. Just a"' in g.text and "did not hear the rest" in g.text
+    assert "cut off" not in controller.step(CASE, state, {}, "How often do they come?", interrupted=False).text

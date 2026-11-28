@@ -114,7 +114,7 @@ def _visible(case: dict, state: State) -> list[dict]:
     return [f for f in case["facts"] if not f.get("locked") or f["id"] in state.unlocked]
 
 
-def step(case: dict, state: State, labels: dict[str, float], text: str, interrupted: bool) -> Guidance:
+def step(case: dict, state: State, labels: dict[str, float], text: str, interrupted: bool, cut: str | None = None) -> Guidance:
     """One student turn: update the state and say what this reply may reveal and how open it is."""
     state.turn += 1
     hit = {k for k, p in labels.items() if p >= THRESHOLD}
@@ -142,6 +142,8 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     lines = [OPENNESS[state.openness]]
     if interrupted:
         lines.append("The student just talked over you; you go a little quieter.")
+    if cut:  # what the student heard of the last reply before they cut it off
+        lines.append(f'Your last answer was cut off after "{cut}". The student did not hear the rest, so do not refer to it as already said.')
     if stacked:
         lines.append("The student asked several things at once; answer only the last one, briefly.")
     if newly:
