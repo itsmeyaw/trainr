@@ -18,9 +18,10 @@ rules, neither does a turn that asks nothing. A word is played only if it fits i
 its longest take that does (a case may add short takes for turns confirmed late); a breath or a sigh that does not
 fit fades.
 
-A reply that follows a clip loses its opening voice tag, and after a spoken clip also an opening "um" or the clip's
-own word, so the patient does not sigh or say "well" twice. `played` says whether that applies, for any code that
-plans lead tags.
+A reply that follows a clip loses an opening voice tag that is a sound or a pause of its own ([sighs], [pause]), and
+after a spoken clip also an opening "um" or the clip's own word, so the patient does not sigh or say "well" twice. A
+tag that says how the reply is spoken ([quietly]) stays. `played` says whether that applies, for any code that plans
+lead tags.
 
 On only with PATIENT_FILLERS=1 and for a case that has a clips.yaml; otherwise `load` returns None and nothing changes.
 """
@@ -84,6 +85,9 @@ GUESS = {k: re.compile(rx, re.IGNORECASE) for k, rx in {
 }.items()}
 _TAGS = re.compile(r"\[[^\]]*\]\s*")
 _LEAD = re.compile(r"\s*(?:\[[^\]]*\]\s*)*")  # the voice tags a reply opens with
+# Of those, the ones that are a sound or a silence of their own, which the clip already was. The others say how the
+# reply is spoken ([quietly]) and stay.
+_SOUND = re.compile(r"sigh|breath|inhal|exhal|pause|silen|gasp|sniff|swallow|gulp|throat|cough", re.IGNORECASE)
 _WORD = re.compile(r"([^\W\d_][\w'-]*)[\s.,…!?—–]*")  # its first word and the pause after it
 _HESITATION = re.compile(r"u+h*m+|u+h+|e+r+m*|h+m+|m+h*m*", re.IGNORECASE)  # um, uh, erm, er, hmm, mm
 
@@ -387,21 +391,22 @@ class Fillers:
         return ["filter_markdown", "filter_emoji", self.after_clip]
 
     def _trim(self, buf: str, done: bool) -> str | None:
-        """The start of the reply without its opening voice tags and, after a spoken clip, without an opening "um" or
-        the clip's own word. None while more text is needed to tell."""
-        rest = buf[_LEAD.match(buf).end():]
+        """The start of the reply without the opening voice tags that are a sound or a pause (`_SOUND`) and, after a
+        spoken clip, without an opening "um" or the clip's own word. None while more text is needed to tell."""
+        tags = _TAGS.findall(_LEAD.match(buf).group())
+        rest, word = buf[_LEAD.match(buf).end():], ""
         if rest.startswith("[") and not done and len(rest) <= _TAG_MAX:
             return None  # a tag still being written
         if self._said and (m := _WORD.match(rest)):
             if m.end() == len(rest) and not done:
                 return None  # the word, or the pause after it, may still be growing
             if m.end() < len(rest) and (_HESITATION.fullmatch(m.group(1)) or m.group(1).lower() == self._said):
-                rest = rest[m.end():]  # only when more follows: a reply is never trimmed to nothing
+                word, rest = rest[:m.end()], rest[m.end():]  # only when more follows: a reply is never trimmed to nothing
         if not rest and not done:
             return None
-        if dropped := buf[:len(buf) - len(rest)].strip():
+        if dropped := ("".join(t for t in tags if _SOUND.search(t)) + word).strip():
             log.debug("reply opening dropped", extra={"dropped": dropped, "after": self._said or "a sound"})
-        return rest
+        return "".join(t for t in tags if not _SOUND.search(t)) + rest
 
     async def after_clip(self, text: AsyncIterable[str]) -> AsyncIterator[str]:
         """The reply as the TTS reads it. After a clip its opening is trimmed (see `_trim`); otherwise it passes

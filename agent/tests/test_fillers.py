@@ -451,12 +451,14 @@ async def test_a_pending_labelling_call_is_not_waited_for():
 @pytest.mark.parametrize("chunks, heard", [
     (["[sighs] I", "'m up at four."], "I'm up at four."),
     (["[", "sigh", "s]", " ", "I'm up", " at four."], "I'm up at four."),
-    ([" ", "[pause] ", "[quietly] No."], "No."),
+    ([" ", "[pause] ", "[quietly] No."], "[quietly] No."),  # how the reply is spoken is not a sound: it stays
+    (["[quietly] [long pause] [takes a deep", " breath] It's", " hard."], "[quietly] It's hard."),
+    (["[flatly] Fine."], "[flatly] Fine."),
     (["No. [pause] Never."], "No. [pause] Never."),  # only the opening tag goes
     (["[sighs]"], ""),
     (["Um, not", " really."], "Um, not really."),  # a breath is not a word: the reply keeps its "um"
 ])
-async def test_after_a_clip_the_reply_does_not_open_with_a_voice_tag(chunks, heard):
+async def test_after_a_clip_the_reply_does_not_open_with_a_sigh_or_a_pause(chunks, heard):
     f = made(clip("a"))
     f.played = True
     assert await tts_reads(f, chunks) == heard
@@ -469,6 +471,7 @@ async def test_after_a_clip_the_reply_does_not_open_with_a_voice_tag(chunks, hea
     ("well", ["No.", " Never."], "No. Never."),
     ("well", ["I", " was well", " before."], "I was well before."),
     ("um", ["Um", "...", " not really."], "not really."),
+    ("um", ["[quietly] ", "[pause] Um... not", " really."], "[quietly] not really."),
     ("erm", ["Um, I", " don't know."], "I don't know."),  # after any spoken clip an opening hesitation goes
     ("hmm", ["Mm-hm. I do."], "Mm-hm. I do."),  # a yes, not a hesitation
     ("hmm", ["Mm."], "Mm."),  # a reply is never trimmed to nothing
