@@ -249,8 +249,12 @@ The first unmet **Check** of a **Criterion** scored below 5, phrased as somethin
 _Avoid_: tip, recommendation
 
 **Report**:
-What the **Student** receives for a **Session**: the **Grade**, the **Domain** scores, each **Criterion**'s **Level** and **Anchor**, its **Findings** with **Evidence** linked to the moment in the **Recording**, and **Next steps**; in the web app, also the **Record grade** and what the **Record** missed.
+What the **Student** receives for a **Session**: the **Grade**, the **Domain** scores, each **Criterion**'s **Level** and **Anchor**, its **Findings** with **Evidence** linked to the moment in the **Recording**, and **Next steps**; in the web app, also the **Record grade**, what the **Record** missed and the **Debrief**.
 _Avoid_: scorecard, feedback form
+
+**Debrief**:
+What the **Student** sees of the **Patient**'s side of the **Interview** as soon as the **Record** is submitted: which **Locked facts** opened and at which turn, and how **Openness** moved and what moved it, replayed from the stored turns through the **Controller** without calling a model. It changes no **Grade**. It covers only the **Patient**'s side, not the **Student**'s own reactions.
+_Avoid_: patient feedback, trust meter
 
 **Record**:
 The psychiatric assessment the **Student** writes after the **Interview**: history, mental state examination, risk assessment, ICD-10 checklist, formulation, diagnosis and plan.

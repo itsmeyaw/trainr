@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon, XIcon } from "lucide-react";
+import { PatientDebrief } from "@/components/patient-debrief";
 import { Details, Section } from "@/components/section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -332,6 +333,7 @@ export function Report({ session }: { session: SessionDetail }) {
         <TabsList>
           <TabsTrigger value="interview">Interview {session.interview_grade ?? ""}</TabsTrigger>
           <TabsTrigger value="record">Record {session.record_grade ?? ""}</TabsTrigger>
+          <TabsTrigger value="patient">Patient</TabsTrigger>
         </TabsList>
         <TabsContent value="interview" className="pt-4">
           {interview && !isFailed(interview) ? (
@@ -342,6 +344,9 @@ export function Report({ session }: { session: SessionDetail }) {
         </TabsContent>
         <TabsContent value="record" className="pt-4">
           {record && !isFailed(record) ? <RecordTab r={record} /> : <NotGraded what="The note" r={record} />}
+        </TabsContent>
+        <TabsContent value="patient" className="pt-4">
+          <PatientDebrief id={session.id} inReport />
         </TabsContent>
       </Tabs>
     </div>

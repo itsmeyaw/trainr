@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { DoorNote } from "@/components/door-note";
 import { InterviewRoom } from "@/components/interview-room";
 import { NoteForm } from "@/components/note-form";
+import { PatientDebrief } from "@/components/patient-debrief";
 import { Report } from "@/components/report";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -79,20 +80,24 @@ export function SessionView({ id }: { id: string }) {
     case "submitted":
     case "grading":
       return (
-        <Card className="mx-auto max-w-xl">
-          <CardHeader>
-            <CardTitle>
-              <h1>Grading your Session</h1>
-            </CardTitle>
-            <CardDescription>
-              Grading usually takes a few minutes. This page updates by itself, or you can come back later.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex items-center gap-2 text-muted-foreground" role="status">
-            <Loader2Icon className="size-4 animate-spin" aria-hidden />
-            {session.status === "grading" ? "Grading the Interview and the Record…" : "Waiting in the queue…"}
-          </CardContent>
-        </Card>
+        <div className="mx-auto max-w-3xl space-y-6">
+          <Card className="mx-auto max-w-xl">
+            <CardHeader>
+              <CardTitle>
+                <h1>Grading your Session</h1>
+              </CardTitle>
+              <CardDescription>
+                Grading usually takes a few minutes. This page updates by itself, or you can come back later.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex items-center gap-2 text-muted-foreground" role="status">
+              <Loader2Icon className="size-4 animate-spin" aria-hidden />
+              {session.status === "grading" ? "Grading the Interview and the Record…" : "Waiting in the queue…"}
+            </CardContent>
+          </Card>
+          {/* ready at once: no model is called (GLOSSARY: Debrief) */}
+          <PatientDebrief id={id} />
+        </div>
       );
     case "done":
       return <Report session={session} />;
@@ -106,6 +111,7 @@ export function SessionView({ id }: { id: string }) {
           <Button onClick={() => act(() => api.regrade(id))} disabled={busy}>
             Retry grading
           </Button>
+          <PatientDebrief id={id} />
         </div>
       );
   }

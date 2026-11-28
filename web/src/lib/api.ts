@@ -120,6 +120,43 @@ export type SessionDetail = SessionSummary & {
   has_report: boolean;
 };
 
+// GET /api/sessions/{id}/debrief: the Patient's side of the Interview, replayed from the stored turns (server/trainr_server/debrief.py).
+export type DebriefTurn = {
+  turn: number;
+  at: number | null; // seconds on the Recording's clock
+  student: string;
+  patient: string | null;
+  cut_off: boolean;
+  reply_note: string | null;
+};
+export type LockedFact = {
+  id: string;
+  text: string;
+  words: string | null;
+  red_flag: boolean;
+  after: string[];
+  rule: string;
+  status: "opened" | "hinted" | "locked";
+  why: string | null;
+  touches: (DebriefTurn & { kind: string; text: string })[];
+};
+export type Debrief = {
+  check: "match" | "mismatch" | "unchecked" | "empty";
+  intro: string;
+  notices: string[];
+  locked: LockedFact[];
+  openness: {
+    caption: string;
+    rules: string;
+    keyword_turn: string;
+    scale: { name: string; meaning: string }[];
+    levels: string[];
+    keywords: boolean[];
+    moments: (DebriefTurn & { from: string; to: string; text: string })[];
+  } | null;
+  withheld: string[];
+};
+
 // client_log.json: `trainr ingest` reads it, so its shape matches the recording kit (kit/web/index.html).
 type Rect = { x: number; y: number; w: number; h: number };
 export type Layout = { patient_tile: Rect; window: { w: number; h: number }; screen: { w: number; h: number }; dpr: number };
@@ -180,6 +217,7 @@ export const api = {
   putNote: (id: string, note: Note) => call(`${s(id)}/note`, "PUT", note),
   submit: (id: string) => call<SessionDetail>(`${s(id)}/submit`, "POST"),
   regrade: (id: string) => call<SessionDetail>(`${s(id)}/regrade`, "POST"),
+  debrief: (id: string) => call<Debrief>(`${s(id)}/debrief`),
 };
 
 // One MediaRecorder slice; the caller handles ordering, 409 resync and retries (lib/uploader.ts).

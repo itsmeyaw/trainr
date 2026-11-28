@@ -20,6 +20,7 @@ WORKDIR /app
 COPY --from=build /app /app
 COPY scenarios ./scenarios
 COPY server/trainr_server ./server/trainr_server
+COPY agent/trainr_agent/controller.py ./agent/trainr_agent/controller.py
 ENV PATH=/app/server/.venv/bin:$PATH PYTHONUNBUFFERED=1 DATA_DIR=/data TRAINR_ASR=elevenlabs
 WORKDIR /app/server
 EXPOSE 8000
