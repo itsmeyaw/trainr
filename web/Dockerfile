@@ -7,6 +7,7 @@ COPY . .
 # Inlined into the browser bundle at build time. Empty = same origin (the API behind the same Caddy).
 ARG NEXT_PUBLIC_API_URL=""
 ARG NEXT_PUBLIC_PATIENT_FIGURE=""
+ARG NEXT_PUBLIC_MIC_ECHO_CANCEL=""
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN NEXT_PUBLIC_API_URL="$NEXT_PUBLIC_API_URL" npm run build
 

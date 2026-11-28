@@ -268,7 +268,8 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     await room.connect(url, token);
     room.on(RoomEvent.Disconnected, () => void end()); // dropped mid-call: keep what was recorded
     const mic = await room.localParticipant.setMicrophoneEnabled(true, {
-      echoCancellation: false,
+      // NEXT_PUBLIC_MIC_ECHO_CANCEL=on at build time: for trying the call on speakers; it alters the recorded voice
+      echoCancellation: process.env.NEXT_PUBLIC_MIC_ECHO_CANCEL === "on",
       noiseSuppression: false,
       autoGainControl: false,
       channelCount: 1,
