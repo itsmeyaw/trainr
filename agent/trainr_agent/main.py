@@ -37,7 +37,7 @@ from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, silero, simli
 from openai import AsyncOpenAI, DefaultAsyncHttpx2Client
 
-from trainr_agent import controller
+from trainr_agent import controller, voice
 from trainr_agent.timing import Preflight, first_sound, words
 
 log = logging.getLogger("trainr.agent")
@@ -48,6 +48,8 @@ REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
 REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
 THINKING = {"type": "disabled"} if "haiku" in REPLY_MODEL else {"type": "between_tools"}  # Sonnet 5.5 rejects "disabled"
 TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
+DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY; the Student picks it later
+assert DIFFICULTY in controller.DIFFICULTY, f"PATIENT_DIFFICULTY must be one of {sorted(controller.DIFFICULTY)}"
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
 CUT_IN = 1.0  # a reply talked over within its first second: the patient cut in, so the student is not held to it
 TAG = re.compile(r"\[[^\]]*\]\s*")
@@ -128,9 +130,12 @@ class _Ahead:
 
 
 class Patient(Agent):
+    voice_plan: voice.Plan | None = None  # the findings' voice tags (trainr_agent/voice.py); None keeps today's voice
+    replies = 0
+
     def __init__(self, case: dict, post) -> None:
         self.case, self.post = case, post
-        self.state = controller.State()
+        self.state = controller.State(difficulty=DIFFICULTY)
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
         self.cut: str | None = None  # what they heard of it, when they cut it off
@@ -152,6 +157,8 @@ class Patient(Agent):
         self._tasks: set[asyncio.Task] = set()
         self._stt_events: asyncio.Queue | None = None
         self._lang = LanguageCode("en")
+        self.cue_tags = voice.cue_tags(case)  # Cue id -> the tag opening the reply that carries it (trainr_agent/voice.py)
+        self.reply_tag: str | None = None  # the Cue tag of the reply llm_node is generating
         super().__init__(instructions=controller.instructions(case, self.state))
 
     async def _decide(self, key: str, text: str) -> dict:
@@ -276,6 +283,7 @@ class Patient(Agent):
         try:
             st, guidance, _ = await final
             trace["plan"] = time.time()
+            self.reply_tag = self.cue_tags.get(guidance.cue)  # read by tts_node at the reply's words (voice.py)
             if early and (guess[1].text, controller.instructions(self.case, guess[0])) != (
                     guidance.text, controller.instructions(self.case, st)):
                 await early.cancel()  # the final words or labels changed the plan: start again on it
@@ -299,7 +307,13 @@ class Patient(Agent):
         async for chunk in Agent.default.llm_node(self, ctx, tools, model_settings):
             yield chunk
 
+    def _take_reply_tag(self) -> str | None:
+        tag, self.reply_tag = self.reply_tag, None  # taken once, so no later reply reuses it
+        return tag
+
     async def tts_node(self, text, model_settings):
+        """An onset clip plays as its own segment; the words that follow get only the voice tags the case's findings
+        allow and, on a reply that carries a Cue with an emotion, that emotion's tag (trainr_agent/voice.py)."""
         chunks = aiter(text)
         first = await anext(chunks, None)
         if (clip := self.clips.get((first or "").strip())) is not None:  # the onset segment llm_node opened
@@ -317,7 +331,9 @@ class Patient(Agent):
                 yield c
 
         if first is not None:
-            async for frame in Agent.default.tts_node(self, rest(), model_settings):
+            shaped = voice.shape_stream(rest(), self.voice_plan, self.replies, cue=self._take_reply_tag)
+            self.replies += 1
+            async for frame in Agent.default.tts_node(self, shaped, model_settings):
                 yield frame
 
 
@@ -383,9 +399,10 @@ async def entrypoint(ctx: JobContext) -> None:
         t.add_done_callback(pending.discard)
 
     patient = Patient(case, post)
-    voice = case["patient_agent"]["voice_id"]
+    voice_id = case["patient_agent"]["voice_id"]
+    patient.voice_plan = voice.plan(case)
     bedrock = _OneClient(REGION)
-    tts = elevenlabs.TTS(voice_id=voice, model=TTS_MODEL, api_key=os.environ["ELEVENLABS_API_KEY"],
+    tts = elevenlabs.TTS(voice_id=voice_id, model=TTS_MODEL, api_key=os.environ["ELEVENLABS_API_KEY"],
                          encoding="pcm_24000")  # MP3 decoding put ~60 ms before the first audible sound
     session = AgentSession(
         # ElevenLabs commits on its own short silence, so the final no longer waits for LiveKit's flush
@@ -485,7 +502,7 @@ async def entrypoint(ctx: JobContext) -> None:
     ctx.add_shutdown_callback(_close)
     await ctx.connect()
     tts.prewarm()
-    warm = [asyncio.create_task(_warm_voice(http, voice)), patient.labels("Hello."), asyncio.create_task(_warm_llm(bedrock))]
+    warm = [asyncio.create_task(_warm_voice(http, voice_id)), patient.labels("Hello."), asyncio.create_task(_warm_llm(bedrock))]
     clips = asyncio.create_task(_clips(tts))
     face = os.environ.get("SIMLI_FACE_ID") or case["patient_agent"].get("avatar_face_id")
     if os.environ.get("SIMLI_API_KEY") and face:
