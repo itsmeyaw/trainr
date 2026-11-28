@@ -160,7 +160,8 @@ async def entrypoint(ctx: JobContext) -> None:
         stt=elevenlabs.STT(model="scribe_v2_realtime", api_key=os.environ["ELEVENLABS_API_KEY"], language_code="en",
                            tag_audio_events=False, keyterms=KEYTERMS),
         llm=_llm(), tts=tts, vad=ctx.proc.userdata["vad"],
-        turn_handling={"turn_detection": inference.TurnDetector(), "endpointing": {"min_delay": 0.4, "max_delay": 3.0},
+        # v1 runs on LiveKit's servers: the local model is ~6x slower inside Docker on a Mac. Falls back to local.
+        turn_handling={"turn_detection": inference.TurnDetector(version="v1"), "endpointing": {"min_delay": 0.4, "max_delay": 3.0},
                        "interruption": {"mode": "adaptive"}, "preemptive_generation": {"enabled": True}},
         user_away_timeout=None,
     )
