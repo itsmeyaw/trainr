@@ -32,6 +32,7 @@ def render(case: Case) -> str:
     out = [
         f"# {case.id}: {case.title}",
         f"*{'Reviewed by a mentor' if case.reviewed_by_mentor else 'NOT yet reviewed by a mentor'} · version {case.version}*",
+        *([f"*Second personality: same clinical content as {case.same_case_as}*"] if case.same_case_as else []),
         "",
         f"**Referral:** {case.referral_note}  ",
         f"**Setting:** {case.setting}",

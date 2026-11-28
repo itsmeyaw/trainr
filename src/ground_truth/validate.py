@@ -4,7 +4,7 @@
 
 Errors: schema; criteria complete and evidenced; diagnosis equals what the ICD-10 rules compute; AMDP
 findings consistent with facts (or shown, see `shown_findings`); every reference points to an existing fact / criterion; risk block consistent
-with the self-harm criterion.
+with the self-harm criterion; a file with `same_case_as` has the clinical content of the file it names.
 Warnings: contradictions between facts (LLM, only with --llm); empty sections; missing standard must-cover
 items; jargon in the patient's wording; unreferenced facts; not yet reviewed by a mentor.
 
@@ -184,6 +184,56 @@ def validate_case(data: dict[str, Any], llm: bool = False, model: str | None = N
 
 
 # --------------------------------------------------------------------------------------------------
+# Check 7: a second personality has the same clinical content as the case it names
+# --------------------------------------------------------------------------------------------------
+
+FACT_CLINICAL = ("section", "text", "amdp", "sensitive")  # the rest of a fact (wording, reveal) may differ
+
+
+def check_same_case(first: Case, second: Case) -> list[Issue]:
+    """`second` names `first` in `same_case_as`. They must agree on diagnosis, criteria, course, risk (except its
+    reveal_condition), amdp_findings and every fact's clinical part. The Patient, the wording, the reveal
+    conditions, the Cues, must_cover, the explanation and shown_findings may differ."""
+    out: list[Issue] = []
+
+    def err(msg: str) -> None:
+        out.append(Issue("same_case", msg))
+
+    if second.same_case_as != first.id:
+        err(f"{second.id} names {second.same_case_as}, not {first.id}")
+    for name, a, b in (("diagnosis", first.diagnosis, second.diagnosis), ("course", first.course, second.course),
+                       ("risk", first.risk.model_copy(update={"reveal_condition": ""}),
+                        second.risk.model_copy(update={"reveal_condition": ""}))):
+        if a != b:
+            err(f"{name} differs from {first.id}")
+    if first.criteria != second.criteria:
+        err(f"criteria differ from {first.id}: "
+            + ", ".join(sorted(c for c in first.criteria.keys() | second.criteria.keys()
+                               if first.criteria.get(c) != second.criteria.get(c))))
+    if first.amdp_findings != second.amdp_findings:
+        err(f"amdp_findings differ from {first.id}")
+    for fid in sorted(first.facts.keys() - second.facts.keys()):
+        err(f"{fid} is missing; {first.id} has it")
+    for fid in sorted(second.facts.keys() - first.facts.keys()):
+        err(f"{fid} is not in {first.id}")
+    for fid in sorted(first.facts.keys() & second.facts.keys()):
+        for attr in FACT_CLINICAL:
+            if getattr(first.facts[fid], attr) != getattr(second.facts[fid], attr):
+                err(f"{fid}: {attr} differs from {first.id}")
+    return out
+
+
+def check_named_case(path: Path, case: Case) -> list[Issue]:
+    """For a file with `same_case_as`: load the named case file from the same folder and compare."""
+    first_path = path.parent / f"{case.same_case_as}.json"
+    try:
+        first = Case.model_validate_json(first_path.read_text())
+    except (OSError, ValidationError) as e:
+        return [Issue("same_case", f"cannot load {first_path}: {e}")]
+    return check_same_case(first, case)
+
+
+# --------------------------------------------------------------------------------------------------
 # Check 6: contradictions between facts (LLM)
 # --------------------------------------------------------------------------------------------------
 
@@ -221,6 +271,8 @@ def main(argv: list[str] | None = None) -> int:
             failed = True
             continue
         report = validate_case(data, llm=a.llm, model=a.model)
+        if report.ok and data.get("same_case_as"):
+            report.errors += check_named_case(path, Case.model_validate(data))
         print(report.render())
         failed |= not report.ok
     return 1 if failed else 0

@@ -305,6 +305,70 @@ def test_case_001_amdp_items_are_known():
         assert amdp.is_item(item)
 
 
+# --- second personality: case_002 has the clinical content of case_001 ------------------------------
+
+from ground_truth.validate import check_same_case, main as validate_main
+
+CASE_002_PATH = Path(__file__).parents[1] / "scenarios/ground_truth/case_002.json"
+CASE_002 = json.loads(CASE_002_PATH.read_text())
+
+
+def _same(second, first=CASE_001):
+    return [i.message for i in check_same_case(Case.model_validate(first), Case.model_validate(second))]
+
+
+def test_case_002_is_valid_and_has_the_clinical_content_of_case_001():
+    rep = validate_case(CASE_002)
+    assert rep.ok, rep.render()
+    assert CASE_002["same_case_as"] == "case_001"
+    assert _same(CASE_002) == []
+    assert CASE_002["patient"]["personality"] != CASE_001["patient"]["personality"]
+    differ = [f for f in CASE_001["facts"] if CASE_001["facts"][f]["patient_wording"]
+              != CASE_002["facts"][f]["patient_wording"]]
+    assert len(differ) >= len(CASE_001["facts"]) // 2  # a different person, not a copy
+
+
+def test_same_case_check_allows_wording_reveal_and_cues_to_differ():
+    d = copy.deepcopy(CASE_002)
+    d["facts"]["fact_low_mood"]["patient_wording"] = "Low. What do you want me to say."
+    d["facts"]["fact_low_mood"]["reveal"] = "when_asked"
+    d["facts"]["fact_low_mood"]["reveal_condition"] = "Only to an open question."
+    d["risk"]["reveal_condition"] = "Only once he trusts the student."
+    d["cues"] = d["cues"][:1]
+    d["patient"]["speech_style"] = "Fast."
+    assert _same(d) == []
+
+
+@pytest.mark.parametrize(("where", "change", "expected"), [
+    ("diagnosis", lambda d: d["diagnosis"].update(label="Something else"), "diagnosis differs"),
+    ("criteria", lambda d: d["criteria"]["F32_add_sleep"].update(evidence=[]), "criteria differ"),
+    ("course", lambda d: d["course"].update(duration_weeks=10), "course differs"),
+    ("risk", lambda d: d["risk"].update(protective_factors=["his dog"]), "risk differs"),
+    ("findings", lambda d: d["amdp_findings"].update(hopeless="moderate"), "amdp_findings differ"),
+    ("text", lambda d: d["facts"]["fact_sleep"].update(text="Sleeps fine."), "fact_sleep: text differs"),
+    ("amdp", lambda d: d["facts"]["fact_sleep"].update(amdp=["ruminating"]), "fact_sleep: amdp differs"),
+    ("missing", lambda d: d["facts"].pop("fact_family"), "fact_family is missing"),
+    ("extra", lambda d: d["facts"].update(fact_new=d["facts"]["fact_family"]), "fact_new is not in case_001"),
+    ("name", lambda d: d.update(same_case_as="case_003"), "names case_003"),
+])
+def test_same_case_check_catches_a_clinical_difference(where, change, expected):
+    d = copy.deepcopy(CASE_002)
+    change(d)
+    assert any(expected in m for m in _same(d)), (where, _same(d))
+
+
+def test_validator_cli_checks_the_named_first_file(tmp_path, capsys):
+    assert validate_main([str(CASE_002_PATH)]) == 0
+    d = copy.deepcopy(CASE_002)
+    d["facts"]["fact_sleep"]["text"] = "Sleeps fine."
+    (tmp_path / "case_002.json").write_text(json.dumps(d))
+    assert validate_main([str(tmp_path / "case_002.json")]) == 1  # case_001.json is not next to it
+    assert "case_001.json" in capsys.readouterr().out
+    (tmp_path / "case_001.json").write_text(json.dumps(CASE_001))
+    assert validate_main([str(tmp_path / "case_002.json")]) == 1
+    assert "fact_sleep: text differs" in capsys.readouterr().out
+
+
 # --- transcripts -------------------------------------------------------------------------------------
 
 from ground_truth.form_check import check_form, form_options

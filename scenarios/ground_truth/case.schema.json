@@ -585,6 +585,20 @@
       "title": "Id",
       "type": "string"
     },
+    "same_case_as": {
+      "anyOf": [
+        {
+          "pattern": "^case_\\d{3}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Another personality for the clinical content of this case file. The validator checks that diagnosis, criteria, course, risk, findings and every fact's clinical text are the same.",
+      "title": "Same Case As"
+    },
     "version": {
       "minimum": 1,
       "title": "Version",

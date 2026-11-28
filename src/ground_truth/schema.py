@@ -129,6 +129,10 @@ class Explanation(_Model):
 
 class Case(_Model):
     id: str = Field(pattern=r"^case_\d{3}$")
+    same_case_as: str | None = Field(
+        default=None, pattern=r"^case_\d{3}$",
+        description="Another personality for the clinical content of this case file. The validator checks that "
+                    "diagnosis, criteria, course, risk, findings and every fact's clinical text are the same.")
     version: int = Field(ge=1)
     reviewed_by_mentor: bool = False
     title: str
