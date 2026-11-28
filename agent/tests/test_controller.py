@@ -51,3 +51,8 @@ def test_hard_facts_close_every_reply_prompt():
     g = controller.step(CASE, controller.State(), {"sleep": 0.9}, "How are you sleeping?", interrupted=False)
     tail = g.text.split("Hard facts again")[-1]
     assert "Jordan Hayes" in tail and "no regular medication" in tail and SECRET not in tail
+
+
+def test_fallback_catches_a_question_about_people_ending_their_life():
+    text = "Sometimes when people feel this low, they have thoughts of ending their life. Have you had any thoughts like that?"
+    assert controller.fallback_labels(text).get("suicidal_thoughts") == 1.0
