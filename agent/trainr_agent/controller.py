@@ -1,6 +1,6 @@
 """The patient's controller (docs/adr/0009-live-patient-interviews-and-record-grading.md).
 
-The OpenAI Decisions API labels each student turn with typed yes/no questions. Code then updates the state — what has
+TypeSafe's Jev labels each student turn with typed yes/no (Noul) questions. Code then updates the state — what has
 been asked, how open the patient is, which locked facts are unlocked, which cue is due — and writes the guidance for
 this one reply. The reply model only ever sees unlocked facts, so a locked fact cannot leak.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 
-THRESHOLD = 0.5  # a label counts when the Decisions API gives it at least this probability
+THRESHOLD = 0.5  # a label counts when Jev gives it at least this probability
 ONSET_EVERY = 5  # at most one routine in-breath in five replies, never two in a row (docs/research/11 §6)
 
 # Things a student can ask about; case facts list the topics that make them relevant.
@@ -63,11 +63,11 @@ OPENNESS = {
 }
 
 
-def questions() -> list[dict]:
-    return [{"type": "predicate", "name": k, "instructions": v} for k, v in (TOPICS | MANNER).items()]
+def questions() -> dict[str, dict]:
+    return {k: {"type": "noul", "instructions": v} for k, v in (TOPICS | MANNER).items()}
 
 
-# Used only when the Decisions call fails or times out, so a direct risk question still unlocks what it should.
+# Used only when the Jev call fails or times out, so a direct risk question still unlocks what it should.
 FALLBACK = {
     "suicidal_thoughts": r"suicid|end(ing)? (your|my|their) life|kill(ing)? (yourself|myself|themselves)"
                          r"|not (want|wanting) to (be alive|live)|better off dead|self[- ]?harm|hurt(ing)? (yourself|myself|themselves)",

@@ -1,6 +1,6 @@
 """The live patient: a LiveKit agent dispatched into each Session's room (docs/adr/0009).
 
-Per student turn: ElevenLabs realtime speech-to-text → LiveKit's end-of-turn model → controller (OpenAI Decisions
+Per student turn: ElevenLabs realtime speech-to-text → LiveKit's end-of-turn model → controller (TypeSafe Jev
 labels, then code decides what may be revealed) → Claude on Bedrock → ElevenLabs text-to-speech, lip-synced by a
 Simli avatar when the case names a face. Every turn is posted to the API so the grader knows what was asked and said.
 
@@ -35,7 +35,7 @@ from livekit.agents import (Agent, AgentServer, AgentSession, FlushSentinel, Job
                             StopResponse, inference, llm, stt)
 from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, silero, simli
-from openai import AsyncOpenAI, DefaultAsyncHttpx2Client
+from typesafe_sdk import AsyncTypeSafeClient
 
 from trainr_agent import controller
 from trainr_agent.timing import Preflight, first_sound, words
@@ -140,9 +140,9 @@ class Patient(Agent):
         self.stopped_at: float | None = None  # when VAD last ended the student's speech
         self.eot: dict = {}  # timings of the last end-of-turn prediction
         self.traces: list[dict] = []  # how the latest replies were started: when, on a guessed plan or not
-        # openai drops idle connections after 5 s, so most turns reconnected (docs/research/11 §11); the "Hello." call at
-        # calibration now opens the one every turn reuses
-        self._decisions = AsyncOpenAI(http_client=DefaultAsyncHttpx2Client(
+        # the SDK drops idle connections after 30 s and a reconnect costs a turn (docs/research/11 §11), so keep them
+        # 120 s; the "Hello." call at calibration opens the one every turn reuses
+        self._decisions = AsyncTypeSafeClient(http_client=httpx2.AsyncClient(
             limits=httpx2.Limits(max_connections=1000, max_keepalive_connections=100, keepalive_expiry=120)))
         self._labels: dict[str, asyncio.Task] = {}
         self._latest: tuple[float, dict] | None = None  # the newest labels to arrive this turn
@@ -156,20 +156,20 @@ class Patient(Agent):
     async def _decide(self, key: str, text: str) -> dict:
         t0 = time.perf_counter()
         try:
-            d = await asyncio.wait_for(self._decisions.decisions.create(
-                model="gpt-6-luna", questions=controller.questions(),
-                input=f'Psychiatric consultation. The patient last said: "{self.last_patient}"\nThe student now says: "{text}"'),
+            d = await asyncio.wait_for(self._decisions.system_one(
+                model="jev-1.14.0", questions=controller.questions(),  # pinned: an alias moves and shifts the labels
+                state=f'Psychiatric consultation. The patient last said: "{self.last_patient}"\nThe student now says: "{text}"'),
                 timeout=DECISIONS_TIMEOUT)
-            labels = {a.name: round(a.probability, 3) for a in d.answers if a.type == "predicate"}
+            labels = {k: round(a.noul, 3) for k, a in d.nouls.items()}
             if key in self._labels and (self._latest is None or t0 > self._latest[0]):  # this turn's, and newer
                 self._latest = (t0, labels)
         except Exception as e:  # a slow or failed call must not stall the conversation, nor hide a direct risk question
-            log.warning("decisions failed: %r", e)
+            log.warning("jev failed: %r", e)
             labels = controller.fallback_labels(text)
         return {"labels": labels, "decisions_ms": round((time.perf_counter() - t0) * 1000)}
 
     def labels(self, text: str) -> asyncio.Task:
-        """Decisions labels per wording: a partial transcript with the same words as the final one shares its call."""
+        """Jev labels per wording: a partial transcript with the same words as the final one shares its call."""
         key = words(text)
         if key not in self._labels:
             self._labels[key] = asyncio.create_task(self._decide(key, text))
@@ -477,7 +477,7 @@ async def entrypoint(ctx: JobContext) -> None:
             await asyncio.wait(pending, timeout=5)
         await http.close()
         await bedrock.aclose()
-        await patient._decisions.close()
+        await patient._decisions.aclose()
 
     ctx.add_shutdown_callback(_close)
     await ctx.connect()

@@ -15,7 +15,7 @@ from . import cases, config, db as store, record
 from .db import Session, Turn, now
 
 log = logging.getLogger("trainr.worker")
-ASKED = 0.5  # Decisions probability above which a student turn counts as asking about a topic
+ASKED = 0.5  # Jev probability above which a student turn counts as asking about a topic
 
 
 def claim() -> str | None:

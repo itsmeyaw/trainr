@@ -94,7 +94,7 @@ patient_agent:
     alone with your dog, Biscuit, a black Labrador.
 
 # Each fact is something the patient knows and will say when asked about one of its topics. `locked` facts stay out
-# of the patient's prompt until the student asks about one of `unlock_on` (the Decisions API labels each student turn).
+# of the patient's prompt until the student asks about one of `unlock_on` (TypeSafe's Jev labels each student turn).
 # `pause` facts are hard to say: the first time the patient tells one, the reply opens with a sigh.
 facts:
   - {id: F01, topics: [reason_for_visit, mood, timeline], icd10: depressed_mood,
