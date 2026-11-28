@@ -61,6 +61,8 @@ class Patient(Agent):
         self._decisions = AsyncOpenAI()
         self._labels: dict[str, asyncio.Task] = {}
         self._plans: dict[tuple[str, bool], tuple[controller.State, controller.Guidance, dict]] = {}
+        self.cue_tags = voice.cue_tags(case)  # Cue id -> the tag opening the reply that carries it (trainr_agent/voice.py)
+        self.reply_tag: str | None = None  # the Cue tag of the reply llm_node is generating
         super().__init__(instructions=controller.instructions(case, self.state))
 
     async def _decide(self, text: str) -> dict:
@@ -112,15 +114,21 @@ class Patient(Agent):
             st, guidance = self.state, self.committed[1]
         else:  # preemptive generation: the turn is not confirmed yet, so plan without committing
             st, guidance, _ = await self.plan(text)
+        self.reply_tag = self.cue_tags.get(guidance.cue)  # set before the first chunk, which is when tts_node reads it
         ctx = chat_ctx.copy()
         update_instructions(ctx, instructions=controller.instructions(self.case, st), add_if_missing=True)
         ctx.add_message(role="system", content=guidance.text)  # sent as the last turn, ending with the hard facts
         async for chunk in Agent.default.llm_node(self, ctx, tools, model_settings):
             yield chunk
 
+    def _take_reply_tag(self) -> str | None:
+        tag, self.reply_tag = self.reply_tag, None  # taken once, so no later reply reuses it
+        return tag
+
     async def tts_node(self, text, model_settings):
-        """The reply as the TTS hears it: only the voice tags the case's findings allow (trainr_agent/voice.py)."""
-        shaped = voice.shape_stream(text, self.voice_plan, self.replies)
+        """The reply as the TTS hears it: only the voice tags the case's findings allow, and on a reply that carries a
+        Cue with an emotion, that emotion's tag (trainr_agent/voice.py)."""
+        shaped = voice.shape_stream(text, self.voice_plan, self.replies, cue=self._take_reply_tag)
         self.replies += 1
         async for frame in Agent.default.tts_node(self, shaped, model_settings):
             yield frame

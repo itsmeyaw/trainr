@@ -13,9 +13,10 @@ patient_persona: >
 hidden_concerns:
   - Worries the student will think they are weak.
   - Has passive suicidal thoughts and will only say more if asked directly.
-cues:
+cues:  # emotion: as in ground-truth case 001; the reply carrying the Cue opens with its voice tag (agent/trainr_agent/voice.py)
   - id: C1
     type: emotional
+    emotion: sadness
     patient_line: "I just feel like I'm letting everyone down."
     expected: [Acknowledge the feeling, Invite the patient to say more]
     when: {asked: [work_finances, social_support_living, self_worth_guilt, mood], after_turn: 3}
@@ -26,6 +27,7 @@ cues:
     when: {asked: [mood, hopelessness_future, sleep, self_worth_guilt, interest_enjoyment], after_turn: 5}
   - id: C3
     type: concern
+    emotion: shame
     patient_line: "I'm worried you'll think I'm just being weak."
     expected: [Acknowledge the worry, Validate or normalise without dismissing]
     when: {asked: [reason_for_visit, ideas_concerns_expectations, psychiatric_history, mood], after_turn: 2}
