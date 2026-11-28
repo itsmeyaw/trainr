@@ -80,3 +80,16 @@ def test_template_writer_has_a_line_for_an_on_topic_turn_with_nothing_new():
     assert w.write(CASE, [], "Tell me more.", [], None, closed=False, outside=False) == ON_TOPIC_NOTHING_NEW
     assert w.write(CASE, [], "Ever been to Japan?", [], None, closed=False, outside=True) == OUTSIDE_FACTS
     assert _spoken("Well... *(pause)* I lost my job. (sighs) Yeah.") == "Well... I lost my job. Yeah."
+
+
+def test_a_staged_risk_fact_waits_for_its_earlier_fact_and_its_own_question():
+    case = CASE.model_copy(deep=True)
+    plan = case.facts["fact_no_plan"].model_copy(update={"reveal": "when_trust"})
+    object.__setattr__(plan, "after", ["fact_passive_si"])
+    case.facts["fact_no_plan"] = plan
+    first = decide(case, Understanding(direct_risk_question=True, asks=["fact_no_plan"]), 1.0, set(), set())
+    assert first.released == ["fact_passive_si"] and first.withheld == ["fact_no_plan"]
+    again = decide(case, Understanding(direct_risk_question=True), 1.0, {"fact_passive_si"}, set())
+    assert again.released == []  # asking about the thoughts again does not volunteer the plan
+    asked = decide(case, Understanding(direct_risk_question=True, asks=["fact_no_plan"]), 1.0, {"fact_passive_si"}, set())
+    assert asked.released == ["fact_no_plan"]

@@ -106,6 +106,11 @@ class PatientEngine:
                 "turns": [{**t.__dict__, "understanding": t.understanding.__dict__} for t in self.log]}
 
 
+def _after(fact) -> list[str]:
+    """Facts that must be revealed in an earlier turn first (the case format's optional `after`)."""
+    return list(getattr(fact, "after", None) or [])
+
+
 def decide(case: Case, u: Understanding, trust: float, revealed: set[str], spoken: set[str],
            student: str = "") -> Turn:
     """Pure: the engine's rules. Ids the case does not have are ignored, so the model cannot add facts."""
@@ -126,9 +131,9 @@ def decide(case: Case, u: Understanding, trust: float, revealed: set[str], spoke
     trust = min(1.0, max(0.0, trust))
 
     asks = list(u.asks)
-    if u.direct_risk_question or u.leading_risk_question:  # a question about suicide asks about the risk facts
+    if u.direct_risk_question or u.leading_risk_question:  # a question about suicide asks about the first risk facts
         asks += [fid for fid, f in case.facts.items()
-                 if f.reveal == "when_trust" and f.sensitive in ("suicidality", "self_harm")]
+                 if f.reveal == "when_trust" and f.sensitive in ("suicidality", "self_harm") and not _after(f)]
     cue = next((c for c in u.cues if c not in spoken and any(x.id == c for x in case.cues)), None)
     if cue:  # a Cue line carries its linked facts (C1 carries the guilt); `when_trust` ones still need trust
         asks += next(x for x in case.cues if x.id == cue).linked_facts
@@ -137,6 +142,11 @@ def decide(case: Case, u: Understanding, trust: float, revealed: set[str], spoke
     for fid in dict.fromkeys(asks):
         f = case.facts.get(fid)
         if f is None or fid in revealed:
+            continue
+        missing = [x for x in _after(f) if x not in revealed]
+        if missing:  # staged facts (a plan after the admitted thoughts) wait for an earlier turn
+            withheld.append(fid)
+            reasons.append(f"withheld {fid}: needs {', '.join(missing)} first")
             continue
         if f.reveal == "when_trust":
             risk = f.sensitive in ("suicidality", "self_harm")
