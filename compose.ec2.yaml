@@ -1,0 +1,31 @@
+# One EC2 instance with HTTPS (browsers only allow camera and mic on HTTPS or localhost):
+#   SITE_ADDRESS=<public-ip-with-dashes>.sslip.io docker compose -f compose.yaml -f compose.ec2.yaml up --build -d
+# Open ports 80 and 443 only; LiveKit Cloud carries the call, so no UDP ports are needed.
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports: ["80:80", "443:443"]
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS, e.g. 3-120-45-6.sslip.io}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+    depends_on: [api, web]
+    restart: unless-stopped
+
+  api:
+    ports: !reset []
+    environment:
+      WEB_ORIGIN: https://${SITE_ADDRESS}
+
+  worker:
+    environment:
+      WEB_ORIGIN: https://${SITE_ADDRESS}
+
+  web:
+    ports: !reset []
+    build:
+      args: {NEXT_PUBLIC_API_URL: ""}   # same origin: Caddy sends /api to the API
+
+volumes:
+  caddy_data:
