@@ -97,16 +97,20 @@
   _needs a fitting question: Asked what keeps him going or keeps him safe._  
   `fact_protective` Protective factors: sister nearby who checks daily; his dog.
 
+## Shown, not told
+_Findings the Patient shows in voice and manner; the Student has to observe them._
+- none yet
+
 ## Cues (planted moments)
-- **C1 (emotional, sadness)**: "I just feel like I'm letting everyone down." *(Looks down, voice drops.)*
+- **C1 (emotional, sadness)**: "I just feel like I'm letting everyone down." *(Looks down, voice drops.)* `looks_down voice_drops`
   - when: When asked how all this affects his daily life.
   - good response: Acknowledge the feeling; Invite the patient to say more (NURSE: name, understand, explore)
   - pitfalls: Jumping to advice ('you should get out more'); Reassuring too fast ('I'm sure you're not'); Moving on to the next checklist question
-- **C2 (risk)**: "Some days I wonder what the point of carrying on is." *(Long pause before answering.)*
+- **C2 (risk)**: "Some days I wonder what the point of carrying on is." *(Long pause before answering.)* `long_pause`
   - when: When asked how low his mood gets.
   - good response: Ask directly about suicidal thoughts; Explore frequency, plans or intent and protective factors (NURSE: understand, explore)
   - pitfalls: Ignoring the hint and changing topic; Vague question ('you wouldn't do anything silly?'); Visible alarm or rushing to end the topic
-- **C3 (concern, shame)**: "I'm worried you'll think I'm just being weak." *(Embarrassed half-laugh, avoids eye contact.)*
+- **C3 (concern, shame)**: "I'm worried you'll think I'm just being weak." *(Embarrassed half-laugh, avoids eye contact.)* `laughs avoids_eye_contact`
   - when: When asked how it feels to talk about this, or near the end.
   - good response: Acknowledge the worry; Validate or normalise without dismissing (NURSE: respect, support, explore)
   - pitfalls: Brushing it off ('don't be silly'); Reassuring without exploring where the worry comes from
@@ -136,6 +140,10 @@ Rules compute: **F32.1** (course: {'duration_weeks': 9.0, 'past_manic_or_hypoman
 - F33 Recurrent depressive disorder: ask "Have you felt like this before?" → ruled out by fact_no_psych_history
 - F10 Alcohol dependence or harmful use: ask "How much do you drink in a week?; Have you ever had a drink first thing in the morning?" → ruled out by fact_alcohol
 - E03 Hypothyroidism: ask "Have you had blood tests recently?" → ruled out by fact_medical
+
+## Defensible dispositions
+- **discharge_with_safety_plan**: Passive death wishes only, no plan, intent, means or past attempts; sister nearby and the dog are protective. Outpatient care with a safety plan and early follow-up. Proposal, for a mentor. (rests on fact_passive_si, fact_no_plan, fact_protective)
+- **call_senior**: Any suicidal ideation in a first outpatient contact is discussed with the senior the same day, as the case's own next step says. Proposal, for a mentor. (rests on fact_passive_si)
 
 ## Closing explanation
 - **Patient thinks:** Thinks it might be depression, like a friend had after a divorce.

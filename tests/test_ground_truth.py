@@ -169,6 +169,46 @@ def test_schizophrenia_one_of_a_to_d_or_two_of_e_to_h_for_a_month():
     assert r.classify(rule.id, _met(rule, {"F20_c_commenting_voices"}), r.Course(duration_weeks=2)) is None
 
 
+def test_new_amdp_items_are_known():
+    for item in ("blocking", "lowered_vigilance", "clouded_consciousness", "disoriented_time", "disoriented_place",
+                 "disoriented_situation", "disoriented_person", "lack_of_insight", "lack_of_feeling_ill",
+                 "reduced_eye_contact"):
+        assert amdp.is_item(item), item
+    assert {"consciousness", "orientation"} <= set(amdp.DOMAINS)
+
+
+def _mania(*ids):
+    return _met(r.MANIC_EPISODE, set(ids))
+
+
+MANIA_SIGNS = r.MANIC_EPISODE.group("sign")
+
+
+def test_mania_needs_three_signs_or_four_if_only_irritable():
+    week = r.Course(duration_weeks=2)
+    assert r.classify("manic_episode", _mania("F30_mood_elevated", *MANIA_SIGNS[:3]), week) == "F30.1"
+    assert r.classify("manic_episode", _mania("F30_mood_elevated", *MANIA_SIGNS[:2]), week) is None
+    assert r.classify("manic_episode", _mania("F30_mood_irritable", *MANIA_SIGNS[:3]), week) is None
+    assert r.classify("manic_episode", _mania("F30_mood_irritable", *MANIA_SIGNS[:4]), week) == "F30.1"
+    both = ("F30_mood_elevated", "F30_mood_irritable")
+    assert r.classify("manic_episode", _mania(*both, *MANIA_SIGNS[:3]), week) == "F30.1"
+    assert r.classify("manic_episode", _mania(*MANIA_SIGNS), week) is None  # no abnormal mood
+
+
+def test_mania_lasts_a_week_psychosis_and_earlier_episodes_change_the_code():
+    ok = ("F30_mood_elevated", *MANIA_SIGNS[:3])
+    psy = (*ok, "F30_psychotic_symptoms")
+    assert r.classify("manic_episode", _mania(*ok), r.Course(duration_weeks=0.5)) is None
+    assert r.classify("manic_episode", _mania(*ok), r.Course(duration_weeks=1)) == "F30.1"
+    assert r.classify("manic_episode", _mania(*psy), r.Course(duration_weeks=1)) == "F30.2"
+    earlier_dep = r.Course(duration_weeks=3, past_depressive_episodes=1)
+    earlier_mania = r.Course(duration_weeks=3, past_manic_or_hypomanic_episode=True)
+    assert r.classify("manic_episode", _mania(*ok), earlier_dep) == "F31.1"
+    assert r.classify("manic_episode", _mania(*psy), earlier_mania) == "F31.2"
+    assert r.rule_for_code("F31.1") is r.MANIC_EPISODE and r.rule_for_code("F31.3") is r.DEPRESSIVE_EPISODE
+    assert "UNVERIFIED" in r.MANIC_EPISODE.notes
+
+
 # --- validator ---------------------------------------------------------------------------------------
 
 import copy
@@ -225,6 +265,32 @@ def test_validator_catches_amdp_inconsistency():
     assert "marks it absent" in msgs and "euphoric = mild" in msgs and "made_up_item" in msgs
 
 
+def _amdp_errors(data):
+    return " | ".join(i.message for i in validate_case(data).errors if i.check == "amdp")
+
+
+def test_a_finding_that_is_only_shown_passes():
+    d = copy.deepcopy(CASE_001)
+    d["amdp_findings"]["reduced_eye_contact"] = "mild"  # no fact supports it
+    assert "reduced_eye_contact = mild but no fact supports it" in _amdp_errors(d)
+    d["shown_findings"] = ["reduced_eye_contact"]
+    assert validate_case(d).ok, validate_case(d).render()
+
+
+def test_shown_findings_must_be_known_present_findings():
+    d = copy.deepcopy(CASE_001)
+    d["shown_findings"] = ["psychomotor_retardation", "euphoric", "made_up_item"]
+    msgs = _amdp_errors(d)
+    assert "shown_findings: 'psychomotor_retardation' is not in amdp_findings" in msgs
+    assert "shown_findings: 'euphoric' is marked absent" in msgs
+    assert "shown_findings: 'made_up_item' is not in the AMDP item list" in msgs
+
+
+def test_case_001_has_no_shown_findings_yet():
+    assert "shown_findings" not in CASE_001  # whether Jordan is slowed is for a mentor (direction note 2.7)
+    assert Case.model_validate(CASE_001).shown_findings == []
+
+
 def test_validator_catches_risk_mismatch_and_schema_errors():
     d = copy.deepcopy(CASE_001)
     d["risk"]["suicidal_ideation"] = "none"
@@ -237,6 +303,111 @@ def test_validator_catches_risk_mismatch_and_schema_errors():
 def test_case_001_amdp_items_are_known():
     for item in CASE_001["amdp_findings"]:
         assert amdp.is_item(item)
+
+
+# --- second personality: case_002 has the clinical content of case_001 ------------------------------
+
+from ground_truth.validate import check_same_case, main as validate_main
+
+CASE_002_PATH = Path(__file__).parents[1] / "scenarios/ground_truth/case_002.json"
+CASE_002 = json.loads(CASE_002_PATH.read_text())
+
+
+def _same(second, first=CASE_001):
+    return [i.message for i in check_same_case(Case.model_validate(first), Case.model_validate(second))]
+
+
+def test_case_002_is_valid_and_has_the_clinical_content_of_case_001():
+    rep = validate_case(CASE_002)
+    assert rep.ok, rep.render()
+    assert CASE_002["same_case_as"] == "case_001"
+    assert _same(CASE_002) == []
+    assert CASE_002["patient"]["personality"] != CASE_001["patient"]["personality"]
+    differ = [f for f in CASE_001["facts"] if CASE_001["facts"][f]["patient_wording"]
+              != CASE_002["facts"][f]["patient_wording"]]
+    assert len(differ) >= len(CASE_001["facts"]) // 2  # a different person, not a copy
+
+
+def test_same_case_check_allows_wording_reveal_and_cues_to_differ():
+    d = copy.deepcopy(CASE_002)
+    d["facts"]["fact_low_mood"]["patient_wording"] = "Low. What do you want me to say."
+    d["facts"]["fact_low_mood"]["reveal"] = "when_asked"
+    d["facts"]["fact_low_mood"]["reveal_condition"] = "Only to an open question."
+    d["risk"]["reveal_condition"] = "Only once he trusts the student."
+    d["cues"] = d["cues"][:1]
+    d["patient"]["speech_style"] = "Fast."
+    assert _same(d) == []
+
+
+@pytest.mark.parametrize(("where", "change", "expected"), [
+    ("diagnosis", lambda d: d["diagnosis"].update(label="Something else"), "diagnosis differs"),
+    ("criteria", lambda d: d["criteria"]["F32_add_sleep"].update(evidence=[]), "criteria differ"),
+    ("course", lambda d: d["course"].update(duration_weeks=10), "course differs"),
+    ("risk", lambda d: d["risk"].update(protective_factors=["his dog"]), "risk differs"),
+    ("findings", lambda d: d["amdp_findings"].update(hopeless="moderate"), "amdp_findings differ"),
+    ("dispositions", lambda d: d["defensible_dispositions"].pop(), "defensible_dispositions differ"),
+    ("text", lambda d: d["facts"]["fact_sleep"].update(text="Sleeps fine."), "fact_sleep: text differs"),
+    ("amdp", lambda d: d["facts"]["fact_sleep"].update(amdp=["ruminating"]), "fact_sleep: amdp differs"),
+    ("missing", lambda d: d["facts"].pop("fact_family"), "fact_family is missing"),
+    ("extra", lambda d: d["facts"].update(fact_new=d["facts"]["fact_family"]), "fact_new is not in case_001"),
+    ("name", lambda d: d.update(same_case_as="case_003"), "names case_003"),
+])
+def test_same_case_check_catches_a_clinical_difference(where, change, expected):
+    d = copy.deepcopy(CASE_002)
+    change(d)
+    assert any(expected in m for m in _same(d)), (where, _same(d))
+
+
+def test_validator_cli_checks_the_named_first_file(tmp_path, capsys):
+    assert validate_main([str(CASE_002_PATH)]) == 0
+    d = copy.deepcopy(CASE_002)
+    d["facts"]["fact_sleep"]["text"] = "Sleeps fine."
+    (tmp_path / "case_002.json").write_text(json.dumps(d))
+    assert validate_main([str(tmp_path / "case_002.json")]) == 1  # case_001.json is not next to it
+    assert "case_001.json" in capsys.readouterr().out
+    (tmp_path / "case_001.json").write_text(json.dumps(CASE_001))
+    assert validate_main([str(tmp_path / "case_002.json")]) == 1
+    assert "fact_sleep: text differs" in capsys.readouterr().out
+
+
+# --- case_003: the disposition is hard (S1 of docs/research/10) ---------------------------------------
+
+CASE_003 = json.loads((Path(__file__).parents[1] / "scenarios/ground_truth/case_003.json").read_text())
+
+
+def test_case_003_is_valid_severe_with_plan_and_means():
+    rep = validate_case(CASE_003)
+    assert rep.ok, rep.render()
+    case = Case.model_validate(CASE_003)
+    assert case.diagnosis.icd10 == "F32.2" and case.risk.plan and case.risk.means
+    assert case.facts["fact_saving_tablets"].reveal == "when_trust"
+    assert case.shown_findings == ["psychomotor_retardation"]
+
+
+def test_case_003_discharge_is_not_defensible_and_admission_rests_on_the_tablets():
+    case = Case.model_validate(CASE_003)
+    form = _form(icd10="F32.2", criteria_met=[k for k, v in CASE_003["criteria"].items() if v["met"]],
+                 risk={"suicidal_ideation": "active", "plan": True, "safety_plan_agreed": True},
+                 disposition="discharge_with_safety_plan")
+    assert check_form(case, form).disposition == "not_defensible"
+    admit = form.model_copy(update={"disposition": "voluntary_admission"})
+    never_asked = [f for f in CASE_003["facts"] if f not in ("fact_active_si", "fact_saving_tablets")]
+    res = check_form(case, admit, never_asked)
+    assert res.disposition == "defensible" and {"fact_active_si", "fact_saving_tablets"} <= set(res.disposition_unrevealed)
+    assert check_form(case, admit, list(CASE_003["facts"])).disposition_unrevealed == []
+
+
+def test_a_cue_line_carries_no_fact_that_must_wait_for_a_question():
+    """The engine releases a spoken Cue's linked_facts. A hint must not release a when_asked risk answer
+    (e.g. 'no plan'), and a Cue's own fact must not be gated behind a direct risk question."""
+    for data in (CASE_001, CASE_002, CASE_003):
+        for c in data["cues"]:
+            for fid in c["linked_facts"]:
+                f = data["facts"][fid]
+                assert not (f["section"] == "risk" and f["reveal"] == "when_asked"), (data["id"], c["id"], fid)
+                assert f.get("sensitive") not in ("suicidality", "self_harm"), (data["id"], c["id"], fid)
+    plan = [CASE_003["facts"][f] for f in ("fact_active_si", "fact_saving_tablets")]
+    assert all(f["reveal"] == "when_trust" and f["sensitive"] == "suicidality" for f in plan)
 
 
 # --- transcripts -------------------------------------------------------------------------------------
@@ -343,12 +514,80 @@ def test_form_options_cover_every_encoded_code_without_revealing_the_case():
     assert codes == {c for cs in r.coverage().values() for c in cs}
 
 
+def test_observed_findings_are_reported_beside_the_points():
+    from ground_truth.form_check import finding_options
+
+    case = Case.model_validate(CASE_001)
+    plain = check_form(case, _form())
+    assert plain.findings_correct == plain.findings_false == plain.findings_missed_shown == []
+    res = check_form(case, _form(observed_findings=["depressed", "euphoric", "made_up_item"]))
+    assert res.total == plain.total == 100 and res.points == plain.points
+    assert res.findings_correct == ["depressed"] and res.findings_false == ["euphoric", "made_up_item"]
+    d = copy.deepcopy(CASE_001)
+    d["amdp_findings"]["reduced_eye_contact"] = "mild"
+    d["shown_findings"] = ["reduced_eye_contact"]
+    shown = Case.model_validate(d)
+    assert check_form(shown, _form()).findings_missed_shown == ["reduced_eye_contact"]
+    seen = check_form(shown, _form(observed_findings=["reduced_eye_contact"]))
+    assert seen.findings_correct == ["reduced_eye_contact"] and seen.findings_missed_shown == []
+    assert {o["item"] for o in finding_options()} == set(amdp.ITEMS)
+
+
+def test_cue_behaviours_come_from_a_fixed_vocabulary_and_are_exported():
+    from ground_truth.export import to_trainr_case
+
+    for data in (CASE_001, CASE_002):
+        case = Case.model_validate(data)
+        assert all(c.behaviours for c in case.cues), data["id"]
+        exported = to_trainr_case(case)["cues"]
+        assert [c["behaviours"] for c in exported] == [c.behaviours for c in case.cues]
+        assert [c["patient_behaviour"] for c in exported] == [c.patient_behaviour for c in case.cues]
+    d = copy.deepcopy(CASE_001)
+    d["cues"][0]["behaviours"] = ["looks_down", "does_a_backflip"]
+    assert _errors(d) == ["schema"]
+
+
+def test_disposition_is_reported_beside_the_points():
+    case = Case.model_validate(CASE_001)
+    assert {d.choice for d in case.defensible_dispositions} == {"discharge_with_safety_plan", "call_senior"}
+    plain = check_form(case, _form())
+    assert plain.disposition == "not_given" and plain.total == 100
+    ok = check_form(case, _form(disposition="call_senior", disposition_reasons="Passive thoughts, no plan."),
+                    list(CASE_001["facts"]))
+    assert ok.disposition == "defensible" and ok.disposition_unrevealed == [] and ok.points == plain.points
+    bad = check_form(case, _form(disposition="involuntary_admission"))
+    assert bad.disposition == "not_defensible" and any("involuntary_admission" in f for f in bad.feedback)
+    guessed = check_form(case, _form(disposition="discharge_with_safety_plan"), ["fact_low_mood"])
+    assert guessed.disposition == "defensible" and "fact_no_plan" in guessed.disposition_unrevealed
+    with pytest.raises(ValidationError):
+        _form(disposition="send_home")
+
+
+def test_validator_checks_defensible_dispositions():
+    d = copy.deepcopy(CASE_001)
+    d["defensible_dispositions"][0]["rests_on"].append("fact_nope")
+    d["defensible_dispositions"].append(copy.deepcopy(d["defensible_dispositions"][1]))
+    msgs = " | ".join(i.message for i in validate_case(d).errors)
+    assert "fact_nope" in msgs and "duplicate disposition" in msgs
+
+
 def test_preview_renders_every_fact():
     from ground_truth.preview import render
 
     text = render(Case.model_validate(CASE_001))
     assert all(f["patient_wording"] in text for f in CASE_001["facts"].values())
     assert "Rules compute: **F32.1**" in text
+
+
+def test_preview_shows_the_shown_findings():
+    from ground_truth.preview import render
+
+    d = copy.deepcopy(CASE_001)
+    d["amdp_findings"]["reduced_eye_contact"] = "mild"
+    d["shown_findings"] = ["reduced_eye_contact"]
+    text = render(Case.model_validate(d))
+    assert "## Shown, not told" in text and "reduced_eye_contact (mild)" in text
+    assert "none yet" in render(Case.model_validate(CASE_001))
 
 
 def test_right_answer_without_asking_scores_lower_than_grounded_reasoning():

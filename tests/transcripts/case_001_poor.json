@@ -57,7 +57,7 @@
     },
     {
       "speaker": "patient",
-      "text": "A few beers, to help me sleep."
+      "text": "No drugs. Just a few beers, to help me sleep."
     },
     {
       "speaker": "student",
@@ -163,6 +163,7 @@
       "fact_guilt",
       "fact_withdrawal",
       "fact_alcohol",
+      "fact_no_drugs",
       "fact_no_psych_history"
     ],
     "cues": {

@@ -32,6 +32,7 @@ def render(case: Case) -> str:
     out = [
         f"# {case.id}: {case.title}",
         f"*{'Reviewed by a mentor' if case.reviewed_by_mentor else 'NOT yet reviewed by a mentor'} · version {case.version}*",
+        *([f"*Second personality: same clinical content as {case.same_case_as}*"] if case.same_case_as else []),
         "",
         f"**Referral:** {case.referral_note}  ",
         f"**Setting:** {case.setting}",
@@ -55,10 +56,14 @@ def render(case: Case) -> str:
             out.append(f"  _{'; '.join(tags)}: {f.reveal_condition}_  ")
             extra = supports.get(fid, []) + [f"AMDP {a}" for a in f.amdp]
             out.append(f"  `{fid}` {f.text}" + (f"  → {', '.join(extra)}" if extra else ""))
+    out += ["", "## Shown, not told",
+            "_Findings the Patient shows in voice and manner; the Student has to observe them._"]
+    out += [f"- {item} ({case.amdp_findings.get(item, 'NOT IN amdp_findings')})" for item in case.shown_findings] or ["- none yet"]
     out += ["", "## Cues (planted moments)"]
     for c in case.cues:
         out.append(f"- **{c.id} ({c.type}{', ' + c.emotion if c.emotion else ''})**: \"{c.patient_line}\""
-                   + (f" *({c.patient_behaviour})*" if c.patient_behaviour else ""))
+                   + (f" *({c.patient_behaviour})*" if c.patient_behaviour else "")
+                   + (f" `{' '.join(c.behaviours)}`" if c.behaviours else ""))
         out.append(f"  - when: {c.trigger}")
         out.append(f"  - good response: {'; '.join(c.expected)} (NURSE: {', '.join(c.nurse) or '-'})")
         if c.pitfalls:
@@ -79,6 +84,9 @@ def render(case: Case) -> str:
     out += ["", "**Differentials:**"]
     out += [f"- {d.code} {d.label}: ask \"{'; '.join(d.discriminating_questions)}\" → ruled out by {', '.join(d.ruled_out_by) or '-'}"
             for d in dx.differentials]
+    out += ["", "## Defensible dispositions"]
+    out += [f"- **{d.choice}**: {d.why} (rests on {', '.join(d.rests_on)})" for d in case.defensible_dispositions] \
+        or ["- not listed (the disposition is not judged)"]
     e = case.explanation
     out += ["", "## Closing explanation",
             f"- **Patient thinks:** {e.patient_ideas}", f"- **Patient fears:** {e.patient_concerns}",

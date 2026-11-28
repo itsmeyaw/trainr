@@ -33,6 +33,13 @@ Reveal = Literal["spontaneous", "when_asked", "when_trust"]
 Severity = Literal["absent", "mild", "moderate", "severe"]
 CueType = Literal["emotional", "risk", "concern"]  # same values the trainr scorer reads from case.yaml
 Emotion = Literal["sadness", "crying", "silence", "shame", "anger", "anxiety", "irritability", "suspicion"]
+# Non-verbal behaviour on a Cue, for the voice and the avatar. A starting vocabulary, for those tracks to extend.
+Behaviour = Literal[
+    "looks_down", "looks_away", "avoids_eye_contact", "long_pause", "voice_drops", "flat_voice", "sharp_tone",
+    "sighs", "crying", "laughs", "arms_crossed", "leans_back", "fidgets", "changes_topic", "speaks_fast", "talks_over",
+]
+# The disposition decision after the interview (docs/psychiatry-priorities.md, item 1).
+Disposition = Literal["discharge_with_safety_plan", "voluntary_admission", "involuntary_admission", "call_senior"]
 Nurse = Literal["name", "understand", "respect", "support", "explore"]
 Priority = Literal["essential", "important", "optional"]
 SensitiveTopic = Literal["suicidality", "self_harm", "substance", "sexuality", "violence", "abuse"]
@@ -87,6 +94,8 @@ class Cue(_Model):
     trigger: str = Field(description="When the patient raises it.")
     patient_line: str
     patient_behaviour: str | None = Field(default=None, description="Non-verbal part, e.g. 'starts crying, long silence'.")
+    behaviours: list[Behaviour] = Field(default_factory=list, description="The non-verbal part from a fixed "
+                                        "vocabulary, for the voice and the avatar. patient_behaviour stays as free text.")
     expected: list[str] = Field(min_length=1, description="What a good student does next.")
     nurse: list[Nurse] = Field(default_factory=list, description="NURSE elements a good response would use.")
     pitfalls: list[str] = Field(default_factory=list, description="Typical wrong reactions, e.g. premature advice.")
@@ -115,6 +124,15 @@ class Risk(_Model):
     evidence: list[str] = Field(default_factory=list, description="Fact ids (section 'risk').")
 
 
+class DefensibleDisposition(_Model):
+    """A disposition that is defensible for this case, and the facts it rests on. Choices not listed are not
+    defensible. Several can be defensible: the form check judges the reasoning, not one right answer."""
+
+    choice: Disposition
+    rests_on: list[str] = Field(min_length=1, description="Fact ids the decision rests on.")
+    why: str = Field(description="Why it is defensible, in clinical terms, for the mentor and the feedback.")
+
+
 class Explanation(_Model):
     """What the closing explanation should achieve (competency 7)."""
 
@@ -129,6 +147,10 @@ class Explanation(_Model):
 
 class Case(_Model):
     id: str = Field(pattern=r"^case_\d{3}$")
+    same_case_as: str | None = Field(
+        default=None, pattern=r"^case_\d{3}$",
+        description="Another personality for the clinical content of this case file. The validator checks that "
+                    "diagnosis, criteria, course, risk, findings and every fact's clinical text are the same.")
     version: int = Field(ge=1)
     reviewed_by_mentor: bool = False
     title: str
@@ -145,7 +167,13 @@ class Case(_Model):
     must_cover: list[MustCover] = Field(default_factory=list)
     risk: Risk
     explanation: Explanation
+    defensible_dispositions: list[DefensibleDisposition] = Field(
+        default_factory=list, description="Disposition decisions that are defensible here. Empty: not judged.")
     amdp_findings: dict[str, Severity] = Field(default_factory=dict)
+    shown_findings: list[str] = Field(
+        default_factory=list,
+        description="Items of amdp_findings the Patient shows rather than tells (e.g. slowed speech, little eye "
+                    "contact). The voice and the avatar are computed from it; such a finding needs no fact.")
     terms: list[str] = Field(default_factory=list, description="Domain words for the speech-recognition vocabulary.")
 
 
@@ -182,6 +210,12 @@ class DiagnosisForm(_Model):
     risk: FormRisk
     next_step: str
     reasoning: str = Field(default="", description="Free text: why this diagnosis, what spoke against the differentials.")
+    disposition: Disposition | None = Field(default=None, description="The disposition decision. next_step "
+                                                                      "stays as free text.")
+    disposition_reasons: str = Field(default="", description="Free text: why this disposition.")
+    observed_findings: list[str] = Field(
+        default_factory=list, description="AMDP item names the student observed or found in the interview "
+                                          "(options: form_check.finding_options()). Reported beside the points.")
 
 
 # --------------------------------------------------------------------------------------------------

@@ -271,6 +271,106 @@ DEPRESSIVE_EPISODE = DisorderRule(
 )
 
 # --------------------------------------------------------------------------------------------------
+# F30.1-2 / F31.1-2  Manic episode (single or bipolar). Criteria from memory of DCR-10: UNVERIFIED.
+# --------------------------------------------------------------------------------------------------
+
+_MANIA_MOOD = (
+    C("F30_mood_elevated", "Elevated or expansive mood, clearly abnormal for the person", "mood",
+      (Q("Have you been feeling unusually happy or on top of the world lately?"),
+       Q("Do the people close to you say you have not been your usual self?")),
+      ("euphoria", "euphoric", "elevated mood", "expansive mood", "mania")),
+    C("F30_mood_irritable", "Irritable mood, clearly abnormal for the person", "mood",
+      (Q("Have you been getting annoyed or snapping at people more easily than usual?"),),
+      ("irritability", "irritable mood", "dysphoric")),
+)
+
+_MANIA_SIGNS = (
+    C("F30_sign_activity", "Increased activity or physical restlessness", "sign",
+      (Q("Have you been much busier or more on the go than usual?"), Q("Do you find it hard to sit still?")),
+      ("psychomotor agitation", "hyperactivity")),
+    C("F30_sign_talkative", "More talkative, pressure to keep talking", "sign",
+      (Q("Have people told you that you talk a lot more than usual, or that it is hard to get a word in?"),),
+      ("pressured speech", "pressure of speech", "logorrhoea")),
+    C("F30_sign_racing_thoughts", "Flight of ideas or racing thoughts", "sign",
+      (Q("Do your thoughts go so fast that it is hard to keep up with them?"),
+       Q("Do you jump from one topic to the next?")),
+      ("flight of ideas", "racing thoughts", "tachypsychia")),
+    C("F30_sign_disinhibition", "Loss of normal social inhibitions", "sign",
+      (Q("Have you done or said things you normally would not, things that surprised people around you?"),),
+      ("disinhibition", "disinhibited")),
+    C("F30_sign_less_sleep", "Decreased need for sleep", "sign",
+      (Q("How much sleep have you been getting, and do you still feel rested?"),
+       Q("Have you needed much less sleep than usual and still felt full of energy?")),
+      ("decreased need for sleep", "hyposomnia")),
+    C("F30_sign_grandiosity", "Inflated self-esteem or grandiosity", "sign",
+      (Q("Have you felt that you have special talents or plans that others don't see yet?"),
+       Q("How do you rate yourself compared to other people at the moment?")),
+      ("grandiosity", "grandiose", "inflated self-esteem")),
+    C("F30_sign_distractibility", "Distractibility or constant changes in activity or plans", "sign",
+      (Q("Do you start lots of things at once and find it hard to finish them?"),
+       Q("Does every little thing around you pull your attention away?")),
+      ("distractibility", "distractible")),
+    C("F30_sign_reckless", "Reckless behaviour whose risks the person does not see, e.g. spending sprees", "sign",
+      (Q("Have you spent more money than you can afford, or taken risks you normally wouldn't?"),),
+      ("reckless behaviour", "spending spree")),
+    C("F30_sign_sexual_energy", "Marked sexual energy or sexual indiscretions", "sign",
+      (Q("Some people in this state notice changes in their interest in sex. Has that been different for you?"),),
+      ("hypersexuality", "sexual indiscretion", "libido")),
+)
+
+_MANIA_PSYCHOTIC = (
+    C("F30_psychotic_symptoms", "Delusions or hallucinations (other than those typical of schizophrenia)", "psychotic",
+      (Q("Have you been sure of things that other people don't believe, for example about who you are or what "
+         "you can do?"),
+       Q("Have you heard or seen things that other people couldn't?")),
+      ("delusion", "hallucination", "psychotic", "psychosis")),
+)
+
+_MANIA_MOOD_IDS, _MANIA_SIGN_IDS = _ids(_MANIA_MOOD), _ids(_MANIA_SIGNS)
+# Three signs with an elevated mood, four if the mood is only irritable.
+_MANIA = AnyOf((AllOf((all_of("F30_mood_elevated"), AtLeast(3, _MANIA_SIGN_IDS))),
+                AllOf((all_of("F30_mood_irritable"), AtLeast(4, _MANIA_SIGN_IDS)))))
+
+_MANIA_CODES = {  # course kind -> level -> code
+    "single": {"psychotic": "F30.2", "without_psychotic": "F30.1"},
+    "bipolar": {"psychotic": "F31.2", "without_psychotic": "F31.1"},
+}
+
+
+def _code_manic(level: str, course: Course) -> str:
+    # Any earlier affective episode (manic, hypomanic or depressive) makes it bipolar.
+    bipolar = course.past_manic_or_hypomanic_episode or course.past_depressive_episodes > 0
+    return _MANIA_CODES["bipolar" if bipolar else "single"][level]
+
+
+MANIC_EPISODE = DisorderRule(
+    id="manic_episode",
+    label="Manic episode (single or bipolar)",
+    criteria=_MANIA_MOOD + _MANIA_SIGNS + _MANIA_PSYCHOTIC,
+    levels=(
+        Level("psychotic", AllOf((_MANIA, all_of("F30_psychotic_symptoms")))),
+        Level("without_psychotic", _MANIA),
+    ),
+    coding=_code_manic,
+    codes=frozenset(c for by_level in _MANIA_CODES.values() for c in by_level.values()),
+    min_duration_weeks=1,
+    course_questions={
+        "past_manic_or_hypomanic_episode": (
+            Q("Has there been a time before when you felt like this, so full of energy that others worried?"),),
+        "past_depressive_episodes": (
+            Q("Have there been times in your life when you felt very low for weeks?"),
+            Q("Was there a time when you lost interest in everything for a while?")),
+        "duration_weeks": (Q("When did this start?"), Q("How long have you been feeling like this?")),
+    },
+    notes="UNVERIFIED: criteria written from memory of the ICD-10 research criteria (DCR-10), not checked against "
+          "the text; a mentor must confirm them, the threshold of 3 signs (4 if the mood is only irritable), the "
+          "one-week minimum and the lay questions. Any earlier affective episode makes it F31.1/F31.2. Not encoded: "
+          "hypomania (F30.0, four days; needs a rule of its own because the minimum duration is one value per rule); "
+          "the exception for a shorter episode that leads to admission; mood-congruent vs. incongruent psychotic "
+          "symptoms; mixed episodes (F31.6); organic or substance exclusion.",
+)
+
+# --------------------------------------------------------------------------------------------------
 # F10.2 / F10.1  Alcohol: dependence syndrome / harmful use
 # --------------------------------------------------------------------------------------------------
 
@@ -535,7 +635,7 @@ SCHIZOPHRENIA = DisorderRule(
 # --------------------------------------------------------------------------------------------------
 
 RULES: dict[str, DisorderRule] = {
-    r.id: r for r in (DEPRESSIVE_EPISODE, ALCOHOL, PANIC_DISORDER, GAD, PTSD, ADJUSTMENT, SCHIZOPHRENIA)
+    r.id: r for r in (DEPRESSIVE_EPISODE, MANIC_EPISODE, ALCOHOL, PANIC_DISORDER, GAD, PTSD, ADJUSTMENT, SCHIZOPHRENIA)
 }
 
 

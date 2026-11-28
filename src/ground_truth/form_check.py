@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from ground_truth import amdp
 from ground_truth.icd10_rules import RULES, evaluate, rule_for_code
 from ground_truth.schema import Case, DiagnosisForm
 
@@ -28,6 +29,9 @@ DIAGNOSIS_CREDIT = {"correct": 1.0, "wrong_severity": 0.6, "wrong_course": 0.4, 
 CODE_LABELS = {
     "F10.1": "Alcohol: harmful use", "F10.2": "Alcohol: dependence syndrome",
     "F20.0": "Paranoid schizophrenia", "F20.9": "Schizophrenia, unspecified",
+    "F30.1": "Mania without psychotic symptoms", "F30.2": "Mania with psychotic symptoms",
+    "F31.1": "Bipolar disorder, current episode manic without psychotic symptoms",
+    "F31.2": "Bipolar disorder, current episode manic with psychotic symptoms",
     "F31.3": "Bipolar disorder, current episode mild or moderate depression",
     "F31.4": "Bipolar disorder, current episode severe depression without psychotic symptoms",
     "F32.0": "Mild depressive episode", "F32.1": "Moderate depressive episode",
@@ -53,6 +57,11 @@ def form_options() -> list[dict]:
     return out
 
 
+def finding_options() -> list[dict]:
+    """Every AMDP item for the form's 'observed findings' list. All items, so the list gives nothing away."""
+    return [{"item": name, "domain": domain, "definition": text} for name, (domain, text) in amdp.ITEMS.items()]
+
+
 @dataclass
 class FormResult:
     diagnosis: str  # correct / wrong_severity / wrong_course / wrong
@@ -65,6 +74,13 @@ class FormResult:
     criteria_guessed: list[str] = field(default_factory=list)  # correct, but nothing in the conversation showed it
     differentials_unasked: list[str] = field(default_factory=list)  # excluded without asking
     feedback: list[str] = field(default_factory=list)
+    # Observed findings: reported beside the points, not part of them (their points are not decided).
+    findings_correct: list[str] = field(default_factory=list)  # observed and present in the case
+    findings_false: list[str] = field(default_factory=list)  # observed, but absent, not in the case, or unknown
+    findings_missed_shown: list[str] = field(default_factory=list)  # shown by the patient, not observed
+    # Disposition decision: reported beside the points, not part of them (its points are not decided, 2.12 f).
+    disposition: str = "not_given"  # defensible / not_defensible / not_given
+    disposition_unrevealed: list[str] = field(default_factory=list)  # facts it rests on that never came up
 
 
 def _diagnosis_outcome(truth: str, given: str) -> str:
@@ -159,5 +175,29 @@ def check_form(case: Case, form: DiagnosisForm, revealed_facts: Iterable[str] | 
         "differentials": round(POINTS["differentials"] * diff_share, 1),
         "risk": risk_pts,
     }
+    present = {item for item, sev in case.amdp_findings.items() if sev != "absent"}
+    observed = list(dict.fromkeys(form.observed_findings))
+    f_correct = [x for x in observed if x in present]
+    f_false = [x for x in observed if x not in present]
+    f_missed = [x for x in case.shown_findings if x not in observed]
+    for x in f_false:
+        fb.append(f"Observed finding not present in this patient: {x}.")
+    for x in f_missed:
+        fb.append(f"The patient showed '{x}' ({amdp.ITEMS.get(x, ('', 'not an AMDP item'))[1]}), but you did not record it.")
+    disp, unrevealed = "not_given", []
+    options = {d.choice: d for d in case.defensible_dispositions}
+    if form.disposition is not None:
+        if form.disposition in options:
+            disp = "defensible"
+            unrevealed = [f for f in options[form.disposition].rests_on if revealed is not None and f not in revealed]
+            if unrevealed:
+                fb.append(f"Disposition '{form.disposition}' is defensible, but it rests on things that never came "
+                          f"up in the conversation: " + "; ".join(case.facts[f].text for f in unrevealed))
+        else:
+            disp = "not_defensible"
+            alt = ", ".join(options) or "none listed"
+            fb.append(f"Disposition '{form.disposition}' is hard to defend for this patient. Defensible: {alt}.")
+    elif options:
+        fb.append("You did not state a disposition decision.")
     return FormResult(outcome, points, round(sum(points.values())), correct, missed, false, consistent,
-                      guessed, [d.code for d in unasked], fb)
+                      guessed, [d.code for d in unasked], fb, f_correct, f_false, f_missed, disp, unrevealed)

@@ -127,6 +127,32 @@
           "description": "Non-verbal part, e.g. 'starts crying, long silence'.",
           "title": "Patient Behaviour"
         },
+        "behaviours": {
+          "description": "The non-verbal part from a fixed vocabulary, for the voice and the avatar. patient_behaviour stays as free text.",
+          "items": {
+            "enum": [
+              "looks_down",
+              "looks_away",
+              "avoids_eye_contact",
+              "long_pause",
+              "voice_drops",
+              "flat_voice",
+              "sharp_tone",
+              "sighs",
+              "crying",
+              "laughs",
+              "arms_crossed",
+              "leans_back",
+              "fidgets",
+              "changes_topic",
+              "speaks_fast",
+              "talks_over"
+            ],
+            "type": "string"
+          },
+          "title": "Behaviours",
+          "type": "array"
+        },
         "expected": {
           "description": "What a good student does next.",
           "items": {
@@ -175,6 +201,43 @@
         "expected"
       ],
       "title": "Cue",
+      "type": "object"
+    },
+    "DefensibleDisposition": {
+      "additionalProperties": false,
+      "description": "A disposition that is defensible for this case, and the facts it rests on. Choices not listed are not\ndefensible. Several can be defensible: the form check judges the reasoning, not one right answer.",
+      "properties": {
+        "choice": {
+          "enum": [
+            "discharge_with_safety_plan",
+            "voluntary_admission",
+            "involuntary_admission",
+            "call_senior"
+          ],
+          "title": "Choice",
+          "type": "string"
+        },
+        "rests_on": {
+          "description": "Fact ids the decision rests on.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Rests On",
+          "type": "array"
+        },
+        "why": {
+          "description": "Why it is defensible, in clinical terms, for the mentor and the feedback.",
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "choice",
+        "rests_on",
+        "why"
+      ],
+      "title": "DefensibleDisposition",
       "type": "object"
     },
     "Diagnosis": {
@@ -585,6 +648,20 @@
       "title": "Id",
       "type": "string"
     },
+    "same_case_as": {
+      "anyOf": [
+        {
+          "pattern": "^case_\\d{3}$",
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Another personality for the clinical content of this case file. The validator checks that diagnosis, criteria, course, risk, findings and every fact's clinical text are the same.",
+      "title": "Same Case As"
+    },
     "version": {
       "minimum": 1,
       "title": "Version",
@@ -664,6 +741,14 @@
     "explanation": {
       "$ref": "#/$defs/Explanation"
     },
+    "defensible_dispositions": {
+      "description": "Disposition decisions that are defensible here. Empty: not judged.",
+      "items": {
+        "$ref": "#/$defs/DefensibleDisposition"
+      },
+      "title": "Defensible Dispositions",
+      "type": "array"
+    },
     "amdp_findings": {
       "additionalProperties": {
         "enum": [
@@ -676,6 +761,14 @@
       },
       "title": "Amdp Findings",
       "type": "object"
+    },
+    "shown_findings": {
+      "description": "Items of amdp_findings the Patient shows rather than tells (e.g. slowed speech, little eye contact). The voice and the avatar are computed from it; such a finding needs no fact.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Shown Findings",
+      "type": "array"
     },
     "terms": {
       "description": "Domain words for the speech-recognition vocabulary.",
