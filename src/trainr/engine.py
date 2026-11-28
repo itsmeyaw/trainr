@@ -220,7 +220,7 @@ def _bedrock(system: str, user: str, schema: dict | None, model: str, temperatur
 
     kw: dict = {"modelId": model, "system": [{"text": system}],
                 "messages": [{"role": "user", "content": [{"text": user}]}],
-                "inferenceConfig": {"maxTokens": 800, "temperature": temperature}}
+                "inferenceConfig": {"maxTokens": 800}}  # current Claude models reject sampling parameters
     if schema:
         kw["outputConfig"] = {"textFormat": {"type": "json_schema",
                                              "structure": {"jsonSchema": {"schema": json.dumps(schema), "name": "out"}}}}
