@@ -120,6 +120,12 @@ class State:
     def to_dict(self) -> dict:
         return {k: sorted(v) if isinstance(v, set) else v for k, v in asdict(self).items()}
 
+    @classmethod
+    def from_dict(cls, d: dict) -> State:
+        """The inverse of to_dict: a Drill starts the patient from a stored state."""
+        return cls(**{k: set(v) if k in ("asked", "unlocked", "revealed") else list(v) if k == "cues" else v
+                      for k, v in d.items()})
+
 
 @dataclass
 class Guidance:

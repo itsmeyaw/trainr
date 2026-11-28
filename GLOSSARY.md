@@ -92,6 +92,14 @@ _Avoid_: encounter, call, station
 The record of one **Interview**: the **Recording**, the **Patient log**, the screen layout with **Calibration**, the **Case**, and for a **Scripted session** its **Labels**.
 _Avoid_: sample, run
 
+**Moment**:
+One reply of the **Patient** in an **Interview** whose note is submitted that carried a **Cue** and said its line; a **Drill** goes back to it.
+_Avoid_: checkpoint, timestamp
+
+**Drill**:
+A two-minute retry of one **Moment**, with the **Patient** in the same state; a **Session** of its own, child of the **Interview**'s, never graded (docs/adr/0010).
+_Avoid_: rewind, replay (the replay is how the state is rebuilt), retake
+
 **Recording**:
 The media of a **Session** captured on the **Student**'s side of the call: their camera and microphone, and the **Patient** as they heard it.
 _Avoid_: video (it includes audio), egress, capture

@@ -17,6 +17,7 @@ Run: python -m livekit.agents start trainr_agent/main.py
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import json
 import logging
@@ -136,15 +137,20 @@ class Patient(Agent):
     voice_plan: voice.Plan | None = None  # the findings' voice tags (trainr_agent/voice.py); None keeps today's voice
     sounds: fillers.Fillers | None = None  # a breath or "well..." when a turn is confirmed (fillers.py), set by entrypoint
     replies = 0
+    drill: asyncio.Task | None = None  # a Drill's opening line and time limit (entrypoint)
 
-    def __init__(self, case: dict, post) -> None:
+    def __init__(self, case: dict, post, resume: dict | None = None) -> None:
         self.case, self.post = case, post
-        self.state = controller.State(difficulty=DIFFICULTY)
+        self.state = controller.State.from_dict(resume["state"]) if resume else controller.State(difficulty=DIFFICULTY)
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
         self.cut: str | None = None  # what they heard of it, when they cut it off
-        self.last_patient = ""
-        self.committed: tuple[str, controller.Guidance, dict] | None = None
+        self.last_patient = resume["opening"] if resume else ""  # the Decisions prompt quotes it
+        # a Drill's opening line is posted with the cue and the facts it carried the first time
+        self.committed: tuple[str | None, controller.Guidance, dict] | None = (
+            (None, controller.Guidance("", resume["cue"], resume["revealed"]), {}) if resume else None)
+        if resume:
+            self.replies = resume["replies"]  # keeps the rhythm of the voice tags
         self.words = Preflight()  # the student's words this turn
         self.clips: dict[str, list[rtc.AudioFrame]] = {}  # onset tag → cached frames in the case voice
         self.stopped_at: float | None = None  # when VAD last ended the student's speech
@@ -163,7 +169,10 @@ class Patient(Agent):
         self._lang = LanguageCode("en")
         self.cue_tags = voice.cue_tags(case)  # Cue id -> the tag opening the reply that carries it (trainr_agent/voice.py)
         self.reply_tag: str | None = None  # the Cue tag of the reply llm_node is generating
-        super().__init__(instructions=controller.instructions(case, self.state))
+        history = llm.ChatContext.empty()
+        for role, text in (resume or {}).get("history", []):  # a Drill (server/trainr_server/drills.py): the patient
+            history.add_message(role=role, content=text)  # as it was at one Moment of an earlier Interview
+        super().__init__(instructions=controller.instructions(case, self.state), chat_ctx=history)
 
     async def _decide(self, key: str, text: str) -> dict:
         t0 = time.perf_counter()
@@ -424,7 +433,8 @@ async def entrypoint(ctx: JobContext) -> None:
         pending.add(t)
         t.add_done_callback(pending.discard)
 
-    patient = Patient(case, post)
+    resume = meta.get("resume")
+    patient = Patient(case, post, resume)
     patient.sounds = sounds = fillers.load(meta["case_id"])  # None unless PATIENT_FILLERS=1 and the case has clips
     bedrock = _OneClient(REGION)
     pg = pregen.of(patient, lambda: _llm(bedrock))  # None unless PATIENT_PREGEN=1
@@ -553,6 +563,17 @@ async def entrypoint(ctx: JobContext) -> None:
         except Exception as e:  # the page shows a portrait when no video arrives
             log.warning("avatar failed, continuing with voice only: %r", e)
     await session.start(agent=patient, room=ctx.room)
+    if resume:
+        async def _drill() -> None:
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(patient.begun.wait(), 60)  # "begin": the page can play the patient
+                # said in full: speech before its end would step the state, or count as talking over a known line
+                await session.say(resume["opening"], allow_interruptions=False)
+                await asyncio.sleep(resume["max_seconds"] + 30)  # the page ends a Drill; this ends a forgotten one
+            await ctx.delete_room()
+            ctx.shutdown(reason="drill over")
+
+        patient.drill = asyncio.create_task(_drill())  # a task: a running entrypoint would delay shutdown by 15 s
 
     def _played(e) -> None:
         starts.append(e.created_at)
