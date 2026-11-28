@@ -26,7 +26,7 @@ from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, silero, simli
 from openai import AsyncOpenAI
 
-from trainr_agent import controller
+from trainr_agent import controller, voice
 
 log = logging.getLogger("trainr.agent")
 CASES = Path(__file__).resolve().parents[2] / "scenarios" / "cases"
@@ -48,6 +48,9 @@ server = AgentServer(setup_fnc=setup, num_idle_processes=1)  # each warm process
 
 
 class Patient(Agent):
+    voice_plan: voice.Plan | None = None  # the findings' voice tags (trainr_agent/voice.py); None keeps today's voice
+    replies = 0
+
     def __init__(self, case: dict, post) -> None:
         self.case, self.post = case, post
         self.state = controller.State()
@@ -115,6 +118,13 @@ class Patient(Agent):
         async for chunk in Agent.default.llm_node(self, ctx, tools, model_settings):
             yield chunk
 
+    async def tts_node(self, text, model_settings):
+        """The reply as the TTS hears it: only the voice tags the case's findings allow (trainr_agent/voice.py)."""
+        shaped = voice.shape_stream(text, self.voice_plan, self.replies)
+        self.replies += 1
+        async for frame in Agent.default.tts_node(self, shaped, model_settings):
+            yield frame
+
 
 def _llm() -> aws.LLM:
     thinking = {"type": "disabled"} if "haiku" in REPLY_MODEL else {"type": "between_tools"}  # Sonnet 5.5 rejects "disabled"
@@ -154,8 +164,9 @@ async def entrypoint(ctx: JobContext) -> None:
         t.add_done_callback(pending.discard)
 
     patient = Patient(case, post)
-    voice = case["patient_agent"]["voice_id"]
-    tts = elevenlabs.TTS(voice_id=voice, model=TTS_MODEL, api_key=os.environ["ELEVENLABS_API_KEY"])
+    voice_id = case["patient_agent"]["voice_id"]
+    patient.voice_plan = voice.plan(case)
+    tts = elevenlabs.TTS(voice_id=voice_id, model=TTS_MODEL, api_key=os.environ["ELEVENLABS_API_KEY"])
     session = AgentSession(
         stt=elevenlabs.STT(model="scribe_v2_realtime", api_key=os.environ["ELEVENLABS_API_KEY"], language_code="en",
                            tag_audio_events=False, keyterms=KEYTERMS),
@@ -215,7 +226,7 @@ async def entrypoint(ctx: JobContext) -> None:
     ctx.add_shutdown_callback(_close)
     await ctx.connect()
     tts.prewarm()
-    warm = [asyncio.create_task(_warm_voice(http, voice)), patient.labels("Hello.")]
+    warm = [asyncio.create_task(_warm_voice(http, voice_id)), patient.labels("Hello.")]
     face = os.environ.get("SIMLI_FACE_ID") or case["patient_agent"].get("avatar_face_id")
     if os.environ.get("SIMLI_API_KEY") and face:
         try:
