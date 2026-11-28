@@ -1,6 +1,6 @@
 # Live patient: where the build starts
 
-Status: written on 2026-11-28 at the end of the planning session, for whoever starts the code. No code has been written for any of this, and no working branch exists yet. The decisions are in [live-patient-direction.md](live-patient-direction.md). This note says only what to build first, where it goes in the code, and what the code already checks. Where the two notes differ, that one holds.
+Status: written on 2026-11-28 at the end of the planning session, for whoever writes the code, and revised the same day when the build was started. No code has been written for any of this, and no working branch has been pushed yet. The decisions are in [live-patient-direction.md](live-patient-direction.md). This note says in which order to build, where each change goes in the code, and what the code already checks. Where the two notes differ, that one holds.
 
 Line numbers refer to the `ground-truth` branch at `bbcdd5a`.
 
@@ -12,14 +12,25 @@ Line numbers refer to the `ground-truth` branch at `bbcdd5a`.
 | What the Student practises, and the evidence for it | `docs/psychiatry-priorities.md` and `docs/problem.md`, branch `docs/practice-gap` |
 | What each file of the case format does, and its commands | `src/ground_truth/README.md`, branch `ground-truth` |
 | Terms, and words to avoid | `GLOSSARY.md` and `docs/adr/`, branch `main` |
+| The brief, and how it is judged | `docs/challenge.md`, branch `main` |
 
 ## Where things stand
 
 - **Decided:** psychiatry; the direction that is hardest to reach by prompting alone; a few disorders; a small avatar without lip-sync; building on the `ground-truth` branch; decisions about extending that branch are ours; the practice priorities; the nine points on the case format (decisions 1–3, 7, 9, 12, 15–17).
-- **Proposed, and never confirmed in words:** direction 01, the voice Patient, as the centre (5); the live Patient as that branch's patient engine (13); findings first (14); the order of disorders (8); the avatar's signals (10).
+- **Proposed:** direction 01, the voice Patient, as the centre (5); the live Patient as that branch's patient engine (13); findings first (14); the order of disorders (8); the avatar's signals (10). None was confirmed point by point. The go-ahead to build stage 1 was given on 2026-11-28, and stage 1 rests on 5 and 13.
 - **Open:** how many practice priorities fit the weekend; which services write the Patient's words and recognise speech; the deadline; who does what; English or German.
 
-The first task below depends only on what is decided. Before building the live Patient itself, confirm direction 01 with the team.
+## Order of work
+
+The build follows the stages of the direction note (2.9). The go-ahead to start it was given on 2026-11-28.
+
+1. **Stage 1 comes first: a Patient that talks.** It is built in two steps.
+   - **The patient engine, in text.** It reads case 001, decides from what the Student says which facts the Patient may reveal, and logs their ids. It passes when the Student's side of each Script in `tests/transcripts/` is replayed and the facts revealed are those under `expected.facts_revealed`. In `case_001_missed_risk.json` and `case_001_poor.json` that leaves out `fact_passive_si`, the suicidal thoughts. This step needs no cloud service.
+   - **Voice.** Speech recognition, the engine and TTS in the kit's playback loop, as 2.9 describes.
+2. **Then stage 2,** the turn-taking controller, **and stage 3,** the findings-to-voice table and two personalities.
+3. **The changes to the case format are made alongside.** They are the row "Case content" in 2.9, and the first three are below. Stage 3 needs the list of shown findings, and a Case for mania needs the rule.
+
+What stage 1 needs to know about the kit is under "The live Patient" below.
 
 ## Rules for the work
 
@@ -32,7 +43,9 @@ The first task below depends only on what is decided. Before building the live P
 
 **Baseline, measured on 2026-11-28 at `bbcdd5a`:** `uv run pytest tests/test_ground_truth.py` gives 59 passed, and `uv run pytest` gives 71 passed. Neither needs cloud credentials. The generator without `--dry-run` and the validator's `--llm` check need AWS Bedrock.
 
-## First task: three optional additions to the case format
+## Case format: the first three additions
+
+All three are optional, so case 001 stays valid. They depend only on what is decided (2.12).
 
 ### 1. Findings that are shown, not told
 
@@ -88,7 +101,7 @@ What the existing tests require of a new rule:
 - `case.schema.json` is regenerated.
 - The work is pushed on a branch of our own.
 
-## After the first task
+## Case format: the changes after those
 
 All decided in the direction note, 2.12. Letters are the points of its table.
 
@@ -102,14 +115,14 @@ All decided in the direction note, 2.12. Letters are the points of its table.
 | g | A second depression Case with a plan and means | A new case file, starting from S1 in `docs/research/10-psychiatric-interviews.md`. Written by hand or with a model, then validated. A mentor reviews it before use |
 | h | A speaker other than the Patient, and a severity that moves during a Session | Not yet. Both wait for priority 3a or 3b |
 
-## Then: the live Patient
+## The live Patient: what stage 1 needs to know
 
 Sections 2.1, 2.2 and 2.9 of the direction note describe it. What a builder needs to know before starting:
 
 - **`kit/patient.py` is the base.** It plays a Script line by line. Audio goes out in 10 ms frames. The Student's turn ends after 0.9 s of quiet (`TurnDetector.wait_turn_end`), and playback stops once the Student has talked over it for 0.4 s. The Patient log keeps what was heard (`played_text`, `interrupted`). The page receives `speaking` and `done` on the `trainr` data topic.
 - **What the engine reads from a Case and writes to the log** is listed in 2.7. The form check takes the ids of revealed facts: `check_form(case, form, revealed_facts=...)`.
 - **Three parts need no cloud service,** so they can start before the services are settled:
-  - The reveal logic, tested by replaying `tests/transcripts/case_001_*.json`. Each transcript lists the facts the Patient should have revealed.
+  - The reveal logic, tested by replaying `tests/transcripts/case_001_*.json`. Each Script there lists the facts the Patient should have revealed.
   - The turn-taking benchmark on recorded audio (2.8).
   - The findings-to-voice table with Praat (1.7 has measurements from a prototype).
 - **The LiveKit Agents framework cannot share the kit's environment as it is** (1.7). Build on the kit's own loop, or give the framework its own environment.
