@@ -1,6 +1,6 @@
 # Live patient: what we researched and decided
 
-Status: notes and decisions from a working session on 2026-11-28, revised the same day after reading the `ground-truth` branch in full. No code was written for this. Nothing here changes an ADR; section 3 says where a point touches one.
+Status: notes and decisions from a working session on 2026-11-28. Revised twice the same day: after reading the `ground-truth` branch in full, and after the practice priorities were chosen in `docs/psychiatry-priorities.md` (2.11). No code was written for this. Nothing here changes an ADR; section 3 says where a point touches one.
 
 Each point carries one of three labels:
 
@@ -15,6 +15,8 @@ The note follows `GLOSSARY.md`. Four terms are new and would need entries if the
 - **Speech form:** how the Patient speaks, as numbers: delay before replying, rate, pitch range, loudness and words per turn.
 - **Avatar:** only the drawn figure in the Patient tile. The simulated person is still the Patient.
 
+One word is used differently from the glossary: **finding**. Here it means a mental-status finding of the Patient, as in `amdp_findings` on the `ground-truth` branch and in the priorities note. The glossary's **Finding** is a Check's Status in the Report. One of the two needs another name if this direction is adopted.
+
 Numbers in square brackets are the reference numbers of `docs/research/10-psychiatric-interviews.md`.
 
 ## Summary
@@ -26,6 +28,7 @@ Numbers in square brackets are the reference numbers of `docs/research/10-psychi
 - **Findings first.** Proposed. The branch fixes the diagnosis in code and has the story written to match. The voice should follow the same rule: code derives the speech form and the avatar's signals from the findings in the Case, so the Patient cannot show what the Case does not have (2.3).
 - **A small avatar is in.** Decided: no lip-sync, and it shows only the signals that clinical reasoning needs. Proposed: gaze, range of facial expression, amount of movement, and one momentary signal.
 - **A few disorders only.** Decided. Proposed: depression with suicide risk first, then mania, then alcohol use.
+- **What the Student practises is decided in `docs/psychiatry-priorities.md`.** In order: suicide risk assessment followed by a disposition decision, naming psychopathology, de-escalation, a confused patient on a general ward, an alliance kept over several Sessions and, as a stretch, a view of what the Student's decisions led to. Our first two disorders serve its first two priorities. Alcohol use as a Case of its own is not among them, and two things we had left out are (2.11).
 - **What the case format cannot hold yet is anything the Patient shows rather than tells.** That is the main gap between the branch and a live Patient (2.7).
 
 ## Decisions
@@ -39,13 +42,14 @@ Numbers in square brackets are the reference numbers of `docs/research/10-psychi
 | 5 | Centre: direction 01 as a full-duplex voice Patient | Proposed | Its difficulty maps onto the naturalness criterion, and trainr already owns instruments that measure sound (1.3) |
 | 6 | The Report and the diagnosis form close the demo; they are not the centre | Proposed | Feedback quality is not among the four criteria (1.1) |
 | 7 | Cover only a few disorders with high impact | Decided | Not all of psychiatry fits in a weekend |
-| 8 | Those disorders: depression with suicide risk, then mania, then alcohol use | Proposed | Each shows a different ability of the Patient (2.6) |
+| 8 | Those disorders: depression with suicide risk, then mania, then alcohol use | Proposed. The first two agree with decision 15. The third is not among its priorities | Each shows a different ability of the Patient (2.6, 2.11) |
 | 9 | An avatar without lip-sync that continuously shows only what clinical reasoning needs, limited to a few signals | Decided | Delay, and the little time there is for tuning, rule out more |
 | 10 | The avatar's signals: gaze, range of facial expression, amount of movement, one momentary signal | Proposed | These are the findings a voice cannot carry (2.5) |
 | 11 | Behaviour that needs no picture is expressed through sound and conversation rules | Proposed | Behaviour is what the Student has to practise responding to (2.4) |
 | 12 | Build on the `ground-truth` branch: its case format and its rules. Extend it; add no second format | Decided | Stated after the first version of this note. The branch already holds the facts, the Patient's wording and the reveal conditions (2.7) |
 | 13 | The live Patient is the patient engine that branch expects | Proposed | Its form check already takes the engine's log of revealed facts (2.7) |
 | 14 | Findings first: speech form and avatar signals are derived in code from the Case's findings, not set by hand for each Case | Proposed | It mirrors the branch's "diagnosis first" rule, and it keeps the voice from contradicting the Case (2.3) |
+| 15 | What the Student practises, and in which order: the priorities in `docs/psychiatry-priorities.md` | Decided | Chosen in a separate working session on the same day, from the evidence in `docs/problem.md`. This note says only what each priority asks of the live Patient (2.11) |
 
 ## 1. What we found
 
@@ -203,7 +207,7 @@ In psychiatry, rate of speech, delay before answering, intonation and silence ar
    - The Student stays silent after a Disclosure: the Patient breaks the silence itself and says more.
    - The Student lectures at length: the Patient cuts in.
 2. **Speech form from the Case.** Delay before replying, rate, pitch range, loudness and words per turn follow from the Case's findings and the Patient's personality (2.3). The TTS output is reshaped with Praat, which is already a dependency, and measured with the same code that measures the Student. Target and measured values are shown side by side.
-3. **A Patient that reacts to how the Student speaks.** This is the stretch goal. Live Events move the Patient's trust, and trust changes what it reveals. The Events are an Interruption, waiting two seconds after a Disclosure, and a voice louder than the Student's own Baseline. Webcam Events, such as a smile right after a Disclosure, come later.
+3. **A Patient that reacts to how the Student speaks.** For the first Case this is the stretch goal. For de-escalation it is the core (2.11). Live Events move the Patient's trust, and trust changes what it reveals. The Events are an Interruption, waiting two seconds after a Disclosure, and a voice louder than the Student's own Baseline. Webcam Events, such as a smile right after a Disclosure, come later.
 
 Underneath sits the patient engine that the `ground-truth` branch expects (2.7). The Report and the diagnosis form close the session.
 
@@ -311,20 +315,22 @@ How to build it:
 - **The signals come from the same table as the speech form.** The patient engine sends values such as "gaze down, expression range 0.2, movement 0.2", and the page eases toward them. The messages the kit already sends to the page can carry them.
 - **Build it apart from the voice work,** with sliders standing in for the engine.
 
-Left out: lip shapes per sound, hands and full body, clothing and skin detail, tremor and sweating. The last two come with a withdrawal Case.
+Left out: lip shapes per sound, hands and full body, clothing and skin detail, tremor and sweating. The last two come with the confused patient on a general ward, which is now a decided practice priority (2.11).
 
 Conditions:
 
 - **One person owns it.** Nobody is taken from the turn-taking controller.
 - **A checkpoint is set in advance.** If the avatar looks wrong then, fall back to the current circle or to still images. The largest risk is that it looks like a cartoon, and so less real than nothing.
 - **A mentor checks the signal values.** A wrong signal teaches the wrong thing. The values in the table are starting values.
-- **The number of signals stays at four.**
+- **A Case shows at most four signals.** Which four depends on the Case. The confused patient would swap in tremor and sweating.
 
 Effort is perhaps half a day for one person. That is a guess.
 
 ### 2.6 Which disorders
 
 Decided: a few with high impact. Proposed: these three, chosen on three tests. Missing the disorder is dangerous and practice on real patients is hard to get. Its core signs can be heard. Each one shows a different ability of the Patient.
+
+This section chooses disorders by what the Patient can show. What the Student practises was decided afterwards in `docs/psychiatry-priorities.md`, and 2.11 sets the two side by side. Where they differ, that note's order holds.
 
 | Disorder | Why the impact is high | Ability it shows | What exists |
 |---|---|---|---|
@@ -338,11 +344,12 @@ Decided: a few with high impact. Proposed: these three, chosen on three tests. M
   - Hidden bipolar disorder: a depressed Patient who had a hypomanic period two years ago and says so only when asked. On the `ground-truth` branch this is one flag in the course of the Case. It turns the diagnosis into bipolar depression, and a test already covers a Case that gets this wrong. One question changes the diagnosis and the treatment.
   - Panic: the Case, the Scripts and the rule exist. The heart tests are normal but the Patient fears a heart attack, which links to the brief's chest example.
 - **Left out for now:**
-  - Acute psychosis with hallucinations and disorganised speech. Much of it is seen, a language model tends to sound either too coherent or to ramble, and exaggeration feeds stigma. A guarded but coherent Patient, like the existing persecutory-beliefs Case, is feasible by voice and is the fourth option. The branch has a rule for schizophrenia.
-  - Delirium, catatonia and withdrawal states. Their core is seen: consciousness, posture, tremor.
+  - Acute psychosis with hallucinations and disorganised speech. Much of it is seen, a language model tends to sound either too coherent or to ramble, and exaggeration feeds stigma. A guarded but coherent Patient, like the existing persecutory-beliefs Case, is feasible by voice. We listed it as the fourth option, and priorities 2 and 4 now build on it (2.11). The branch has a rule for schizophrenia.
+  - Catatonia. Its core is seen: a fixed posture.
   - Dementia, eating disorders and personality disorders. They are hard to show in one voice interview, or they overlap with other specialties.
-- **Order:** depression first, because it has the most material and connects to scoring. Mania second, because it needs the Patient to talk over the Student, which needs the turn-taking controller. It is the hardest technically, and next to depression it makes the strongest demo. Alcohol use third: it needs no new ability, only facts and reveal conditions.
-- **Cost:** each disorder needs facts, reveal conditions, test questions and a mentor's review, perhaps half a day of content work. Mania also needs a rule, which on the branch is one rule object and its tests. Depression and mania in depth is realistic for the weekend, with alcohol use if time allows.
+- **No longer left out:** delirium and withdrawal states. We had left them out because their core is seen: consciousness, tremor, sweating. Priority 3b is a confused patient on a general ward, so they are on the list, and they need the most new work (2.11).
+- **Order:** depression first, because it has the most material and connects to scoring. Mania second, because it needs the Patient to talk over the Student, which needs the turn-taking controller. It is the hardest technically, and next to depression it makes the strongest demo. After these two the order follows the practice priorities (2.11). Alcohol use as a Case of its own is not among them. It stays a cheap option, because it needs no new ability, only facts and reveal conditions.
+- **Cost:** each disorder needs facts, reveal conditions, test questions and a mentor's review, perhaps half a day of content work. Mania also needs a rule, which on the branch is one rule object and its tests. Depression and mania in depth is what we judged realistic for the weekend. That covers priorities 1 and 2 and the speech form of priority 3a. Whether more fits is open (5).
 - **Caution on mania:** a language model easily produces talkative, jumping speech, but the facts then drift. Fix sleep, money spent and durations in the facts, and let only the flow of speech jump. A mentor must check that it is not a caricature.
 
 ### 2.7 Building on the `ground-truth` branch
@@ -404,6 +411,8 @@ With that log the branch's form check runs unchanged.
 | No rule for a manic episode | Decision 8 | One rule object and its tests |
 | No rule for a question outside the facts | This is where a model invents | The Patient says no, or "not that I know of", in role. It adds no fact. The question is logged, so the author of the Case sees it |
 
+Two of these rows have become necessary. Priority 2 has the Student name what they observed. It needs the list of shown findings, to compare the Student's observations with, and the observation step in the form. The other practice priorities open further gaps, which 2.11 lists.
+
 Three things about these changes:
 
 - **None is needed to start.** The live Patient can read case 001 as it is, render the three behaviours its Cues already describe, and log the ids of the facts it revealed. The form check then runs on a real conversation.
@@ -448,7 +457,7 @@ Three things about these changes:
 | 2 | Turn-taking controller | The five behaviours pass the scripted-Student test, and the median gap before the Patient replies is under 1 s | 4–5 h |
 | 3 | The findings-to-voice table and two personalities | The table of target against measured values is complete | 2–3 h |
 | 4 | Benchmark numbers, the mentors' listening test, a panel for the demo | There are three numbers to present | 2–3 h |
-| 5 | Stretch: the Patient reacts to the Student's behaviour | Interrupting and waiting change what is revealed | 3–4 h |
+| 5 | The Patient reacts to the Student's behaviour. A stretch for the first Case, the core of de-escalation (2.11) | Interrupting and waiting change what is revealed | 3–4 h |
 | 6 | Three rehearsals and a backup recording | | 2 h |
 | Alongside | The avatar, with one owner (2.5) | The checkpoint is passed, or the fallback is used | About half a day |
 | Alongside | Case content on the `ground-truth` branch (2.7) | Case 001 is reviewed by a mentor. A rule and a Case for mania are drafted | Not estimated |
@@ -458,6 +467,7 @@ Three things about these changes:
 - **Stage 1 needs the `ground-truth` branch.** Either that branch is merged into `main` first, or the live Patient's branch is cut from it.
 - **The gap in stage 2 is the system's own delay.** A delay the Patient acts, such as the withdrawn Jordan's 1.5–3 s, is added on purpose and reported separately.
 - **With several people,** stage 2, stage 3 and the case content can run side by side.
+- **After stage 3 the order follows the practice priorities** (decision 15). What each one needs is in 2.11.
 
 ### 2.10 The demo
 
@@ -467,10 +477,65 @@ Three minutes:
 2. A live interview. The Patient waits through a hesitation, goes on by itself when given silence after a Disclosure, withdraws when interrupted, and reveals to a direct question. A panel beside it shows the gap before each reply and the Events the Patient registered.
 3. Switch the personality and ask the same question.
 4. One slide of numbers.
-5. The closing, in half a minute: the diagnosis form checked against the Case, including what the Student concluded without asking, and then the trainr Report.
+5. The closing, in half a minute: the Student states the disposition decision and fills in the diagnosis form. The form is checked against the Case, including what the Student concluded without asking. Then comes the trainr Report.
+
+### 2.11 What the practice priorities ask of the live Patient
+
+`docs/psychiatry-priorities.md` on the `docs/practice-gap` branch (pushed, not merged) fixes what the Student practises and in which order. Its evidence is in `docs/problem.md` on the same branch. That choice is decided (decision 15), and it was made in a separate working session after decisions 7 and 8. The rest of this section is proposed. It is our reading of what each practice priority asks of the live Patient and of the `ground-truth` branch, checked against that branch's code on 2026-11-28.
+
+**Where the two notes agree**
+
+- **Depression with suicide risk comes first** (priority 1 there, decision 8 here).
+- **Findings go into the voice first, and the avatar shows only what a voice cannot carry** (priority 2 there, decisions 9 to 11 here).
+- **"Shows each finding consistently" is what findings first provides.** One table in code turns a finding into voice and avatar values, so the same finding sounds and looks the same in every Session (decision 14).
+- **Nothing clinical is generated freely.** There, the courses of the outcome view are written for each Case and reviewed. On the branch, code fixes the diagnosis. Here, code computes the voice.
+
+**Where this note had to move**
+
+- **Alcohol use as a Case of its own is not among the priorities.** It was our third disorder. Alcohol now appears only as withdrawal, in priority 3b.
+- **Delirium and withdrawal are on the list.** We had left them out because their core is seen (2.6).
+- **The guarded psychosis Case is on the list.** We had it as a fourth option. Priorities 2 and 4 build on it.
+- **A Patient that reacts to the Student's behaviour is no longer only a stretch goal.** Priority 3a is built on it (2.1, 2.9).
+- **The avatar's limit of four signals becomes four in a Case** (2.5).
+
+**What each priority needs**
+
+| Priority | Already in this note | New for the live Patient | Not on the `ground-truth` branch yet |
+|---|---|---|---|
+| 1. Suicide risk assessment, then the disposition decision | Reveal classes and trust (2.2). The low-mood speech form (2.3). The replay of the branch's poor transcript, where a leading question keeps the thoughts hidden (2.8) | Nothing in the conversation. The decision is stated after it | A Case in which the decision is hard (see below). A check of the decision: the form has a free-text `next_step` that nothing reads. Fields for intent and preparation in `risk` |
+| 2. Recognising and naming psychopathology | Findings first (2.3). The avatar's signals (2.5). The list of shown findings and the observation step proposed in 2.7 | The Patient log names each shown finding by its item name, with start and end on the student-side clock, so that feedback can point to the moment | An item for thought blocking, which is that note's own example; `flight_of_ideas` exists. A rule and a Case for mania. A case file for the existing psychosis Case; the rule for schizophrenia exists |
+| 3a. De-escalating an agitated patient | The fast, loud speech form and a Patient that talks over the Student, both needed for mania (2.6). The live Events (2.1) | Agitation as a state that the Student's behaviour moves during the Session, and a speech form that follows it | A Case. A way to give a finding bounds within which its severity may move. The items `aggressiveness`, `irritable` and `motor_restlessness` exist |
+| 3b. Telling causes apart in a confused patient on a general ward | The avatar, and the log of what was shown | A second simulated speaker, the nurse. A level of consciousness that changes with time, not with the Student. Wrong answers that are written in advance. Tremor and sweating on the avatar | A rule for delirium or for a withdrawal state: the alcohol rule covers dependence and harmful use only. Items for consciousness and orientation: there are none, while `tremor`, `sweating`, `disturbed_concentration` and `disturbed_memory` exist. A speaker for a fact: every fact is in the Patient's wording |
+| 4. An alliance with a patient who lacks insight or distrusts the doctor | Trust, the Events that move it, and the log of both (2.7). `distrust` in the findings table (2.3) | The Patient's state at the end of a Session is kept, and read at the start of the next | An item for lack of insight. Reveal conditions that depend on an earlier Session |
+| 5. Stretch: what the Student's decisions lead to | The log of revealed facts | Nothing in the conversation | The decision-to-outcome table. As an optional part of the case file, the validator could check that each course names a decision and the facts it follows from |
+
+**Priority 1 needs a harder Case than case 001.** Case 001 has passive thoughts of death, no plan and no means, in an outpatient consultation. Its own next step is to discuss with the senior and agree a safety plan, so the disposition is hardly in doubt. The priorities note's example Patient has been saving tablets and says so only to a direct question. That Patient is S1 in the research note (45, lives alone). On the branch it would be a second case file with a different `risk` block. Of the priorities note's two variants, the Patient who denies first and hints later is close to what case 001 already does: Jordan hints first and opens up only to a direct, empathic question. The Patient with chronic suicidal thoughts has a different course, so it is a Case of its own.
+
+**The decision already has a place on the branch.** The diagnosis form has a free-text `next_step`, and a `risk` part that records the level of suicidal thoughts, whether there is a plan, the protective factors and whether a safety plan was agreed. The form check gives that risk part 15 of 100 points and does not read `next_step`. The priorities note proposes an Expected action and a Criterion, which belong to the Report. Which half of the score judges the decision is open (5). In either half it should be judged on its reasons, as that note says. The branch's grounding rule fits it as it is: a reason that rests on a fact the Patient never revealed is a guess.
+
+**One mechanism serves priorities 1, 3a, 3b and 4: named Patient states.** Trust is the only state so far. Agitation and level of consciousness are two more, and priority 4 is trust kept between Sessions. The patient engine holds each state in code. Events move trust and agitation, and time moves the level of consciousness. The log records every change with its cause, and both the reveal conditions and the speech form read the states. The states belong to the simulated Patient. They say nothing about what the Student feels (ADR-0002).
+
+**Findings first still holds when a state moves.** The Case lists the finding and the bounds of its severity. The state picks the point between the bounds, and the same table turns it into voice and avatar values. Nothing is shown that the Case does not list.
+
+**What an agitated Patient can react to.** Only what can be measured during the Interview: the Student's voice against their own Baseline (louder, faster), Interruptions, the length of the Student's turns, and what the Student says (an acknowledgement, a limit, a choice offered, an argument). Posture and distance matter with a real agitated patient, and they cannot be measured this way.
+
+**A confused Patient's wrong answers have to be written into the Case.** The brief judges medical consistency, and the automatic interviews count contradictions (2.8). A delirious Patient gives wrong answers by design. So its wrong answers are facts of the Case ("It's March. 1998, I think."), each tied to a finding, and the true history belongs to the nurse. The Patient is then disoriented in the same way every time, and a contradiction stays a defect.
+
+**Turn-taking stays between two speakers.** The nurse answers only when the Student addresses the nurse, before or after the conversation with the Patient. The turn-taking controller then never handles three speakers at once. The Patient log needs a speaker for each Utterance. One name clash to avoid: on the branch, `nurse` on a Cue is the NURSE mnemonic for responding to an emotional Cue, not this speaker.
+
+**What exists for priority 3b is thin.** The existing alcohol Case (`alcohol_ambivalence.yaml`) has no withdrawal features. What exists is one sentence of S3 in the research note ("I need one in the morning to steady my hands") and the withdrawal criterion of the branch's alcohol rule, with its lay questions.
+
+**What this does to the order of work (2.9)**
+
+- **Stages 1 to 3 serve priority 1 as they stand.**
+- **Mania is built for priority 2 and prepares priority 3a.** Its speech form and its talking over the Student are what an agitated Patient needs. Priority 3a then needs stage 5.
+- **Priorities 3b and 4 need the most that is new.** Priority 3b needs a rule, new AMDP items, a second speaker and new avatar signals. Priority 4 needs state kept between Sessions.
+- **The steps after the Interview are not what the brief judges.** The decision, the observation step and the outcome view fall outside its four criteria (1.1). Our proposal stays that the conversation comes first, and that those steps are kept thin and built on the branch's form.
+- **How many of the priorities fit the weekend is open** (5).
 
 ## 3. Fit with existing decisions
 
+- **The practice priorities set the order (decision 15).** This note does not choose what the Student practises. It says how the Patient is built, and what each practice priority asks of it (2.11).
 - **The `ground-truth` branch is the base (decision 12).** The live Patient imports its case format and rules. It adds fields only through that schema, and only optional ones.
 - **The two halves of the score stay apart.** The live Patient feeds both the Report and the form check, and mixes neither into the other.
 - **ADR-0002 and `.out-of-scope/emotion-recognition.md` hold.** The Patient reacts only to Events: an Interruption, a wait, a voice louder than the Student's own Baseline. Its trust value is a state of the simulated Patient, not a statement about the Student. Clinical words such as affect describe what the Case specifies for the Patient.
@@ -478,10 +543,11 @@ Three minutes:
 - **ADR-0007 holds, and matters more.** Every turn-taking number is read from the Recording, on the student-side clock.
 - **ADR-0004 holds.** The live path uses the same detectors. No model watches the video.
 - **ADR-0001 holds.** The Report still goes only to the Student.
+- **ADR-0001 and a Patient that remembers.** Priority 4 keeps the Patient's state between Sessions, and that state comes from one Student's behaviour. Where it is kept, and for how long, needs a decision.
 - **ADR-0003:** PDCH's licence is acceptable for a research proof of concept, and needs review before anything derived from it is published.
 - **`.out-of-scope/behaviour-synchrony.md` stands.** One of its reasons is that the Patient cannot take part. A Patient that reacts weakens that reason, but no synchrony score is proposed here.
 - **The kit contract in `README.md` holds.** The live Patient writes the same Patient log, so `trainr ingest` and `trainr score` keep working. Fact ids and behaviours are new entries in that log, and need a format.
-- **`GLOSSARY.md` would change.** The Patient would no longer only speak "lines from a Case or a Script", and the four new terms need entries. The `ground-truth` branch was cut before the glossary existed, so its wording needs a pass when it merges.
+- **`GLOSSARY.md` would change.** The Patient would no longer only speak "lines from a Case or a Script", and the four new terms need entries. The `ground-truth` branch was cut before the glossary existed, so its wording needs a pass when it merges. The priorities note proposes two more entries, **Disposition decision** and **Outcome view**. Section 2.11 would add a name for the second simulated speaker and one for several Sessions with the same Patient. **Finding** is used in two senses, as the top of this note says.
 - **`docs/results.md`, "Real AI patients":** this note is about that item.
 
 ## 4. Risks
@@ -499,7 +565,9 @@ Three minutes:
 | The live Patient depends on a branch that is not merged | Merge `ground-truth` into `main` first, or cut the live Patient's branch from it |
 | Two case formats drift apart: the scorer's YAML and the branch's JSON | The JSON is the source. The branch exports the YAML from it |
 | The LiveKit Agents framework cannot share the kit's environment (1.7) | Build on the kit's loop, or give the framework its own environment |
-| Breadth. The brief says to pick one direction | Voice is the centre. Case data is its foundation, the avatar is capped at four signals, and the Report and the form check are reused as they are |
+| Breadth. The brief says to pick one direction | Voice is the centre. Case data is its foundation, the avatar is capped at four signals in a Case, and the Report and the form check are reused as they are |
+| The practice priorities, and the steps after the Interview that the brief does not judge, take hours from the conversation | Build in the decided order. Keep the steps after the Interview thin and on the branch's form (2.11) |
+| A confused or agitated Patient contradicts itself, or is over-acted | Wrong answers are written into the Case as facts. Severity moves only within the Case's bounds. A mentor reviews both (2.11) |
 
 ## 5. Open questions
 
@@ -511,6 +579,8 @@ For the team:
 - Which services do the event's tokens cover, and which credentials can each machine use?
 - When is the deadline?
 - English, German, or both? The Backchannel vocabulary, speech recognition and TTS depend on it. trainr is English only.
+- How many of the practice priorities fit the weekend? Our estimate was depression and mania in depth (2.6).
+- Which half of the score judges the disposition decision: the Report, through a new Expected action and Criterion, or the form check (2.11)?
 
 For the owner of the `ground-truth` branch:
 
@@ -519,6 +589,8 @@ For the owner of the `ground-truth` branch:
 - Should the diagnosis form ask what the Student observed?
 - Should behaviours such as a sigh or a silence have ids like Cues, so that the scorer sees them?
 - Is "says no in role, adds no fact, logs the question" the right rule for a question outside the facts?
+- For priority 1, can there be a second depression Case with a plan and means, so that the disposition decision is a real choice?
+- Can a fact have a speaker other than the Patient, and can a finding have bounds within which its severity moves during a Session (2.11)?
 
 For the mentors, in one sitting with the review the branch still needs (its thresholds, its lay questions and case 001):
 
@@ -528,6 +600,8 @@ For the mentors, in one sitting with the review the branch still needs (its thre
 - Are the starting values of the findings-to-voice table (2.3) and the avatar's signals (2.5) right?
 - Is the portrayal of mania fair?
 - What do real patients do when they are lectured, interrupted, or given time? Ten such rules would do.
+- For a given Case, which disposition decisions are defensible, and on which reasons?
+- How does a delirious patient answer questions about time and place, and how quickly does that change?
 
 ## 6. Where we changed our minds
 
@@ -537,3 +611,4 @@ For the mentors, in one sitting with the review the branch still needs (its thre
 - **"Nearly half of the mental status examination is visual."** An earlier working note of ours said so. It overstates the share (1.5).
 - **Our own list of case data, then the branch's format.** The first version of this note listed the data a Patient needs as if it had to be written. Most of it exists on the `ground-truth` branch, so the list became a comparison with that branch (2.7).
 - **A voice set per Patient, then a voice computed from findings.** The first version gave each personality its own numbers. Read against the branch, that lets the voice show what the Case does not contain. The numbers now follow from the findings (2.3).
+- **A list of disorders, then what the Student practises.** We chose disorders by what the Patient can show. The practice priorities were then chosen by what students cannot practise elsewhere. That brought back two things we had left out, the confused patient with delirium or withdrawal and the guarded psychosis Case, and it took alcohol use as a Case of its own off the list (2.11).
