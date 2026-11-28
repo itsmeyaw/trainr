@@ -18,6 +18,7 @@ from __future__ import annotations
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
+from ground_truth import amdp
 from ground_truth.icd10_rules import RULES, evaluate, rule_for_code
 from ground_truth.schema import Case, DiagnosisForm
 
@@ -56,6 +57,11 @@ def form_options() -> list[dict]:
     return out
 
 
+def finding_options() -> list[dict]:
+    """Every AMDP item for the form's 'observed findings' list. All items, so the list gives nothing away."""
+    return [{"item": name, "domain": domain, "definition": text} for name, (domain, text) in amdp.ITEMS.items()]
+
+
 @dataclass
 class FormResult:
     diagnosis: str  # correct / wrong_severity / wrong_course / wrong
@@ -68,6 +74,10 @@ class FormResult:
     criteria_guessed: list[str] = field(default_factory=list)  # correct, but nothing in the conversation showed it
     differentials_unasked: list[str] = field(default_factory=list)  # excluded without asking
     feedback: list[str] = field(default_factory=list)
+    # Observed findings: reported beside the points, not part of them (their points are not decided).
+    findings_correct: list[str] = field(default_factory=list)  # observed and present in the case
+    findings_false: list[str] = field(default_factory=list)  # observed, but absent, not in the case, or unknown
+    findings_missed_shown: list[str] = field(default_factory=list)  # shown by the patient, not observed
 
 
 def _diagnosis_outcome(truth: str, given: str) -> str:
@@ -162,5 +172,14 @@ def check_form(case: Case, form: DiagnosisForm, revealed_facts: Iterable[str] | 
         "differentials": round(POINTS["differentials"] * diff_share, 1),
         "risk": risk_pts,
     }
+    present = {item for item, sev in case.amdp_findings.items() if sev != "absent"}
+    observed = list(dict.fromkeys(form.observed_findings))
+    f_correct = [x for x in observed if x in present]
+    f_false = [x for x in observed if x not in present]
+    f_missed = [x for x in case.shown_findings if x not in observed]
+    for x in f_false:
+        fb.append(f"Observed finding not present in this patient: {x}.")
+    for x in f_missed:
+        fb.append(f"The patient showed '{x}' ({amdp.ITEMS.get(x, ('', 'not an AMDP item'))[1]}), but you did not record it.")
     return FormResult(outcome, points, round(sum(points.values())), correct, missed, false, consistent,
-                      guessed, [d.code for d in unasked], fb)
+                      guessed, [d.code for d in unasked], fb, f_correct, f_false, f_missed)

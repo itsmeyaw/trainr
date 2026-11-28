@@ -36,7 +36,8 @@ def to_trainr_case(case: Case) -> dict:
         "background": background,
         "patient_persona": persona,
         "hidden_concerns": hidden,
-        "cues": [{"id": c.id, "type": c.type, "patient_line": c.patient_line, "expected": list(c.expected)}
+        "cues": [{"id": c.id, "type": c.type, "patient_line": c.patient_line, "expected": list(c.expected),
+                  "patient_behaviour": c.patient_behaviour, "behaviours": list(c.behaviours)}
                  for c in case.cues],
         "terms": list(case.terms),
     }

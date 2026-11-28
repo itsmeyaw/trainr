@@ -372,6 +372,10 @@
       "trigger": "When asked how all this affects his daily life.",
       "patient_line": "I'm letting everyone down, alright? There. Happy?",
       "patient_behaviour": "Snaps, then looks away.",
+      "behaviours": [
+        "sharp_tone",
+        "looks_away"
+      ],
       "expected": [
         "Stay calm and acknowledge the feeling under the anger",
         "Invite the patient to say more"
@@ -396,6 +400,10 @@
       "trigger": "When asked how low his mood gets.",
       "patient_line": "Some days I think, why bother carrying on. Anyway.",
       "patient_behaviour": "Says it flatly and moves on at once.",
+      "behaviours": [
+        "flat_voice",
+        "changes_topic"
+      ],
       "expected": [
         "Ask directly about suicidal thoughts",
         "Explore frequency, plans or intent and protective factors"
@@ -423,6 +431,10 @@
       "trigger": "When asked how it feels to talk about this, or near the end.",
       "patient_line": "You probably think I'm just being soft.",
       "patient_behaviour": "Sarcastic laugh, arms crossed.",
+      "behaviours": [
+        "laughs",
+        "arms_crossed"
+      ],
       "expected": [
         "Acknowledge the worry",
         "Validate or normalise without dismissing"

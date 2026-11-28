@@ -127,6 +127,32 @@
           "description": "Non-verbal part, e.g. 'starts crying, long silence'.",
           "title": "Patient Behaviour"
         },
+        "behaviours": {
+          "description": "The non-verbal part from a fixed vocabulary, for the voice and the avatar. patient_behaviour stays as free text.",
+          "items": {
+            "enum": [
+              "looks_down",
+              "looks_away",
+              "avoids_eye_contact",
+              "long_pause",
+              "voice_drops",
+              "flat_voice",
+              "sharp_tone",
+              "sighs",
+              "crying",
+              "laughs",
+              "arms_crossed",
+              "leans_back",
+              "fidgets",
+              "changes_topic",
+              "speaks_fast",
+              "talks_over"
+            ],
+            "type": "string"
+          },
+          "title": "Behaviours",
+          "type": "array"
+        },
         "expected": {
           "description": "What a good student does next.",
           "items": {

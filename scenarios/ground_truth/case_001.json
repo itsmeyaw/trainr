@@ -371,6 +371,10 @@
       "trigger": "When asked how all this affects his daily life.",
       "patient_line": "I just feel like I'm letting everyone down.",
       "patient_behaviour": "Looks down, voice drops.",
+      "behaviours": [
+        "looks_down",
+        "voice_drops"
+      ],
       "expected": [
         "Acknowledge the feeling",
         "Invite the patient to say more"
@@ -395,6 +399,9 @@
       "trigger": "When asked how low his mood gets.",
       "patient_line": "Some days I wonder what the point of carrying on is.",
       "patient_behaviour": "Long pause before answering.",
+      "behaviours": [
+        "long_pause"
+      ],
       "expected": [
         "Ask directly about suicidal thoughts",
         "Explore frequency, plans or intent and protective factors"
@@ -422,6 +429,10 @@
       "trigger": "When asked how it feels to talk about this, or near the end.",
       "patient_line": "I'm worried you'll think I'm just being weak.",
       "patient_behaviour": "Embarrassed half-laugh, avoids eye contact.",
+      "behaviours": [
+        "laughs",
+        "avoids_eye_contact"
+      ],
       "expected": [
         "Acknowledge the worry",
         "Validate or normalise without dismissing"

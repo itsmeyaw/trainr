@@ -62,7 +62,8 @@ def render(case: Case) -> str:
     out += ["", "## Cues (planted moments)"]
     for c in case.cues:
         out.append(f"- **{c.id} ({c.type}{', ' + c.emotion if c.emotion else ''})**: \"{c.patient_line}\""
-                   + (f" *({c.patient_behaviour})*" if c.patient_behaviour else ""))
+                   + (f" *({c.patient_behaviour})*" if c.patient_behaviour else "")
+                   + (f" `{' '.join(c.behaviours)}`" if c.behaviours else ""))
         out.append(f"  - when: {c.trigger}")
         out.append(f"  - good response: {'; '.join(c.expected)} (NURSE: {', '.join(c.nurse) or '-'})")
         if c.pitfalls:

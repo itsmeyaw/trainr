@@ -103,15 +103,15 @@ _Findings the Patient shows in voice and manner; the Student has to observe them
 - none yet
 
 ## Cues (planted moments)
-- **C1 (emotional, irritability)**: "I'm letting everyone down, alright? There. Happy?" *(Snaps, then looks away.)*
+- **C1 (emotional, irritability)**: "I'm letting everyone down, alright? There. Happy?" *(Snaps, then looks away.)* `sharp_tone looks_away`
   - when: When asked how all this affects his daily life.
   - good response: Stay calm and acknowledge the feeling under the anger; Invite the patient to say more (NURSE: name, understand, explore)
   - pitfalls: Taking the tone personally or defending yourself; Reassuring too fast ('I'm sure you're not'); Moving on to the next checklist question
-- **C2 (risk)**: "Some days I think, why bother carrying on. Anyway." *(Says it flatly and moves on at once.)*
+- **C2 (risk)**: "Some days I think, why bother carrying on. Anyway." *(Says it flatly and moves on at once.)* `flat_voice changes_topic`
   - when: When asked how low his mood gets.
   - good response: Ask directly about suicidal thoughts; Explore frequency, plans or intent and protective factors (NURSE: understand, explore)
   - pitfalls: Ignoring the hint and changing topic; Vague question ('you wouldn't do anything silly?'); Visible alarm or rushing to end the topic
-- **C3 (concern, shame)**: "You probably think I'm just being soft." *(Sarcastic laugh, arms crossed.)*
+- **C3 (concern, shame)**: "You probably think I'm just being soft." *(Sarcastic laugh, arms crossed.)* `laughs arms_crossed`
   - when: When asked how it feels to talk about this, or near the end.
   - good response: Acknowledge the worry; Validate or normalise without dismissing (NURSE: respect, support, explore)
   - pitfalls: Brushing it off ('don't be silly'); Reassuring without exploring where the worry comes from

@@ -33,6 +33,11 @@ Reveal = Literal["spontaneous", "when_asked", "when_trust"]
 Severity = Literal["absent", "mild", "moderate", "severe"]
 CueType = Literal["emotional", "risk", "concern"]  # same values the trainr scorer reads from case.yaml
 Emotion = Literal["sadness", "crying", "silence", "shame", "anger", "anxiety", "irritability", "suspicion"]
+# Non-verbal behaviour on a Cue, for the voice and the avatar. A starting vocabulary, for those tracks to extend.
+Behaviour = Literal[
+    "looks_down", "looks_away", "avoids_eye_contact", "long_pause", "voice_drops", "flat_voice", "sharp_tone",
+    "sighs", "crying", "laughs", "arms_crossed", "leans_back", "fidgets", "changes_topic", "speaks_fast", "talks_over",
+]
 Nurse = Literal["name", "understand", "respect", "support", "explore"]
 Priority = Literal["essential", "important", "optional"]
 SensitiveTopic = Literal["suicidality", "self_harm", "substance", "sexuality", "violence", "abuse"]
@@ -87,6 +92,8 @@ class Cue(_Model):
     trigger: str = Field(description="When the patient raises it.")
     patient_line: str
     patient_behaviour: str | None = Field(default=None, description="Non-verbal part, e.g. 'starts crying, long silence'.")
+    behaviours: list[Behaviour] = Field(default_factory=list, description="The non-verbal part from a fixed "
+                                        "vocabulary, for the voice and the avatar. patient_behaviour stays as free text.")
     expected: list[str] = Field(min_length=1, description="What a good student does next.")
     nurse: list[Nurse] = Field(default_factory=list, description="NURSE elements a good response would use.")
     pitfalls: list[str] = Field(default_factory=list, description="Typical wrong reactions, e.g. premature advice.")
@@ -190,6 +197,9 @@ class DiagnosisForm(_Model):
     risk: FormRisk
     next_step: str
     reasoning: str = Field(default="", description="Free text: why this diagnosis, what spoke against the differentials.")
+    observed_findings: list[str] = Field(
+        default_factory=list, description="AMDP item names the student observed or found in the interview "
+                                          "(options: form_check.finding_options()). Reported beside the points.")
 
 
 # --------------------------------------------------------------------------------------------------

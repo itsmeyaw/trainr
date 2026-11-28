@@ -473,6 +473,39 @@ def test_form_options_cover_every_encoded_code_without_revealing_the_case():
     assert codes == {c for cs in r.coverage().values() for c in cs}
 
 
+def test_observed_findings_are_reported_beside_the_points():
+    from ground_truth.form_check import finding_options
+
+    case = Case.model_validate(CASE_001)
+    plain = check_form(case, _form())
+    assert plain.findings_correct == plain.findings_false == plain.findings_missed_shown == []
+    res = check_form(case, _form(observed_findings=["depressed", "euphoric", "made_up_item"]))
+    assert res.total == plain.total == 100 and res.points == plain.points
+    assert res.findings_correct == ["depressed"] and res.findings_false == ["euphoric", "made_up_item"]
+    d = copy.deepcopy(CASE_001)
+    d["amdp_findings"]["reduced_eye_contact"] = "mild"
+    d["shown_findings"] = ["reduced_eye_contact"]
+    shown = Case.model_validate(d)
+    assert check_form(shown, _form()).findings_missed_shown == ["reduced_eye_contact"]
+    seen = check_form(shown, _form(observed_findings=["reduced_eye_contact"]))
+    assert seen.findings_correct == ["reduced_eye_contact"] and seen.findings_missed_shown == []
+    assert {o["item"] for o in finding_options()} == set(amdp.ITEMS)
+
+
+def test_cue_behaviours_come_from_a_fixed_vocabulary_and_are_exported():
+    from ground_truth.export import to_trainr_case
+
+    for data in (CASE_001, CASE_002):
+        case = Case.model_validate(data)
+        assert all(c.behaviours for c in case.cues), data["id"]
+        exported = to_trainr_case(case)["cues"]
+        assert [c["behaviours"] for c in exported] == [c.behaviours for c in case.cues]
+        assert [c["patient_behaviour"] for c in exported] == [c.patient_behaviour for c in case.cues]
+    d = copy.deepcopy(CASE_001)
+    d["cues"][0]["behaviours"] = ["looks_down", "does_a_backflip"]
+    assert _errors(d) == ["schema"]
+
+
 def test_preview_renders_every_fact():
     from ground_truth.preview import render
 
