@@ -13,7 +13,9 @@ Labels follow `docs/live-patient-direction`:
 **Items 6 and 7 were added later the same day** from problem.md section 3 (its priorities 2 and 3), applied to the psychiatric Cases:
 
 - That they are in is **Decided**.
-- Where they sit in the order is **Open**.
+- Where they sit is **Decided** too: in the same stretch tier as item 5, after items 1–4. The reasons:
+  - For the hackathon they are steps after or between Interviews, and the brief does not judge those (`docs/live-patient-direction` 2.11).
+  - They share item 5's decision-to-outcome tables, so item 5 is their first step.
 
 The details under each item are **Proposed**.
 
@@ -29,8 +31,8 @@ The disposition decision in item 1 is judged in the diagnosis form's check, not 
 | 3b | Telling causes apart in a confused patient on a general ward | Decided | Withdrawal features in `alcohol_ambivalence.yaml` | A new Case with nurse input; sight needed for tremor and fluctuating consciousness |
 | 4 | Building an alliance with a patient who lacks insight or distrusts the doctor | Decided | `psychosis_paranoia.yaml`; research/10 stations S2 and S6 | Memory across several sessions |
 | 5 | Seeing what the Student's diagnosis and treatment lead to | Decided, stretch: only if time allows | — | An outcome view after the Interview, for any of items 1–4 |
-| 6 | Writing orders and prescriptions, and living with the result | Decided; place in the order Open | The diagnosis form's plan part; the decision-to-outcome table of item 5 | Free-text orders, checked in the form check; an order query from a nurse or pharmacist; consequences written per Case |
-| 7 | A patient followed over several days | Decided; place in the order Open | Patient state kept between Sessions (item 4); named Patient states (`docs/live-patient-direction` 2.11) | A Case split into days; a state moved by time and by the Student's earlier orders; a course written per Case |
+| 6 | Writing orders and prescriptions, and living with the result | Decided, stretch: same tier as item 5 | The diagnosis form's plan part; the decision-to-outcome table of item 5 | Free-text orders, checked in the form check; an order query from a nurse or pharmacist; consequences written per Case |
+| 7 | A patient followed over several days | Decided, stretch: same tier as item 5 | Patient state kept between Sessions (item 4); named Patient states (`docs/live-patient-direction` 2.11) | A Case split into days; a state moved by time and by the Student's earlier orders; a course written per Case |
 
 **Out of scope for now:**
 
@@ -297,9 +299,6 @@ In psychiatry the consequences of a drug decision come late and can be dangerous
 - Which mentor or clinician reviews the Cases, the disposition options and the outcome tables?
 - Is the Interview in English, German or both? The AMDP terms in item 2 are German.
 - How is item 1's chronic-suicidality variant shown without teaching that risk can be ignored?
-- **Where items 6 and 7 sit in the order.** Recommended: in the same tier as item 5, after items 1–4.
-  - For the hackathon, they are steps after or between Interviews, and the brief does not judge those (`docs/live-patient-direction` 2.11).
-  - They share item 5's decision-to-outcome tables, so item 5 is their first step.
 - New glossary entries if this is adopted:
   - **Order:** a drug or non-drug instruction the Student writes in the plan part of the diagnosis form.
   - **Day:** one step of a Case followed over several days, with its own short Interview and chart update.
