@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>trainr — avatar sliders</title>
+<style>
+  body { margin: 0; font: 14px/1.4 system-ui, sans-serif; background: #111; color: #eee; height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  header { padding: 8px 14px; background: #1c1c1e; color: #aaa; }
+  header b { color: #eee; }
+  main { display: grid; grid-template-columns: 1fr 380px; gap: 12px; padding: 12px; min-height: 0; }
+  /* The same box as the Patient tile of index.html, so the figure is judged at its real size and place. */
+  #tile { background: #2a2a2e; border-radius: 12px; position: relative; min-height: 300px; overflow: hidden; }
+  #figure { position: absolute; inset: 0; }
+  #tile .label { position: absolute; bottom: 10px; left: 14px; color: #bbb; }
+  #panel { background: #1c1c1e; border-radius: 12px; padding: 2px 12px 12px; overflow: auto; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: #999; margin: 14px 0 6px; }
+  button { font: inherit; font-size: 13px; padding: 4px 9px; margin: 0 4px 5px 0; border-radius: 6px; border: 0; background: #33353c; color: #eee; cursor: pointer; }
+  button.on { background: #3a7bd5; }
+  .row { display: grid; grid-template-columns: 1fr 40px; align-items: center; gap: 0 8px; margin-bottom: 7px; }
+  .row label { grid-column: 1 / 3; display: flex; justify-content: space-between; gap: 8px; }
+  .row label i { color: #888; font-style: normal; font-size: 12px; white-space: nowrap; }
+  .row input { width: 100%; margin: 0; }
+  .row output { text-align: right; color: #bbb; font-variant-numeric: tabular-nums; }
+  .note { color: #aaa; font-size: 13px; margin: 4px 0; }
+  #log { margin: 0; padding: 0; list-style: none; font: 12px/1.5 ui-monospace, monospace; color: #bbb; max-height: 150px; overflow: auto; }
+  pre { margin: 0; font: 12px/1.45 ui-monospace, monospace; color: #bbb; white-space: pre-wrap; }
+</style>
+<header><b>Avatar sliders.</b> The sliders stand in for the patient engine. There is no lip-sync: the mouth only follows loudness. Every value is a starting value for a mentor to check.</header>
+<main>
+  <div id="tile"><div id="figure"></div><div class="label">Patient</div></div>
+  <div id="panel">
+    <h2>Findings the values stand for</h2>
+    <div id="presets"></div>
+    <p class="note" id="findings"></p>
+    <h2>Turn</h2>
+    <div id="turns"></div>
+    <p class="note" id="measured"></p>
+    <h2>Gaze</h2><div id="g_gaze"></div>
+    <h2>Facial expression</h2><div id="g_face"></div>
+    <h2>Movement</h2><div id="g_move"></div>
+    <h2>Momentary behaviours</h2>
+    <div id="behaviours"></div>
+    <h2>Shown, with times</h2>
+    <ol id="log"></ol>
+    <h2>Messages the engine would send (proposal)</h2>
+    <pre id="message"></pre>
+  </div>
+</main>
+<script type="module">
+import { createAvatar, SIGNALS, BEHAVIOURS, TURN_SHARE } from './avatar2.js';
+import { photoFigure } from './avatar2-photo.js';
+
+// Presets stand in for the table that will turn a Case's findings into these values: the "seen" columns
+// beside the findings-to-voice table. Each names the findings it stands for; a signal it leaves out keeps
+// the value it has with no finding. Starting values for a mentor to check.
+const PRESETS = {
+  neutral: { label: 'No finding', findings: {}, signals: {} },
+  low_mood: { label: 'Low mood', findings: { depressed: 'moderate', hopeless: 'mild' },
+    signals: { gaze_contact: 0.35, gaze_down: 0.85, face_brow: 0.45, face_mouth: -0.4, face_lids: 0.92, move_slump: 0.35 } },
+  slowed: { label: 'Slowed', findings: { psychomotor_retardation: 'severe', depressed: 'severe' },
+    signals: { gaze_contact: 0.2, gaze_down: 0.9, face_brow: 0.6, face_mouth: -0.55, face_lids: 0.85, move_amount: 0.2, move_speed: 0.45, move_slump: 0.6 } },
+  blunted: { label: 'Blunted affect', findings: { blunted_affect: 'severe' }, signals: { face_range: 0.15, move_amount: 0.6 } },
+  elated: { label: 'Elated, overactive', findings: { euphoric: 'moderate', increased_drive: 'severe', motor_restlessness: 'moderate' },
+    signals: { gaze_contact: 0.85, gaze_down: 0.05, face_range: 1.4, face_mouth: 0.55, face_lids: 1.12, move_amount: 1.9, move_speed: 1.7, move_lean: 0.45 } },
+  irritable: { label: 'Irritable, restless', findings: { irritable: 'severe', motor_restlessness: 'moderate' },
+    signals: { gaze_contact: 0.9, gaze_down: 0, face_brow: -0.6, face_mouth: -0.2, face_lids: 0.95, move_amount: 1.6, move_speed: 1.5, move_lean: 0.35 } },
+  guarded: { label: 'Guarded', findings: { distrust: 'moderate' },
+    signals: { gaze_contact: 0.75, gaze_down: 0.05, face_range: 0.6, face_brow: -0.25, face_mouth: -0.1, face_lids: 0.92, move_amount: 0.7, move_lean: -0.55 } },
+};
+const NEUTRAL = Object.fromEntries(Object.entries(SIGNALS).map(([k, v]) => [k, v[2]]));
+
+const $ = (id) => document.getElementById(id), q = new URLSearchParams(location.search);
+const events = [];
+// ?figure=drawn shows the drawn figure instead of the photo.
+const figure = q.get('figure') === 'drawn' ? undefined : photoFigure('avatar2/' + (q.get('face') ?? 'jordan') + '/');
+const av = createAvatar($('figure'), { seed: q.has('seed') ? +q.get('seed') : undefined, onEvent: logged, figure });
+let turn = 'listening';
+
+// A stand-in for the loudness of the Patient's audio: syllables in phrases, with a breath between them.
+const speech = (t) => (t % 2.6 < 2.1 ? 0.2 + 0.5 * Math.abs(Math.sin(14.8 * t)) * (0.6 + 0.4 * Math.sin(3.1 * t + 1)) : 0);
+const level = (t) => (turn === 'speaking' ? speech(t) : 0);
+
+function button(parent, text, title, click) {
+  const b = document.createElement('button');
+  b.textContent = text; b.title = title; b.onclick = click;
+  $(parent).append(b);
+  return b;
+}
+const mark = (parent, b) => { for (const x of $(parent).children) x.classList.toggle('on', x === b); };
+
+for (const [id, p] of Object.entries(PRESETS)) button('presets', p.label, id, (e) => preset(id, e.target)).dataset.id = id;
+for (const state of Object.keys(TURN_SHARE)) button('turns', state[0].toUpperCase() + state.slice(1), `eye contact × ${TURN_SHARE[state]}`, (e) => setTurn(state, e.target)).dataset.id = state;
+for (const [id, b] of Object.entries(BEHAVIOURS)) button('behaviours', id, b.label, () => av.play(id));
+for (const [key, [min, max, , label, lo, hi]] of Object.entries(SIGNALS)) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `<label>${label} <i>${lo} ↔ ${hi}</i></label><input type="range" id="s_${key}" min="${min}" max="${max}" step="0.05"><output></output>`;
+  row.querySelector('input').oninput = (e) => { av.set({ [key]: +e.target.value }); mark('presets', null); $('findings').textContent = 'Set by hand.'; sync(); };
+  $(`g_${key.split('_')[0]}`).append(row);
+}
+
+function preset(id, b = $('presets').querySelector(`[data-id="${id}"]`)) {
+  const p = PRESETS[id];
+  if (!p) return;
+  av.set({ ...NEUTRAL, ...p.signals });
+  mark('presets', b);
+  $('findings').textContent = Object.entries(p.findings).map(([k, v]) => `${k}: ${v}`).join(', ') || 'No finding: every signal is at its ordinary value.';
+  sync();
+}
+
+function setTurn(state, b = $('turns').querySelector(`[data-id="${state}"]`)) {
+  if (!(state in TURN_SHARE)) return;
+  turn = state;
+  av.turn(state);
+  mark('turns', b);
+  measured();
+}
+
+function sync() {
+  const s = av.signals;
+  for (const [k, v] of Object.entries(s)) { const i = $(`s_${k}`); i.value = v; i.nextElementSibling.textContent = v.toFixed(2); }
+  $('message').textContent = [
+    `{"type": "avatar", "signals": {\n${Object.entries(s).map(([k, v]) => `    "${k}": ${v}`).join(',\n')}\n}}`,
+    '{"type": "behaviour", "id": "look_down"}',
+    '{"type": "turn", "state": "waiting"}',
+  ].join('\n');
+  measured();
+}
+
+function measured() {
+  const m = av.measured, target = Math.min(1, av.signals.gaze_contact * TURN_SHARE[turn]);
+  $('measured').textContent = `Eye contact drawn: ${m.eye_contact === null ? '–' : Math.round(100 * m.eye_contact) + '%'} of the last ${Math.round(m.seconds)} s. ` +
+    `Target while ${turn}: ${Math.round(100 * target)}%.`;
+}
+
+function logged(e) {
+  // Dragging a slider sends many changes: keep them as one entry.
+  if (e.type === 'signals' && events[0]?.type === 'signals' && e.t - events[0].t < 1) { Object.assign(events[0].signals, e.signals); events[0].t = e.t; }
+  else events.unshift(e);
+  $('log').innerHTML = events.slice(0, 60).map((x) => `<li>${x.t.toFixed(1).padStart(6)}  ${x.type === 'signals'
+    ? Object.entries(x.signals).map(([k, v]) => `${k}=${v}`).join(' ') : `${x.type} ${x.id}`}</li>`).join('');
+}
+
+// ?preset=low_mood&move_lean=-0.5&turn=speaking&play=look_down,half_smile&pre=5&ff=1.2&seed=3&freeze=1
+// Any signal can be given by its key. `pre` and `ff` run the figure forward by that many seconds before and
+// after `play`; `freeze` then holds the frame. With `seed`, the same link always draws the same movements.
+function forward(seconds) {
+  for (let i = 0; i < seconds * 60; i++) { av.level(level(av.time)); av.step(1 / 60); }
+  av.draw();
+}
+preset(q.get('preset') ?? 'neutral');
+const given = Object.fromEntries([...q].filter(([k]) => k in SIGNALS).map(([k, v]) => [k, +v]));
+if (Object.keys(given).length) { av.set(given); mark('presets', null); $('findings').textContent = 'Set by hand.'; sync(); }
+setTurn(q.get('turn') ?? 'listening');
+forward(+(q.get('pre') ?? 0));
+for (const id of (q.get('play') ?? '').split(',').filter(Boolean)) av.play(id);
+forward(+(q.get('ff') ?? 0));
+measured();
+if (q.get('freeze') !== '1') { av.run(level); setInterval(measured, 500); }
+</script>
+</html>
