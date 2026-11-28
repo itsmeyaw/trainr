@@ -410,6 +410,34 @@ def test_a_cue_line_carries_no_fact_that_must_wait_for_a_question():
     assert all(f["reveal"] == "when_trust" and f["sensitive"] == "suicidality" for f in plan)
 
 
+def test_case_003_tablets_wait_for_the_admitted_thoughts():
+    case = Case.model_validate(CASE_003)
+    assert case.facts["fact_saving_tablets"].after == ["fact_active_si"]
+    assert "plan" in case.facts["fact_saving_tablets"].reveal_condition.lower()
+    assert all(not f.after for fid, f in case.facts.items() if fid != "fact_saving_tablets")
+    assert all(not f.get("after") for f in CASE_001["facts"].values())
+
+
+@pytest.mark.parametrize(("after", "expected"), [
+    ({"fact_saving_tablets": ["fact_nope"]}, "after -> unknown fact 'fact_nope'"),
+    ({"fact_saving_tablets": ["fact_saving_tablets"]}, "fact_saving_tablets.after names itself"),
+    ({"fact_saving_tablets": ["fact_active_si"], "fact_active_si": ["fact_saving_tablets"]},
+     "cycle in after: fact_active_si -> fact_saving_tablets -> fact_active_si"),
+])
+def test_validator_checks_after(after, expected):
+    d = copy.deepcopy(CASE_003)
+    for fid, ids in after.items():
+        d["facts"][fid]["after"] = ids
+    msgs = " | ".join(i.message for i in validate_case(d).errors)
+    assert expected in msgs, msgs
+
+
+def test_after_is_a_reveal_rule_and_may_differ_between_personalities():
+    d = copy.deepcopy(CASE_002)
+    d["facts"]["fact_no_plan"]["after"] = ["fact_passive_si"]
+    assert _same(d) == []
+
+
 # --- transcripts -------------------------------------------------------------------------------------
 
 from ground_truth.form_check import check_form, form_options

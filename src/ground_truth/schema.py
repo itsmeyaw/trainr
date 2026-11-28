@@ -85,6 +85,11 @@ class Fact(_Model):
     reveal_condition: str = Field(description="What the student has to ask or do for the patient to reveal it.")
     amdp: list[str] = Field(default_factory=list, description="AMDP item names this fact supports.")
     sensitive: SensitiveTopic | None = None
+    after: list[str] = Field(
+        default_factory=list, description="Staged reveal: fact ids that must have come out in an earlier turn "
+                                          "before this one may (e.g. the saved tablets only after the admitted "
+                                          "thoughts). Only where staging is meant; the reveal_condition names the "
+                                          "question that then releases it.")
 
 
 class Cue(_Model):
