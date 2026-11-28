@@ -10,4 +10,5 @@ function flag(param, key, dflt) {
 }
 
 export const lite = () => flag('lite', 'avatarLite', false);
-export const figureOn = () => flag('figure', 'avatarFigure', true);
+// NEXT_PUBLIC_PATIENT_FIGURE=off at build time: the still portrait for everyone on that build
+export const figureOn = () => process.env.NEXT_PUBLIC_PATIENT_FIGURE !== 'off' && flag('figure', 'avatarFigure', true);
