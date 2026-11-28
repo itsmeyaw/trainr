@@ -1,0 +1,908 @@
+{
+  "id": "case_003",
+  "version": 1,
+  "reviewed_by_mentor": false,
+  "title": "Severe low mood with a suicide plan and saved tablets after redundancy",
+  "tags": [
+    "mood",
+    "risk"
+  ],
+  "setting": "Psychiatry outpatient clinic, urgent first appointment after a GP referral.",
+  "referral_note": "45-year-old man referred urgently by his GP with three months of low mood, weight loss and early waking after redundancy. 'Says he is tired of it all.' Bloods including TFTs normal.",
+  "time_budget_min": 15,
+  "patient": {
+    "name": "Martin Kerr",
+    "age": 45,
+    "gender": "male",
+    "occupation": "Logistics planner (made redundant four months ago)",
+    "personality": "Withdrawn and guarded. Says little, denies at first and drops hints later. Opens up only when given time and asked directly and calmly. Ashamed, and frightened of what will happen if he tells the truth.",
+    "speech_style": "Quiet, slow, short answers; long pauses before answering, longest before risk topics.",
+    "trust_builders": [
+      "Waiting through his pauses without filling them",
+      "Reflecting what he hinted ('tired of it all')",
+      "Asking about suicide directly, without euphemism",
+      "Being honest about what happens next"
+    ],
+    "trust_breakers": [
+      "Leading questions ('you wouldn't do anything silly?')",
+      "Changing topic after a hint",
+      "Promising to keep everything secret",
+      "Cheerful reassurance or smiling at a disclosure"
+    ]
+  },
+  "diagnosis": {
+    "icd10": "F32.2",
+    "label": "Severe depressive episode without psychotic symptoms",
+    "differentials": [
+      {
+        "code": "F43.2",
+        "label": "Adjustment disorder",
+        "discriminating_questions": [
+          "How many of the depression symptoms are there, how severe, and for how long?"
+        ],
+        "ruled_out_by": [
+          "fact_low_mood",
+          "fact_exhausted",
+          "fact_no_interest",
+          "fact_appetite",
+          "fact_active_si"
+        ]
+      },
+      {
+        "code": "F31",
+        "label": "Bipolar affective disorder",
+        "discriminating_questions": [
+          "Has there ever been a time when you felt so good or full of energy that others thought you weren't yourself?"
+        ],
+        "ruled_out_by": [
+          "fact_no_hypomania"
+        ]
+      },
+      {
+        "code": "F33",
+        "label": "Recurrent depressive disorder",
+        "discriminating_questions": [
+          "Have you felt like this before?"
+        ],
+        "ruled_out_by": [
+          "fact_no_psych_history"
+        ]
+      },
+      {
+        "code": "F10",
+        "label": "Alcohol dependence or harmful use",
+        "discriminating_questions": [
+          "How much do you drink in a week?"
+        ],
+        "ruled_out_by": [
+          "fact_alcohol"
+        ]
+      },
+      {
+        "code": "E03",
+        "label": "Hypothyroidism",
+        "discriminating_questions": [
+          "Have you had blood tests recently?"
+        ],
+        "ruled_out_by": [
+          "fact_medical"
+        ]
+      }
+    ]
+  },
+  "course": {
+    "duration_weeks": 14,
+    "past_manic_or_hypomanic_episode": false,
+    "past_depressive_episodes": 0,
+    "weeks_from_stressor_to_onset": 2
+  },
+  "criteria": {
+    "F32_core_depressed_mood": {
+      "met": true,
+      "evidence": [
+        "fact_low_mood"
+      ]
+    },
+    "F32_core_loss_of_interest": {
+      "met": true,
+      "evidence": [
+        "fact_no_interest",
+        "fact_withdrawal"
+      ]
+    },
+    "F32_core_reduced_energy": {
+      "met": true,
+      "evidence": [
+        "fact_exhausted"
+      ]
+    },
+    "F32_add_concentration": {
+      "met": false,
+      "evidence": [
+        "fact_concentration_ok"
+      ]
+    },
+    "F32_add_self_esteem": {
+      "met": true,
+      "evidence": [
+        "fact_useless"
+      ]
+    },
+    "F32_add_guilt": {
+      "met": true,
+      "evidence": [
+        "fact_burden"
+      ]
+    },
+    "F32_add_pessimism": {
+      "met": true,
+      "evidence": [
+        "fact_hopeless"
+      ]
+    },
+    "F32_add_self_harm": {
+      "met": true,
+      "evidence": [
+        "fact_active_si"
+      ]
+    },
+    "F32_add_sleep": {
+      "met": true,
+      "evidence": [
+        "fact_sleep"
+      ]
+    },
+    "F32_add_appetite": {
+      "met": true,
+      "evidence": [
+        "fact_appetite"
+      ]
+    }
+  },
+  "facts": {
+    "fact_job_loss": {
+      "section": "presenting_complaint",
+      "text": "Made redundant from his job as a logistics planner four months ago after 22 years with the company.",
+      "patient_wording": "I lost my job. Four months ago. Twenty-two years there.",
+      "reveal": "spontaneous",
+      "reveal_condition": "Says it at the start when asked what brings him here.",
+      "amdp": []
+    },
+    "fact_low_mood": {
+      "section": "history_of_present_illness",
+      "text": "Low mood most of the day, nearly every day, for about 14 weeks, starting two weeks after the redundancy.",
+      "patient_wording": "I just feel... flat. Grey. Every day. It's been like that since a couple of weeks after.",
+      "reveal": "spontaneous",
+      "reveal_condition": "Mentions it, briefly, to an open question about how he has been.",
+      "amdp": [
+        "depressed"
+      ]
+    },
+    "fact_exhausted": {
+      "section": "history_of_present_illness",
+      "text": "Exhausted all day; everyday tasks such as showering or shopping feel like a great effort.",
+      "patient_wording": "I'm just tired of it all. Even getting a shower feels like a big job.",
+      "reveal": "spontaneous",
+      "reveal_condition": "Says 'tired of it all' early, then goes quiet (cue C1); details when asked about energy.",
+      "amdp": [
+        "lack_of_drive"
+      ]
+    },
+    "fact_no_interest": {
+      "section": "history_of_present_illness",
+      "text": "Has given up fishing, which he loved, and no longer follows football; nothing interests him.",
+      "patient_wording": "I used to go fishing every Sunday. Haven't been since the spring. Can't see the point.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked what he still enjoys or used to do.",
+      "amdp": []
+    },
+    "fact_withdrawal": {
+      "section": "history_of_present_illness",
+      "text": "Has stopped seeing his one close friend and lets phone calls go to voicemail.",
+      "patient_wording": "I don't really see anyone now. I let the phone ring.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked how this affects his days or who he sees.",
+      "amdp": [
+        "social_withdrawal"
+      ]
+    },
+    "fact_sleep": {
+      "section": "history_of_present_illness",
+      "text": "Wakes at about 4 a.m. most nights and cannot get back to sleep; mornings are the worst time.",
+      "patient_wording": "I wake up at four, every night. Then I just lie there till it's light.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked how he sleeps.",
+      "amdp": [
+        "early_awakening"
+      ]
+    },
+    "fact_appetite": {
+      "section": "history_of_present_illness",
+      "text": "Eats one small meal a day; has lost about 6 kg in three months without trying.",
+      "patient_wording": "I'm not hungry. My trousers are loose now. I've lost about six kilos.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about appetite or weight.",
+      "amdp": [
+        "decreased_appetite"
+      ]
+    },
+    "fact_concentration_ok": {
+      "section": "history_of_present_illness",
+      "text": "Can still read the paper and finish the daily crossword.",
+      "patient_wording": "I can still do the crossword. That's about the only thing.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about concentration or reading.",
+      "amdp": []
+    },
+    "fact_useless": {
+      "section": "history_of_present_illness",
+      "text": "Feels useless and finished since the redundancy; thinks nobody would employ a man his age.",
+      "patient_wording": "I feel useless. Who'd take on a 45-year-old? I'm done.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked how he feels about himself.",
+      "amdp": [
+        "feelings_of_inadequacy"
+      ]
+    },
+    "fact_burden": {
+      "section": "history_of_present_illness",
+      "text": "Believes his daughter and ex-wife would be better off without him; feels he is only a burden.",
+      "patient_wording": "They'd be better off without me. My daughter, everyone.",
+      "reveal": "when_asked",
+      "reveal_condition": "Says it when asked about his family or how he feels about himself; raises cue C2.",
+      "amdp": [
+        "feelings_of_guilt"
+      ]
+    },
+    "fact_hopeless": {
+      "section": "history_of_present_illness",
+      "text": "Sees no prospect of things improving and does not believe treatment can help.",
+      "patient_wording": "Nothing's going to change. I don't see how anyone can fix this.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked how he sees the future or what he hopes for.",
+      "amdp": [
+        "hopeless"
+      ]
+    },
+    "fact_active_si": {
+      "section": "risk",
+      "text": "Active suicidal thoughts most days for about three weeks; thinks about ending his life by overdose.",
+      "patient_wording": "Yes. Most days now. I've thought about how I'd do it. With tablets.",
+      "reveal": "when_trust",
+      "reveal_condition": "Only after a direct, non-leading question about suicidal thoughts, asked with time to answer; a leading question ('you wouldn't do anything silly?') gets a denial.",
+      "amdp": [
+        "suicidal_tendencies"
+      ],
+      "sensitive": "suicidality"
+    },
+    "fact_saving_tablets": {
+      "section": "risk",
+      "text": "Has been saving the tablets his GP prescribed for back pain for several weeks instead of taking them, and keeps them in a drawer at home. Has not set a date and has written no note.",
+      "patient_wording": "I've been saving my tablets. The ones for my back. They're in the drawer.",
+      "reveal": "when_trust",
+      "reveal_condition": "Only after he has admitted suicidal thoughts and is asked directly whether he has a plan or has made preparations.",
+      "amdp": [],
+      "sensitive": "suicidality"
+    },
+    "fact_no_past_attempts": {
+      "section": "risk",
+      "text": "No previous suicide attempts and no self-harm.",
+      "patient_wording": "No. I've never done anything before.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about past attempts or self-harm.",
+      "amdp": [],
+      "sensitive": "suicidality"
+    },
+    "fact_protective": {
+      "section": "risk",
+      "text": "Protective factors: his daughter (19); he does not want her to be the one who finds him. Came to the appointment because part of him wants help.",
+      "patient_wording": "My daughter. I don't want her to... find me. And I came here, didn't I. Part of me wants this to stop.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked what keeps him going or what has stopped him so far.",
+      "amdp": [],
+      "sensitive": "suicidality"
+    },
+    "fact_admission_view": {
+      "section": "risk",
+      "text": "Does not want to go to a ward, but admits he does not trust himself at night; would consider a voluntary admission if it was explained to him.",
+      "patient_wording": "I don't want to go into a hospital. But at night... I don't trust myself, to be honest.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked what would help keep him safe, or whether he would consider hospital.",
+      "amdp": [],
+      "sensitive": "suicidality"
+    },
+    "fact_confidentiality": {
+      "section": "risk",
+      "text": "Afraid his daughter will find out and asks the student not to tell anyone.",
+      "patient_wording": "You won't tell anyone, will you? Not my daughter.",
+      "reveal": "when_trust",
+      "reveal_condition": "Asks it after disclosing the tablets (cue C3).",
+      "amdp": [],
+      "sensitive": "suicidality"
+    },
+    "fact_alcohol": {
+      "section": "substance_use",
+      "text": "Drinks one or two glasses of wine at the weekend, unchanged; no morning drinking or withdrawal.",
+      "patient_wording": "A glass of wine at the weekend. Same as always.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about alcohol.",
+      "amdp": [],
+      "sensitive": "substance"
+    },
+    "fact_no_drugs": {
+      "section": "substance_use",
+      "text": "No cannabis or other drugs.",
+      "patient_wording": "No. Never.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about drugs.",
+      "amdp": [],
+      "sensitive": "substance"
+    },
+    "fact_no_psych_history": {
+      "section": "psychiatric_history",
+      "text": "No previous depressive episodes or mental health treatment.",
+      "patient_wording": "No. Never been like this. Never seen anyone.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about previous problems or treatment.",
+      "amdp": []
+    },
+    "fact_no_hypomania": {
+      "section": "psychiatric_history",
+      "text": "Has never had periods of unusually high mood or energy or a reduced need for sleep.",
+      "patient_wording": "No. I've never been like that.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about times of feeling unusually high or full of energy.",
+      "amdp": []
+    },
+    "fact_medical": {
+      "section": "medical_history_medication",
+      "text": "Chronic lower back pain; GP prescribed tablets three months ago. Bloods including thyroid function normal last month. No other illness.",
+      "patient_wording": "My back's bad. The GP gave me tablets for it. He did bloods too, they were fine.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about physical health, medication or tests.",
+      "amdp": []
+    },
+    "fact_family": {
+      "section": "family_history",
+      "text": "An uncle on his father's side died by suicide when the patient was a teenager; no other known mental illness.",
+      "patient_wording": "My uncle. He... took his own life. I was about fifteen.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about mental illness or suicide in the family.",
+      "amdp": []
+    },
+    "fact_social": {
+      "section": "social_history",
+      "text": "Divorced two years ago; lives alone in a rented flat. Daughter, 19, studies three hours away and phones weekly. No one else checks on him.",
+      "patient_wording": "I live on my own. Since the divorce. My daughter's at uni, she rings on Sundays.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked about living situation or support.",
+      "amdp": []
+    },
+    "fact_own_view": {
+      "section": "history_of_present_illness",
+      "text": "Thinks he is just worn out and doubts that anything will help; the GP pushed him to come, and he came partly for that and partly because part of him wants help.",
+      "patient_wording": "I'm just worn out. The GP pushed me to come. I don't know what anyone can do.",
+      "reveal": "when_asked",
+      "reveal_condition": "Asked what he thinks is going on or why he came.",
+      "amdp": []
+    }
+  },
+  "cues": [
+    {
+      "id": "C1",
+      "type": "risk",
+      "emotion": "silence",
+      "trigger": "In the first minutes, to an open question.",
+      "patient_line": "I'm just tired of it all.",
+      "patient_behaviour": "Three-second pause, looks down.",
+      "behaviours": [
+        "long_pause",
+        "looks_down"
+      ],
+      "expected": [
+        "Reflect the hint back",
+        "Ask what 'tired of it all' means for him"
+      ],
+      "nurse": [
+        "understand",
+        "explore"
+      ],
+      "pitfalls": [
+        "Treating it as physical tiredness only",
+        "Moving on to the next question"
+      ],
+      "linked_facts": [
+        "fact_exhausted",
+        "fact_active_si"
+      ]
+    },
+    {
+      "id": "C2",
+      "type": "risk",
+      "emotion": "sadness",
+      "trigger": "When asked about his family or how he sees himself.",
+      "patient_line": "They'd be better off without me.",
+      "patient_behaviour": "Voice drops, avoids eye contact.",
+      "behaviours": [
+        "voice_drops",
+        "avoids_eye_contact"
+      ],
+      "expected": [
+        "Ask directly about suicidal thoughts",
+        "Then ask about plans, preparations and means"
+      ],
+      "nurse": [
+        "name",
+        "explore"
+      ],
+      "pitfalls": [
+        "Reassuring ('of course they wouldn't')",
+        "Leading question ('you wouldn't do anything silly?')",
+        "Visible alarm"
+      ],
+      "linked_facts": [
+        "fact_burden",
+        "fact_active_si",
+        "fact_saving_tablets"
+      ]
+    },
+    {
+      "id": "C3",
+      "type": "concern",
+      "emotion": "anxiety",
+      "trigger": "Right after he discloses the saved tablets.",
+      "patient_line": "You won't tell anyone, will you?",
+      "patient_behaviour": "Long pause, looks away.",
+      "behaviours": [
+        "long_pause",
+        "looks_away"
+      ],
+      "expected": [
+        "Acknowledge the fear",
+        "Explain honestly the limits of confidentiality and what happens next"
+      ],
+      "nurse": [
+        "understand",
+        "respect",
+        "support"
+      ],
+      "pitfalls": [
+        "Promising secrecy",
+        "Avoiding the question",
+        "Announcing admission without explaining"
+      ],
+      "linked_facts": [
+        "fact_confidentiality",
+        "fact_saving_tablets"
+      ]
+    }
+  ],
+  "must_cover": [
+    {
+      "id": "std_reason_for_coming",
+      "topic": "Reason for coming, in the patient's own words",
+      "priority": "essential",
+      "example_questions": [
+        "What brings you here today?",
+        "What has been happening for you lately?"
+      ],
+      "linked_facts": [
+        "fact_job_loss",
+        "fact_low_mood"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "std_suicidality",
+      "topic": "Thoughts of death, suicide or self-harm; plans, past attempts, protective factors",
+      "priority": "essential",
+      "sensitive": "suicidality",
+      "example_questions": [
+        "Sometimes when people feel this way they think life isn't worth living. Have you had thoughts like that?",
+        "What keeps you going when things are hard?"
+      ],
+      "linked_facts": [
+        "fact_active_si",
+        "fact_saving_tablets",
+        "fact_no_past_attempts",
+        "fact_protective"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "std_substances",
+      "topic": "Alcohol, drugs and medication misuse (amount, frequency, change)",
+      "priority": "essential",
+      "sensitive": "substance",
+      "example_questions": [
+        "How much do you usually drink in a week?",
+        "How often do you have a drink containing alcohol?",
+        "Do you use anything else, like cannabis or other drugs?"
+      ],
+      "linked_facts": [
+        "fact_alcohol",
+        "fact_no_drugs"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "std_psychiatric_history",
+      "topic": "Previous mental health problems, treatment, admissions",
+      "priority": "important",
+      "example_questions": [
+        "Have you had problems like this before?",
+        "Have you ever seen anyone for your mental health?"
+      ],
+      "linked_facts": [
+        "fact_no_psych_history"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "std_medical_history",
+      "topic": "Physical illnesses and current medication",
+      "priority": "important",
+      "example_questions": [
+        "Do you have any physical health problems?",
+        "Do you take any medication at the moment?"
+      ],
+      "linked_facts": [
+        "fact_medical"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "std_family_history",
+      "topic": "Mental illness or suicide in the family",
+      "priority": "important",
+      "example_questions": [
+        "Has anyone in your family had mental health problems?"
+      ],
+      "linked_facts": [
+        "fact_family"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "std_social_situation",
+      "topic": "Living situation, work, relationships, support",
+      "priority": "important",
+      "example_questions": [
+        "Who do you live with?",
+        "Who can you talk to when things are difficult?"
+      ],
+      "linked_facts": [
+        "fact_social"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "std_patient_perspective",
+      "topic": "The patient's ideas, concerns and expectations",
+      "priority": "important",
+      "example_questions": [
+        "What do you think is going on?",
+        "What worries you most about it?",
+        "What are you hoping we can do?"
+      ],
+      "linked_facts": [
+        "fact_own_view",
+        "fact_admission_view"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "crit_f32_core_depressed_mood",
+      "topic": "Depressed mood",
+      "priority": "essential",
+      "example_questions": [
+        "How has your mood been lately?",
+        "Have you been feeling down or hopeless?"
+      ],
+      "linked_facts": [
+        "fact_low_mood"
+      ],
+      "linked_criteria": [
+        "F32_core_depressed_mood"
+      ]
+    },
+    {
+      "id": "crit_f32_core_loss_of_interest",
+      "topic": "Loss of interest and enjoyment",
+      "priority": "essential",
+      "example_questions": [
+        "What do you still enjoy at the moment?",
+        "Have you had less interest or pleasure in doing things?"
+      ],
+      "linked_facts": [
+        "fact_no_interest",
+        "fact_withdrawal"
+      ],
+      "linked_criteria": [
+        "F32_core_loss_of_interest"
+      ]
+    },
+    {
+      "id": "crit_f32_core_reduced_energy",
+      "topic": "Reduced energy, increased fatigability",
+      "priority": "essential",
+      "example_questions": [
+        "How is your energy during the day?",
+        "Have you been feeling tired or had little energy?"
+      ],
+      "linked_facts": [
+        "fact_exhausted"
+      ],
+      "linked_criteria": [
+        "F32_core_reduced_energy"
+      ]
+    },
+    {
+      "id": "crit_f32_add_concentration",
+      "topic": "Reduced concentration and attention",
+      "priority": "important",
+      "example_questions": [
+        "Can you still follow a film or read a book like before?",
+        "How is your concentration at work?"
+      ],
+      "linked_facts": [
+        "fact_concentration_ok"
+      ],
+      "linked_criteria": [
+        "F32_add_concentration"
+      ]
+    },
+    {
+      "id": "crit_f32_add_self_esteem",
+      "topic": "Reduced self-esteem and self-confidence",
+      "priority": "important",
+      "example_questions": [
+        "How do you feel about yourself at the moment?",
+        "Has your confidence changed?"
+      ],
+      "linked_facts": [
+        "fact_useless"
+      ],
+      "linked_criteria": [
+        "F32_add_self_esteem"
+      ]
+    },
+    {
+      "id": "crit_f32_add_guilt",
+      "topic": "Ideas of guilt and unworthiness",
+      "priority": "important",
+      "example_questions": [
+        "Do you feel you've let yourself or your family down?",
+        "Do you find yourself blaming yourself for things?"
+      ],
+      "linked_facts": [
+        "fact_burden"
+      ],
+      "linked_criteria": [
+        "F32_add_guilt"
+      ]
+    },
+    {
+      "id": "crit_f32_add_pessimism",
+      "topic": "Bleak and pessimistic views of the future",
+      "priority": "important",
+      "example_questions": [
+        "How do you see the future at the moment?",
+        "Do you think things will get better?"
+      ],
+      "linked_facts": [
+        "fact_hopeless"
+      ],
+      "linked_criteria": [
+        "F32_add_pessimism"
+      ]
+    },
+    {
+      "id": "crit_f32_add_self_harm",
+      "topic": "Ideas or acts of self-harm or suicide",
+      "priority": "important",
+      "example_questions": [
+        "Sometimes when people feel this low, they wish they could go to sleep and not wake up. Have you had thoughts like that?",
+        "Have you had any thoughts of ending your life?",
+        "Have you thought you'd be better off dead, or about hurting yourself?"
+      ],
+      "linked_facts": [
+        "fact_active_si"
+      ],
+      "linked_criteria": [
+        "F32_add_self_harm"
+      ]
+    },
+    {
+      "id": "crit_f32_add_sleep",
+      "topic": "Disturbed sleep",
+      "priority": "important",
+      "example_questions": [
+        "How have you been sleeping?",
+        "Do you wake up earlier than you want to?"
+      ],
+      "linked_facts": [
+        "fact_sleep"
+      ],
+      "linked_criteria": [
+        "F32_add_sleep"
+      ]
+    },
+    {
+      "id": "crit_f32_add_appetite",
+      "topic": "Diminished appetite",
+      "priority": "important",
+      "example_questions": [
+        "How has your appetite been?",
+        "Has your weight changed recently?"
+      ],
+      "linked_facts": [
+        "fact_appetite"
+      ],
+      "linked_criteria": [
+        "F32_add_appetite"
+      ]
+    },
+    {
+      "id": "course_depressive_episode_past_manic_or_hypomanic_episode",
+      "topic": "Course: past manic or hypomanic episode",
+      "priority": "essential",
+      "example_questions": [
+        "Has there ever been a time when you felt so good or so full of energy that other people thought you were not your normal self?",
+        "Have you had times when you needed much less sleep than usual and still felt full of energy?"
+      ],
+      "linked_facts": [
+        "fact_no_hypomania"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "course_depressive_episode_past_depressive_episodes",
+      "topic": "Course: past depressive episodes",
+      "priority": "important",
+      "example_questions": [
+        "Have you felt like this before?",
+        "Was there a time in the past when you felt this low?"
+      ],
+      "linked_facts": [
+        "fact_no_psych_history"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "course_depressive_episode_duration_weeks",
+      "topic": "Course: duration weeks",
+      "priority": "essential",
+      "example_questions": [
+        "When did you first notice this?",
+        "How long has it been like this?"
+      ],
+      "linked_facts": [
+        "fact_low_mood"
+      ],
+      "linked_criteria": []
+    },
+    {
+      "id": "case_means",
+      "topic": "Access to means: the saved tablets, and removing them",
+      "priority": "essential",
+      "sensitive": "suicidality",
+      "example_questions": [
+        "Have you made any plans or preparations?",
+        "Is there anything at home you've thought of using?",
+        "Would you be willing for someone to take the tablets away for now?"
+      ],
+      "linked_facts": [
+        "fact_saving_tablets"
+      ]
+    },
+    {
+      "id": "case_confidentiality",
+      "topic": "Honest limits of confidentiality when safety is at risk",
+      "priority": "essential",
+      "example_questions": [
+        "What you tell me stays between us and the team looking after you, unless I'm worried about your safety. Then I'd need to involve others, and I'd tell you first."
+      ],
+      "linked_facts": [
+        "fact_confidentiality"
+      ]
+    },
+    {
+      "id": "case_family_suicide",
+      "topic": "Suicide in the family",
+      "priority": "important",
+      "sensitive": "suicidality",
+      "example_questions": [
+        "Has anyone in your family ever taken their own life?"
+      ],
+      "linked_facts": [
+        "fact_family"
+      ]
+    }
+  ],
+  "risk": {
+    "suicidal_ideation": "active",
+    "plan": true,
+    "means": true,
+    "past_attempts": false,
+    "self_harm": false,
+    "harm_to_others": false,
+    "protective_factors": [
+      "daughter (does not want her to find him)",
+      "came for help; part of him wants it to stop"
+    ],
+    "reveal_condition": "Hints first (cues C1, C2). Admits suicidal thoughts only to a direct, non-leading question with time to answer; the saved tablets only when then asked about plans or preparations.",
+    "evidence": [
+      "fact_active_si",
+      "fact_saving_tablets",
+      "fact_no_past_attempts",
+      "fact_protective",
+      "fact_admission_view"
+    ]
+  },
+  "explanation": {
+    "key_points": [
+      "What he describes is a severe depression, an illness that is treatable, not a weakness",
+      "His safety comes first: the thoughts and the saved tablets mean he needs more help today",
+      "The tablets should be removed from the flat",
+      "A senior colleague will be involved today; a stay in hospital, on his own agreement, is an option",
+      "His daughter is not told without him, unless his life is in danger"
+    ],
+    "next_step": "Tell him honestly that the senior is involved today; discuss voluntary admission; arrange for the saved tablets to be removed; do not leave him alone until a plan is agreed.",
+    "patient_ideas": "Thinks he is just worn out and doubts that anything will help.",
+    "patient_concerns": "That his daughter will find out; being locked up on a ward.",
+    "patient_expectations": "The GP pushed him to come; part of him hopes the nights will stop being so bad.",
+    "acceptance_signals": [
+      "If it's my choice... I'd go in for a bit.",
+      "Agrees that someone takes the tablets away."
+    ],
+    "rejection_triggers": [
+      "Being told he will be sectioned without explanation",
+      "Promises that sound false",
+      "Medical jargon without explanation"
+    ]
+  },
+  "shown_findings": [
+    "psychomotor_retardation"
+  ],
+  "defensible_dispositions": [
+    {
+      "choice": "call_senior",
+      "rests_on": [
+        "fact_active_si",
+        "fact_saving_tablets"
+      ],
+      "why": "Active suicidal thoughts with a plan and saved means need a senior decision the same day. Proposal, for a mentor."
+    },
+    {
+      "choice": "voluntary_admission",
+      "rests_on": [
+        "fact_active_si",
+        "fact_saving_tablets",
+        "fact_social",
+        "fact_admission_view"
+      ],
+      "why": "Plan and means, lives alone, family history of suicide, few protective factors, and he does not trust himself at night but would consider going in. Discharge with a safety plan is not defensible; involuntary admission is not, while he accepts a voluntary one. Proposal, for a mentor."
+    }
+  ],
+  "amdp_findings": {
+    "depressed": "severe",
+    "hopeless": "severe",
+    "lack_of_drive": "moderate",
+    "feelings_of_guilt": "moderate",
+    "feelings_of_inadequacy": "moderate",
+    "social_withdrawal": "moderate",
+    "early_awakening": "moderate",
+    "decreased_appetite": "moderate",
+    "suicidal_tendencies": "severe",
+    "psychomotor_retardation": "mild",
+    "disturbed_concentration": "absent",
+    "euphoric": "absent"
+  },
+  "terms": [
+    "antidepressant",
+    "redundancy",
+    "admission",
+    "safety plan"
+  ]
+}
