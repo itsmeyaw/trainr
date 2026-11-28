@@ -68,7 +68,7 @@ export type InterviewResult = {
 
 export type CheckStatus = "present" | "partial" | "absent" | "not_observable" | "unverified";
 
-// out/report.json from `trainr score`: each Criterion's Checks with the Evidence behind them (src/trainr/report.py).
+// out/report.json from `trainr score`. It holds each Criterion's Checks with the Evidence behind them (src/trainr/report.py).
 export type Evidence = { id: string; quote: string; t: number; speaker: "student" | "patient" | "event" };
 export type InterviewReport = {
   criteria: {

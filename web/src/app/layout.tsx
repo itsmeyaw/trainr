@@ -20,7 +20,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "trainr",
-  description: "Practise a psychiatric video consultation with a simulated Patient, write your note and get a Report.",
+  description: "Practise a psychiatric video interview with a simulated Patient, write your note and get a Report.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

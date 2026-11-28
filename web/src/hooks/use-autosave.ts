@@ -6,7 +6,7 @@ export type SaveState = "saved" | "saving" | "error";
 export const SAVE_LABEL: Record<SaveState, string> = {
   saved: "All changes saved",
   saving: "Saving…",
-  error: "Not saved: check your connection",
+  error: "Not saved. Check your connection.",
 };
 export const SAVE_SHORT: Record<SaveState, string> = { saved: "Saved", saving: "Saving…", error: "Not saved" };
 

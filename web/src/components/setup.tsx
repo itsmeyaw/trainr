@@ -125,13 +125,13 @@ export function Setup({ c, onJoin }: { c: Case; onJoin: () => void }) {
                   </Label>
                 </li>
                 <li className="border-t pt-4 text-muted-foreground">
-                  Switch off camera effects such as eye contact correction, background blur or portrait mode (macOS: Control
-                  Centre → Video Effects; Windows: Studio Effects).
+                  Switch off camera effects such as eye contact correction, background blur or portrait mode. On macOS, open
+                  Control Centre, then Video Effects. On Windows, open Studio Effects.
                 </li>
               </ul>
             </Section>
             <Button size="lg" className="h-10 w-full" onClick={onJoin} disabled={!ready || !headphones}>
-              Join consultation
+              Join the Interview
             </Button>
             <p className="text-xs text-muted-foreground">
               {!ready || !headphones

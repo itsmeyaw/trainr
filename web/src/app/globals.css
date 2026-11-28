@@ -58,7 +58,7 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Light, clinical: green-grey neutrals, one deep green for actions, the current step and focus. */
+/* Light theme: green-grey neutrals, one deep green for actions, the current step and focus. */
 :root {
   --background: oklch(0.982 0.004 165);
   --foreground: oklch(0.22 0.014 170);

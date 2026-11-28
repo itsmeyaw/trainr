@@ -100,8 +100,8 @@ function GradingFailed({ session, busy, onRetry }: { session: SessionDetail; bus
           <h1>Grading failed</h1>
         </CardTitle>
         <CardDescription>
-          Your note is saved. Retry grading runs both parts again: it helps when the cause was temporary, such as a timeout,
-          but not when the Recording itself is missing or broken.
+          Your note is saved. Retry grading runs both parts again. It fixes a temporary cause, such as a timeout, but not a
+          missing or broken Recording.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -198,11 +198,11 @@ export function SessionView({ id }: { id: string }) {
             <Card>
               <CardHeader>
                 <CardTitle>
-                  <h1>The consultation was interrupted</h1>
+                  <h1>The Interview was interrupted</h1>
                 </CardTitle>
                 <CardDescription>
-                  The page was reloaded or left during the Interview, so the call cannot be resumed. You can still write your
-                  note and get a Report on it; the Interview itself may not be graded.
+                  The page was reloaded or left during the Interview, so it cannot be resumed. You can still write your
+                  note and get a Report on it. The Interview itself may not be graded.
                 </CardDescription>
               </CardHeader>
               <CardFooter className="gap-3">

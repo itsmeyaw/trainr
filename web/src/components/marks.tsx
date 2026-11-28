@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 
-/** Scores read good → mid → low; `low` is not the error red, which stays for failures and destructive actions. */
+/** Scores are good, mid or low. `low` is not the error red, which stays for failures and destructive actions. */
 export type Tone = "good" | "mid" | "low" | "none";
 
 const PILL: Record<Tone, string> = {
@@ -21,7 +21,7 @@ export const levelTone = (level: number | null): Tone =>
 export const gradeTone = (grade: string | null): Tone =>
   !grade ? "none" : "AB".includes(grade) ? "good" : grade === "C" ? "none" : grade === "D" ? "mid" : "low";
 
-/** A short status word with its icon; the colour only repeats what the word says. */
+/** A short status word with its icon. The colour only repeats what the word says. */
 export function Pill({ tone, icon: Icon, children, className }: {
   tone: Tone;
   icon?: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
@@ -36,7 +36,7 @@ export function Pill({ tone, icon: Icon, children, className }: {
   );
 }
 
-/** A Level of 1–5 as five bars and the number; without a Level, why there is none. */
+/** A Level from 1 to 5 as five bars and the number. Without a Level, it says why there is none. */
 export function LevelMark({ level, empty = "Not scored" }: { level: number | null; empty?: string }) {
   if (level === null) return <span className="text-xs leading-tight text-muted-foreground">{empty}</span>;
   const tone = levelTone(level);

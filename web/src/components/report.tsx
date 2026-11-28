@@ -47,7 +47,7 @@ const CHECK: Record<CheckStatus, Look> = {
   not_observable: { label: "Not observable", tone: "none", icon: MinusIcon },
   unverified: { label: "Unverified", tone: "none", icon: CircleHelpIcon },
 };
-// A Check to avoid reads the other way round: it costs credit when it happened.
+// A Check to avoid reads the other way round. It costs credit when it happened.
 const AVOID: Partial<Record<CheckStatus, Look>> = {
   present: { label: "Happened", tone: "low", icon: XIcon },
   absent: { label: "Avoided", tone: "good", icon: CheckIcon },
@@ -71,7 +71,7 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const MEASURES: [string, string, (x: number) => string][] = [
   ["duration_s", "Interview length", (x) => formatClock(x * 1000)],
   ["student_talk_share", "Your share of talk", pct],
-  ["student_median_wpm", "Your speaking rate", (x) => `${x} wpm`],
+  ["student_median_wpm", "Your speaking rate", (x) => `${x} words per minute`],
   ["median_reply_gap_s", "Pause before you reply", (x) => `${x} s`],
   ["interruptions", "Interruptions", String],
   ["verbal_backchannels", "Spoken backchannels", String],
@@ -85,8 +85,8 @@ const unitLabel = (u?: string) =>
   !u || u === "interview" ? null : /^C\d+$/.test(u) ? `Cue ${u.slice(1)}` : /^A\d+$/.test(u) ? `Action ${u.slice(1)}` : u;
 const clock = (t: number) => formatClock(Math.floor(t) * 1000);
 
-// The grader cites utterances and events by id (U005, E003) and calls the Student "the student": show the time
-// instead, and say "you" like the rest of the page.
+// The grader cites utterances and events by id, such as U005 and E003, and calls the Student "the student". Show the
+// time instead, and say "you" like the rest of the page.
 type Times = Map<string, number>;
 const VERB: Record<string, string> = { was: "were", replies: "reply", is: "are", has: "have", does: "do" };
 function plain(text: string, times: Times) {
@@ -148,7 +148,7 @@ function YesNo({ yes }: { yes: boolean }) {
   );
 }
 
-/** What to practise and how each Domain scored, side by side in one panel; a summary can sit under either column or
+/** What to practise and how each Domain scored, side by side in one panel. A summary can sit under the left column or
  * across the bottom, whichever keeps the two columns even. */
 function Overview({ steps, domains, left, bottom }: {
   steps: NextStep[];
@@ -251,7 +251,7 @@ function CheckDots({ checks }: { checks: Row["checks"] }) {
   const n = (t: Tone) => looks.filter((l) => l.tone === t).length;
   const judged = looks.length - n("none");
   const summary = `${n("good")} met, ${n("mid")} partly met, ${n("low")} not met, ${n("none")} not observable`;
-  // Each check as its own icon (✓ ◐ ✕ –), so the summary reads without colour too.
+  // Each check is its own icon, so the summary reads without colour too.
   return (
     <span className="flex items-center gap-2" title={summary}>
       <span className="flex items-center gap-0.5" aria-hidden>
@@ -290,7 +290,7 @@ function EvidenceList({ items, onSeek, times }: { items: Evidence[]; onSeek?: (t
               <span className="inline-flex h-5 shrink-0 items-center rounded-md border px-1.5 font-mono tabular-nums">{time}</span>
             )}
             <span className="mt-0.5 w-16 shrink-0 text-muted-foreground">{WHO[e.speaker]}</span>
-            <span className="mt-0.5 min-w-0">{e.speaker === "event" ? plain(e.quote, times) : `“${e.quote}”`}</span>
+            <span className="mt-0.5 min-w-0">{e.speaker === "event" ? plain(e.quote, times) : `"${e.quote}"`}</span>
           </li>
         );
       })}
@@ -298,7 +298,7 @@ function EvidenceList({ items, onSeek, times }: { items: Evidence[]; onSeek?: (t
   );
 }
 
-/** "Between level 3 (“…”) and level 5 (“…”)" becomes two labelled lines; a plain anchor gets its Level. */
+/** Splits "Between level 3 (...) and level 5 (...)" into two labelled lines. A plain anchor gets its Level. */
 function Anchor({ level, text }: { level: number | null; text: string }) {
   const m = text.match(/^Between level (\d) \([“"]([\s\S]+?)[”"]\) and level (\d) \([“"]([\s\S]+?)[”"]\)\.?$/);
   if (!m)
@@ -878,7 +878,7 @@ export function Report({ session }: { session: SessionDetail }) {
           </TabsContent>
         </Tabs>
         <p className="border-t pt-4 text-xs text-muted-foreground">
-          Formative feedback on what you said and did, and when; it never describes feelings. Beta criteria are measured
+          Formative feedback on what you said and did, and when. It never describes feelings. Beta criteria are measured
           automatically and not yet checked against expert raters.
         </p>
       </main>

@@ -136,7 +136,7 @@ export default function Home() {
       <AppHeader />
       <main className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8 sm:px-6">
         <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight">Practise a psychiatric consultation</h1>
+          <h1 className="text-2xl font-semibold tracking-tight">Practise a psychiatric interview</h1>
           <p className="max-w-3xl text-muted-foreground">
             Read the door note, hold a {minutes?.interview_minutes ?? 15}-minute video Interview with the Patient, then write
             your assessment note in {minutes?.note_minutes ?? 15} minutes. Each Session gets a Report on both.
@@ -188,7 +188,7 @@ export default function Home() {
                         disabled={starting}
                         className="w-full sm:w-auto"
                       >
-                        Start consultation
+                        Start the Interview
                       </Button>
                     </li>
                   );

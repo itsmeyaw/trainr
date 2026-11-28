@@ -1,6 +1,6 @@
 "use client";
 
-// The consultation, ported from the recording kit (kit/web/index.html): the same capture settings, stereo Recording,
+// The interview, ported from the recording kit (kit/web/index.html): the same capture settings, stereo Recording,
 // Calibration and client log, because `trainr ingest` reads them.
 import { Room, RoomEvent, Track, VideoPresets, type RemoteTrack } from "livekit-client";
 import {
@@ -36,8 +36,8 @@ const STATUS: Record<Exclude<Phase, "setup">, string> = {
   connecting: "Connecting…",
   waiting: "Waiting for the Patient to join…",
   calibrating: "Calibrating",
-  live: "Consultation in progress",
-  ending: "Ending the consultation…",
+  live: "Interview in progress",
+  ending: "Ending the Interview…",
   failed: "Not connected",
 };
 const MIMES = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
@@ -64,7 +64,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const [selfVideo, setSelfVideo] = useState<Track | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [lines, setLines] = useState({ patient: "", student: "" });
-  const [captions, setCaptions] = useState(false); // off by default, as in a real consultation
+  const [captions, setCaptions] = useState(false); // off by default, as in a real interview
   const [target, setTarget] = useState<{ text: string; x: number; y: number } | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [upload, setUpload] = useState<UploadState | null>(null);
@@ -93,14 +93,14 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     return () => window.removeEventListener("beforeunload", warn);
   }, [phase]);
 
-  // Runs in the click on "Join consultation", so the browser lets the audio start.
+  // Runs in the click on "Join the Interview", so the browser lets the audio start.
   function join() {
     const ac = new AudioContext({ sampleRate: 48000 });
     void ac.resume();
     setPhase("connecting");
     run(ac).catch((e: Error) => {
       call.current?.teardown();
-      // A browser error's name says what failed (NotAllowedError); an API error's is just "Error".
+      // A browser error's name says what failed, such as NotAllowedError. An API error's name is just "Error".
       setError(e.name && e.name !== "Error" ? `${e.name}: ${e.message}` : e.message);
       setPhase("failed");
     });
@@ -304,7 +304,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const nb = notes.current!.getBoundingClientRect();
     const targets: [string, string, number, number][] = [
       ["camera", "Look at your camera", window.innerWidth / 2, 22],
-      ["patient", "Look at the patient's face", pt.x + pt.width / 2, pt.y + pt.height / 2],
+      ["patient", "Look at the Patient's face", pt.x + pt.width / 2, pt.y + pt.height / 2],
       ["notes", "Look at your notes", nb.x + nb.width / 2, nb.y + nb.height / 2],
     ];
     for (const [name, text, x, y] of targets) {
@@ -358,7 +358,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
             disabled={phase === "calibrating" || phase === "ending" || phase === "failed"}
           >
             <PhoneOffIcon aria-hidden />
-            End consultation
+            End the Interview
           </Button>
         </div>
       </header>
@@ -389,7 +389,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
             </div>
           )}
           {(phase === "connecting" || phase === "waiting" || phase === "failed") && (
-            // Until the Patient is there, the tile says so: the photo alone looks like a live call.
+            // Until the Patient is there, cover the tile with its status, because the photo alone looks like a live call.
             <div className="absolute inset-0 grid place-items-center bg-foreground/70 backdrop-blur-xs">
               <div className="flex flex-col items-center gap-2 px-6 text-center text-white">
                 {phase === "failed" ? (
@@ -453,9 +453,9 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       {error && phase !== "ending" && (
         <Alert variant="destructive" className="fixed top-16 left-1/2 z-[60] w-full max-w-lg -translate-x-1/2">
           <TriangleAlertIcon aria-hidden />
-          <AlertTitle>Could not start the consultation</AlertTitle>
+          <AlertTitle>Could not start the Interview</AlertTitle>
           <AlertDescription>
-            {error}. Reloading tries again from the start; if it keeps failing, the problem is on the server or with this
+            {error}. Reloading tries again from the start. If it keeps failing, the problem is on the server or with this
             browser&apos;s camera and microphone, so come back later.
           </AlertDescription>
           <div className="col-start-2 mt-3 flex flex-wrap gap-2">
@@ -492,7 +492,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
           <Card className="w-full max-w-md">
             <CardHeader>
               <CardTitle>
-                <h2>Saving your consultation</h2>
+                <h2>Saving your Interview</h2>
               </CardTitle>
               <CardDescription>Keep this page open until the Recording is uploaded.</CardDescription>
             </CardHeader>

@@ -25,8 +25,8 @@ import { SAVE_LABEL, SAVE_SHORT, useAutosave } from "@/hooks/use-autosave";
 import { api, type Field, type Note, type NoteTemplate, type SessionDetail } from "@/lib/api";
 import { cn, parseUtc } from "@/lib/utils";
 
-// What goes in each field, shown while it is empty. Generic headings of a psychiatric assessment, nothing from the Case;
-// fields whose label already says it have none.
+// Placeholder text shown while a field is empty. It lists generic headings of a psychiatric assessment and nothing from
+// the Case. Fields whose label already says it have none.
 const HINT: Record<string, string> = {
   hpc: "Onset, duration and course; triggers; effect on work, sleep and daily life",
   past_psychiatric: "Previous episodes, diagnoses, treatment, admissions",
@@ -55,7 +55,7 @@ const HINT: Record<string, string> = {
   protective_factors: "People, reasons and plans that keep them safe",
 };
 const SHORT = new Set(["past_medical", "medication_allergies", "forensic", "diagnosis"]);
-// History is long, so it reads in three blocks; a field not listed here still shows, at the end.
+// History is long, so it is split into three blocks. A field not listed here still shows, at the end.
 const HISTORY_GROUPS: [string, string[]][] = [
   ["Presenting complaint", ["presenting_complaint", "hpc"]],
   ["Background", ["past_psychiatric", "past_medical", "medication_allergies", "family"]],
@@ -64,6 +64,12 @@ const HISTORY_GROUPS: [string, string[]][] = [
 
 const filled = (v?: string) => !!v?.trim();
 const capitalise = (s: string) => s[0].toUpperCase() + s.slice(1);
+// Keeps a hyphenated word on one line, so "self-harm" never wraps after the hyphen.
+const noBreak = (label: string) => (
+  <span>
+    {label.split(/(\S+-\S+)/).map((part, i) => (i % 2 ? <span key={i} className="whitespace-nowrap">{part}</span> : part))}
+  </span>
+);
 
 type Part = { id: string; title: string; done: number; total: number; summary?: string; fields?: Field[] };
 
@@ -121,7 +127,7 @@ function SymptomTicks({ legend, fields, ticked, onChange }: {
   );
 }
 
-/** A chart panel that is closed by default: there for checking, not for reading while writing. */
+/** A chart panel that is closed by default. It is for checking, not for reading while writing. */
 function ChartFold({ title, line, children }: { title: string; line: string; children: React.ReactNode }) {
   return (
     <details className="group rounded-xl border bg-card">
@@ -143,7 +149,7 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
   const [note, setNote] = useState<Note>(session.note);
   const [submitting, setSubmitting] = useState(false);
   const [confirm, setConfirm] = useState(false);
-  // Coming back to the note (it stays open while the timer runs) reopens the section the Student was on.
+  // Coming back to the note reopens the section the Student was on. The note stays open while the timer runs.
   const [part, setPart] = useState(() => sessionStorage.getItem(`trainr.note-part.${id}`) ?? "history");
   useEffect(() => sessionStorage.setItem(`trainr.note-part.${id}`, part), [id, part]);
   const save = useCallback((n: Note) => api.putNote(id, n), [id]);
@@ -152,7 +158,7 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
   useEffect(() => {
     api.noteTemplate().then(setTemplate, (e: Error) => toast.error(`Could not load the note form: ${e.message}`));
   }, []);
-  // Sections differ in length: a reserved scrollbar gutter stops the page jumping sideways between them.
+  // Sections differ in length, so a reserved scrollbar gutter stops the page jumping sideways between them.
   useEffect(() => {
     const html = document.documentElement;
     html.style.scrollbarGutter = "stable";
@@ -241,7 +247,7 @@ export function NoteForm({ session, onSubmitted }: { session: SessionDetail; onS
             {template.risk.map((f) => (
               <div key={f.key} className="grid gap-2 p-4 sm:grid-cols-[13rem_minmax(0,1fr)] sm:gap-4">
                 <Label htmlFor={`risk-${f.key}`} className="leading-snug sm:pt-2">
-                  {f.label.replaceAll("-", "\u2011")}
+                  {noBreak(f.label)}
                 </Label>
                 <Textarea
                   id={`risk-${f.key}`}
