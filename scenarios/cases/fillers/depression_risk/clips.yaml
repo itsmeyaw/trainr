@@ -1,27 +1,89 @@
 # Sounds Jordan makes the moment a student's turn ends, before his reply (agent/trainr_agent/fillers.py; on with
-# PATIENT_FILLERS=1). The case says he "pauses before hard answers and sometimes sighs", so a breath in comes before
-# many answers, a sigh only now and then before a hard one, and nothing before identity checks or goodbyes. A case
-# without a clips.yaml gets no sounds.
+# PATIENT_FILLERS=1). The case says he "pauses before hard answers and sometimes sighs". A case without a clips.yaml
+# gets no sounds.
 #
-# Made with scripts/filler_clips.py: the case's voice, eleven_v4_turbo, the voice's default settings, take 1 (seed 1)
-# of each sound, trimmed. hmm and um sit at the level the live voice reaches the student (-16.4 dB RMS, measured);
-# breaths and sighs keep their level relative to the voice, so they stay quieter than speech. To swap a take, copy
-# another out/fillers/depression_risk/<id>-<take>.wav over the file.
+# Who picks: the OpenAI Decisions API. It is asked `ask` with one choice per kind (the kind's `fits`) plus `none`, and
+# a kind is drawn with the odds it gives. When it has not answered in time, the kinds whose `when` holds are equally
+# likely, and a turn that asks nothing stays silent. Either way the drawn kind is voiced only with its own `p`, by one
+# of its clips that did not play on the previous turn, so about half of the turns get a sound.
+#   when: one rule, or a list of rules of which one must hold; in a rule every key must hold. {} always holds.
+#     labels: the student's turn has one of these: controller.py's labels, or the keyword guesses of fillers.py,
+#         which add `recall` (asks for a date, a duration or an amount) and `reasons` (asks why, or what he thinks
+#         or feels)
+#     openness: [lowest, highest] patient openness (0 guarded … 3 open) before this turn
+#     after_disclosure: the patient's last reply revealed a red-flag fact or delivered a cue
+#   never_on: labels of a turn that never gets this kind, whoever picks. At the top level: no sound at all.
+# Words never come before an answer about suicide or self-harm, and no clip says yes or no: the reply that follows is
+# written without knowing which sound came first.
 #
-# Per turn the first clip, in this order, whose `when` matches, that did not play on the previous turn, and whose roll
-# under `p` succeeds is played; when no roll succeeds the turn gets no sound.
-#   hard: the student's turn asks about one of hard_topics (true) or none of them (false)
-#   after_disclosure: the patient's last reply revealed a red-flag fact or delivered a cue
-#   openness: [lowest, highest] patient openness (0 guarded … 3 open) before this turn
+# Clips: made with scripts/filler_clips.py from `text`, in the case's voice with eleven_v4_turbo and the voice's
+# default settings; `take` is the seed. Spoken clips sit at the level the live voice reaches the student (-16.4 dB
+# RMS, measured); breaths and sighs keep their level relative to the voice, so they stay quieter than speech. No clip
+# is longer than 1.0 s, because the reply starts about 1.1 s after the turn is confirmed. `says` is the clip's
+# word(s): a reply that opens with the same word, or with "um", loses that opening. To swap a take, copy another
+# out/fillers/depression_risk/<id>-<take>.wav over the file.
 voice_id: av1BMOR1GPgThz9p4fLo
 model: eleven_v4_turbo
 sample_rate: 24000
-hard_topics: [mood, self_worth_guilt, hopelessness_future, suicidal_thoughts, suicide_plan_intent_means,
-              past_self_harm_attempts, work_finances, interest_enjoyment, risk_vague]
 never_on: [identity_check, closing]
-clips:  # the usual sound is a breath in, which fits before almost any reply; sighs and "hmm" stay occasional
-  - {id: breath_in, file: breath_in.wav, text: "[inhales]...", p: 0.6, when: {}}
-  - {id: sigh, file: sigh.wav, text: "[sighs]...", p: 0.2, when: {hard: true}}
-  - {id: exhale, file: exhale.wav, text: "[exhales]...", p: 0.2, when: {after_disclosure: true}}
-  - {id: hmm, file: hmm.wav, text: "Hmm.", p: 0.1, when: {hard: false, openness: [0, 1]}}
-  - {id: um, file: um.wav, text: "Um...", p: 0.05, when: {hard: false}}
+ask: >
+  The patient is a man of 34 with depression who answers slowly and guardedly. Before he answers the student he may
+  make one short sound. Which one would he most naturally make before answering what the student just said? The
+  student's last word or two may be missing.
+none: >
+  No sound. The student asked nothing (a greeting, thanks, a remark, a half sentence), or checks his name or date of
+  birth, or asks something he answers at once with yes, no or a plain fact, or is saying goodbye.
+kinds:
+  breath:
+    fits: A quiet breath in or out, as someone gathers themselves. Fits before almost any answer, also a hard one.
+    p: 0.6
+    when: {}
+  sigh:
+    fits: >
+      A heavy sigh. The question touches something painful, such as his low mood, feeling worthless or a burden, the
+      future, losing his job, or thoughts of suicide, and answering costs him effort.
+    p: 0.5
+    when:
+      - labels: [mood, self_worth_guilt, hopelessness_future, suicidal_thoughts, suicide_plan_intent_means,
+                 past_self_harm_attempts, risk_vague, work_finances, interest_enjoyment]
+      - after_disclosure: true
+  think:
+    fits: >
+      "Hmm", "um" or "erm". He needs a moment to think before he can answer. Not before a question about suicide or
+      self-harm.
+    p: 0.4
+    when: {}
+    never_on: &risk [suicidal_thoughts, suicide_plan_intent_means, past_self_harm_attempts, risk_vague]
+  open:
+    fits: >
+      "Well..." or "I mean...". An open question invites him to explain or describe something in his own words, such
+      as "tell me about that" or "how has that been?". Not before a yes/no question and not before a question about
+      suicide or self-harm.
+    p: 0.5
+    when: {labels: [open_question], openness: [1, 3]}
+    never_on: *risk
+  unsure:
+    fits: >
+      "I dunno...". He is asked why something is so, or what he thinks or feels about something, and has no ready
+      answer. Not before a question of fact and not before a question about suicide or self-harm.
+    p: 0.4
+    when: {labels: [reasons]}
+    never_on: *risk
+  recall:
+    fits: >
+      "Let's see...". He has to work out a date, a duration or an amount, such as when it started, how long it has
+      lasted or how many hours he sleeps. Not before a question about suicide or self-harm.
+    p: 0.5
+    when: {labels: [recall, timeline]}
+    never_on: *risk
+clips:
+  - {id: breath_in, kind: breath, file: breath_in.wav, text: "[inhales]...", take: 1}
+  - {id: exhale, kind: breath, file: exhale.wav, text: "[exhales]...", take: 1}
+  - {id: sigh, kind: sigh, file: sigh.wav, text: "[sighs]...", take: 1}
+  - {id: hmm, kind: think, file: hmm.wav, text: "Hmm.", take: 1, says: hmm}
+  - {id: um, kind: think, file: um.wav, text: "Um...", take: 1, says: um}
+  - {id: erm, kind: think, file: erm.wav, text: "Erm...", take: 1, says: erm}
+  - {id: well, kind: open, file: well.wav, text: "Well...", take: 1, says: well}
+  - {id: i_mean, kind: open, file: i_mean.wav, text: "I mean...", take: 1, says: i mean}
+  - {id: i_dunno, kind: unsure, file: i_dunno.wav, text: "I dunno...", take: 2, says: i dunno}  # take 1 is 0.97 s
+  - {id: lets_see, kind: recall, file: lets_see.wav, text: "Let's see...", take: 2, says: let's see}  # take 1 is 0.93 s

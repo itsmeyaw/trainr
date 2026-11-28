@@ -50,7 +50,7 @@ server = AgentServer(setup_fnc=setup, num_idle_processes=1)  # each warm process
 
 
 class Patient(Agent):
-    sounds: fillers.Fillers | None = None  # a breath or "hmm" when a turn is confirmed (fillers.py), set by entrypoint
+    sounds: fillers.Fillers | None = None  # a breath or "well..." when a turn is confirmed (fillers.py), set by entrypoint
 
     def __init__(self, case: dict, post) -> None:
         self.case, self.post = case, post
@@ -247,7 +247,7 @@ async def entrypoint(ctx: JobContext) -> None:
         **({"tts_text_transforms": sounds.tts_text_transforms()} if sounds else {}),
     )
     if sounds:
-        sounds.attach(session)
+        sounds.attach(session, patient.begun.is_set)
     last_user_stop: list[float | None] = [None]
     early = {"words": 0, "at": 0.0}
 

@@ -8,7 +8,7 @@ out/fillers/<case>/<sound>-<take>.wav with a JSON summary. Copy the takes you ch
 scenarios/cases/fillers/<case>/ and list them in its clips.yaml.
 
 Run from the repo root with ELEVENLABS_API_KEY set:
-  python scripts/filler_clips.py depression_risk [--takes 3] [--transcribe]
+  python scripts/filler_clips.py depression_risk [--takes 3] [--transcribe] [--only erm,well]
 --transcribe runs ElevenLabs speech-to-text on each take, to flag a take where a tag was read out as a word.
 """
 
@@ -38,6 +38,14 @@ SOUNDS = {  # id: (text sent to ElevenLabs, voiced: True when it is a word-like 
     "hmm": ("Hmm.", True),
     "mm": ("Mm.", True),
     "um": ("Um...", True),
+    # Words and short phrases: none of them answers anything, so none can contradict the reply that follows.
+    # Tried and longer than MAX_S in this voice: "I don't know..." 1.1 s, "Not sure..." 1.1 s, "Let me think..." 1.2 s,
+    # "It's hard to say..." 1.4 s.
+    "erm": ("Erm...", True),
+    "well": ("Well...", True),
+    "i_mean": ("I mean...", True),
+    "i_dunno": ("I dunno...", True),
+    "lets_see": ("Let's see...", True),
 }
 LIVE_OFFSET_DB = 2.7  # measured 2026-11-28: the live patient reaches the student 2.7 dB louder than this script's
 # pcm output of the same voice (-16.4 vs -19.1 dB RMS), so every take is raised by that much
@@ -110,17 +118,29 @@ def main() -> None:
     ap.add_argument("case")
     ap.add_argument("--takes", type=int, default=3)
     ap.add_argument("--transcribe", action="store_true")
+    ap.add_argument("--only", default="", help="comma-separated sound ids; the other takes on disk are left alone")
     a = ap.parse_args()
+    only = set(filter(None, a.only.split(",")))
+    if only - SOUNDS.keys():
+        raise SystemExit(f"unknown sounds: {sorted(only - SOUNDS.keys())}")
     case = yaml.safe_load((ROOT / "scenarios" / "cases" / f"{a.case}.yaml").read_text())
     voice = case["patient_agent"]["voice_id"]
     out = ROOT / "out" / "fillers" / a.case
     out.mkdir(parents=True, exist_ok=True)
-    ref = tts(voice, REFERENCE, seed=1)
-    ref_rms = active_rms(ref)
-    (out / "reference.wav").write_bytes(wav_bytes(trim(ref)))
-    summary = {"voice_id": voice, "model": MODEL, "sample_rate": SR, "reference": REFERENCE,
-               "reference_rms_db": db(ref_rms), "reference_peak_db": db(float(np.max(np.abs(ref)))), "takes": []}
+    before = json.loads((out / "takes.json").read_text()) if (out / "takes.json").exists() else None
+    if before and before["voice_id"] == voice and before["reference"] == REFERENCE:
+        summary = before  # same voice and sentence: keep its level, so new takes sit with the ones already made
+        ref_rms = 10 ** (summary["reference_rms_db"] / 20)
+    else:
+        ref = tts(voice, REFERENCE, seed=1)
+        ref_rms = active_rms(ref)
+        (out / "reference.wav").write_bytes(wav_bytes(trim(ref)))
+        summary = {"voice_id": voice, "model": MODEL, "sample_rate": SR, "reference": REFERENCE,
+                   "reference_rms_db": db(ref_rms), "reference_peak_db": db(float(np.max(np.abs(ref)))), "takes": []}
+    summary["live_offset_db"] = LIVE_OFFSET_DB
     for sound, (text, voiced) in SOUNDS.items():
+        if only and sound not in only:
+            continue
         for take in range(1, a.takes + 1):
             raw = tts(voice, text, seed=take)
             y = trim(raw)
@@ -128,7 +148,9 @@ def main() -> None:
             # voiced sounds sit at speech level; a breath or sigh only comes down if it is louder than speech
             gain_db = float(np.clip(db(ref_rms) - db(rms), -12, 6)) if voiced else min(0.0, db(ref_rms) - db(rms))
             gain_db += LIVE_OFFSET_DB
-            y = np.clip(y * 10 ** (gain_db / 20), -1, 1)
+            if len(y):  # never into clipping: a take with sharp peaks stays a little quieter instead
+                gain_db = min(gain_db, -1.0 - db(float(np.max(np.abs(y)))))
+            y = y * 10 ** (gain_db / 20)
             name = f"{sound}-{take}.wav"
             (out / name).write_bytes(wav_bytes(y))
             row = {"file": name, "sound": sound, "text": text, "seed": take, "raw_s": round(len(raw) / SR, 2),
@@ -137,7 +159,7 @@ def main() -> None:
                    "peak_db": db(float(np.max(np.abs(y)))) if len(y) else None}
             if a.transcribe and len(y):
                 row["heard_as"] = transcribe(y)
-            summary["takes"].append(row)
+            summary["takes"] = [r for r in summary["takes"] if r["file"] != name] + [row]
             print(json.dumps(row), flush=True)
     (out / "takes.json").write_text(json.dumps(summary, indent=1))
     print(f"reference {summary['reference_rms_db']} dB RMS; takes in {out}")
