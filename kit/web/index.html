@@ -160,8 +160,10 @@ async function finish() {
   document.title = 'trainr — uploaded';
 }
 
-$('start').onclick = start;
+// start() leaves the button disabled; a failed start (e.g. camera or microphone blocked) must say why, and a retry needs a reload.
+const go = () => start().catch((e) => status(`Could not start (${e.name}: ${e.message}). Check that this browser can use your camera and microphone, then reload the page.`));
+$('start').onclick = go;
 $('finish').onclick = finish;
-if (auto) start();
+if (auto) go();
 </script>
 </html>

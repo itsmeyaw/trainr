@@ -107,6 +107,7 @@ async def run(a: argparse.Namespace) -> None:
     async def send(obj: dict) -> None:
         await room.local_participant.publish_data(json.dumps(obj), topic="trainr")
 
+    print(f"patient connected to room '{a.room}'; waiting for the student to press Start on the page", flush=True)
     await begin.wait()
     prev_who = None
     n = 0
