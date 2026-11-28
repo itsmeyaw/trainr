@@ -9,13 +9,13 @@
   /* Violet in dark and light (only the call page switches to yellow in light mode) */
   :root {
     --bg: #0f0f11; --panel: #18181b; --panel-2: #222227; --panel-3: #2a2a30; --line: #2b2b31;
-    --text: #ececf1; --muted: #8b8b96; --accent: #5b63f0; --accent-ink: #fff; --accent-text: #8f9bff; --accent-soft: rgba(109,123,255,.16);
+    --text: #ececf1; --muted: #a2a2ad; --accent: #5b63f0; --accent-ink: #fff; --accent-text: #8f9bff; --accent-soft: rgba(109,123,255,.16);
     --v1: #7c87ff; --v2: #a98bff; --num-a: #aab3ff; --num-b: #d3b8ff;
     --good: #3dd68c; --mid: #f5a524; --bad: #d0383d; --card-shadow: none; --radius: 18px;
   }
   :root.light {
     --bg: #e8e8e8; --panel: #f6f6f6; --panel-2: #ececec; --panel-3: #e0e0e4; --line: #dcdcdc;
-    --text: #26242e; --muted: #7a7882; --accent-soft: rgba(109,123,255,.14); --accent-text: #4f56d8;
+    --text: #26242e; --muted: #5f5d68; --accent-soft: rgba(109,123,255,.14); --accent-text: #4f56d8;
     --v1: #6d7bff; --v2: #9b7bff; --num-a: #4f56d8; --num-b: #8b5cf6;
     --good: #12a150; --mid: #d97706; --bad: #dc2626; --card-shadow: 0 4px 35px rgba(0,0,0,.08);
   }
@@ -211,7 +211,8 @@ const ring = (frac, big, small, id, color) => {
 const dots = (lvl) => `<span class="dots">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= lvl ? "on" : ""}"></i>`).join("")}<span>${lvl}/5</span></span>`;
 // form_check writes ids like 'passive_death_wish'; show them as words
 const plain = (t) => t.replace(/'([a-z0-9]+(?:_[a-z0-9]+)+|[a-z]+)'/g, (_, id) => id.replace(/_/g, " "))
-  .replace(/\b([a-z]+(?:_[a-z]+)+)\b/g, (id) => id.replace(/_/g, " "));
+  .replace(/\b([a-z]+(?:_[a-z]+)+)\b/g, (id) => id.replace(/_/g, " "))
+  .replace(/\s*\((?=[^)]*(?:NVL|[äöüßÄÖÜ]))[^)]*\)/g, "");
 function fbText(line, label = "") {
   let t = plain(line);
   const pre = t.match(/^([A-Za-z][A-Za-z ]*):\s+/);

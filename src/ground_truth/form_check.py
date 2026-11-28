@@ -238,24 +238,17 @@ def check_form(case: Case, form: DiagnosisForm, revealed_facts: Iterable[str] | 
                 fb.append(f"Diagnostics: '{d}' is not indicated without red flags (NVL 2-5).")
         plan = set(form.treatment)
         t = 0.0
+        # setting and shared decision are no longer asked in the form, so treatment is scored on the plan alone
         if not m.treatment_one_of or plan & set(m.treatment_one_of):
-            t += 0.4
+            t += 0.55
         else:
             fb.append(f"Treatment: offer one of {', '.join(m.treatment_one_of)}.")
         if m.treatment_required:
-            t += 0.3 * len(plan & set(m.treatment_required)) / len(m.treatment_required)
+            t += 0.45 * len(plan & set(m.treatment_required)) / len(m.treatment_required)
             for x in sorted(set(m.treatment_required) - plan):
                 fb.append(f"Treatment: '{x}' belongs in the plan.")
         else:
-            t += 0.3
-        if form.setting == m.setting:
-            t += 0.15
-        else:
-            fb.append(f"Setting: {m.setting} is indicated, you chose {form.setting or 'none'}.")
-        if not m.shared_decision_required or form.shared_decision:
-            t += 0.15
-        else:
-            fb.append("Treatment: decide together with the patient (shared decision making, NVL 3-6).")
+            t += 0.45
         bad = sorted(plan & set(m.treatment_not_recommended))
         for x in bad:
             fb.append(f"Treatment: '{x}' is not recommended here.")

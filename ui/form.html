@@ -9,13 +9,13 @@
   /* Same look as call.html: dark after Spline / Discord (Mobbin "Trainer"), light after the Uiverse switch */
   :root {
     --bg: #0f0f11; --panel: #18181b; --panel-2: #222227; --panel-3: #2a2a30; --line: #2b2b31;
-    --text: #ececf1; --muted: #8b8b96; --accent: #5b63f0; --accent-ink: #fff; --accent-text: #8f9bff; --accent-soft: rgba(109,123,255,.16);
+    --text: #ececf1; --muted: #a2a2ad; --ok-text: #3dd68c; --accent: #5b63f0; --accent-ink: #fff; --accent-text: #8f9bff; --accent-soft: rgba(109,123,255,.16);
     --danger: #d0383d; --ok: #3dd68c; --warn: #f5a524; --card-shadow: none; --radius: 18px;
     --mark: rgba(150,130,255,.45); --paper: #232329; --paper-line: #2f2f37; --paper-ink: #e6e6ee; --paper-margin: rgba(150,130,255,.35);
   }
   :root.light {
     --bg: #e8e8e8; --panel: #f6f6f6; --panel-2: #ececec; --panel-3: #e2e2e2; --line: #dcdcdc;
-    --text: #26242e; --muted: #7a7882; --accent-soft: rgba(109,123,255,.14); --accent-text: #4f56d8;
+    --text: #26242e; --muted: #5f5d68; --ok-text: #0f7a3d; --accent-soft: rgba(109,123,255,.14); --accent-text: #4f56d8;
     --card-shadow: 0 4px 35px rgba(0,0,0,.08);
     --mark: rgba(140,120,255,.28); --paper: #fff; --paper-line: #eceaf6; --paper-ink: #26242e; --paper-margin: rgba(140,120,255,.4);
   }
@@ -165,8 +165,8 @@
   .sec[open] > summary .chev { transform: rotate(90deg); }
   .sec .items { padding: 0 16px 8px; }
   .sec.normal .items { opacity: .35; pointer-events: none; }
-  .pill-ok { font-size: 12px; border-radius: 999px; padding: 4px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
-  .pill-ok.on { background: rgba(61,214,140,.15); border-color: var(--ok); color: var(--ok); }
+  .pill-ok { font-size: 12px; border-radius: 999px; padding: 4px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .pill-ok.on { background: color-mix(in srgb, var(--ok-text) 14%, transparent); border-color: var(--ok-text); color: var(--ok-text); font-weight: 600; }
 
   /* diagnosis rows */
   .dx { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; margin-bottom: 8px; }
@@ -259,7 +259,7 @@ const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<
 const human = (id) => id.replace(/^F\d+_/, "").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 const LABELS = {
   suicidality: { none: "None", passive_death_wish: "Passive death wish", active_thoughts_no_plan: "Active thoughts, no plan", plans_or_preparation: "Plans or preparation", suicidal_act: "Suicidal act" },
-  certainty: { G: "G · confirmed", V: "V · suspected", A: "A · excluded", Z: "Z · status post" },
+  certainty: { G: "Confirmed", V: "Suspected", A: "Excluded", Z: "Status post" },
   diagnostics: { standardized_questionnaire: "Questionnaire (e.g. PHQ-9)", tsh: "TSH", ecg: "ECG", eeg: "EEG", cranial_imaging: "Cranial imaging (CT/MRI)" },
 };
 const lab = (group, id) => LABELS[group]?.[id] ?? human(id);
@@ -303,8 +303,8 @@ const row = (label, sub, control) => `<div class="row"><div class="lbl"><b>${lab
 
 /* ---------------- tabs ---------------- */
 const TABS = [
-  { id: "history", name: "History", de: "Anamnese", render: () => `
-    <h1>History</h1><p class="sub">Anamnese, in the usual order of an admission note.</p>
+  { id: "history", name: "History", render: () => `
+    <h1>History</h1><p class="sub">In the usual order of an admission note.</p>
     <div class="block">${ta("referral_reason", "Reason for referral", "Who referred, why now?", 2)}</div>
     <div class="block">${ta("history_present", "Current illness", "Symptoms, onset, course, triggers…", 5)}</div>
     <div class="grid2">
@@ -316,15 +316,15 @@ const TABS = [
     <div class="block">${ta("social_history", "Social history", "Living situation, work, relationships, finances, biography")}</div>`,
     filled: () => ["referral_reason", "history_present", "psychiatric_history", "somatic_history_medication", "substance_history", "family_history", "social_history"].map((k) => !!S[k].trim()) },
 
-  { id: "mse", name: "Mental status", de: "Psychopathologischer Befund", render: () => `
-    <h1>Mental status</h1><p class="sub">Psychopathologischer Befund (AMDP). Mark a section as unremarkable, or rate the findings.</p>
+  { id: "mse", name: "Mental status", render: () => `
+    <h1>Mental status</h1><p class="sub">Mark a section as unremarkable, or rate the findings.</p>
     ${D.amdp_sections.map((s) => {
-      const items = D.amdp_items.filter((i) => i.section === s.key);
+      const items = D.amdp_items.filter((i) => i.section === s.key && !i.id.startsWith("disoriented_"));
       const normal = S.psychopathology.sections_normal.includes(s.key);
       const n = items.filter((i) => S.psychopathology.findings[i.id]).length;
       return `<details class="sec ${normal ? "normal" : ""}" data-sec="${s.key}">
         <summary><svg class="i chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
-          <span class="nm">${s.en}<small>${s.de}</small></span>
+          <span class="nm">${sectionName(s)}</span>
           <span class="count">${n ? `${n} finding${n > 1 ? "s" : ""}` : ""}</span>
           <button type="button" class="pill-ok ${normal ? "on" : ""}" data-normal="${s.key}">Unremarkable</button>
         </summary>
@@ -345,21 +345,21 @@ const TABS = [
     <div class="block">${ta("psychopathology.text", "Findings as prose", "Awake, fully oriented. Contact…", 6)}</div>`,
     filled: () => [S.psychopathology.sections_normal.length + Object.keys(S.psychopathology.findings).length >= D.amdp_sections.length - 1, !!S.psychopathology.leading_syndrome, !!S.psychopathology.text.trim()] },
 
-  { id: "risk", name: "Risk", de: "Selbst- / Fremdgefährdung", render: () => `
-    <h1>Risk</h1><p class="sub">Danger to self and others (NVL Tabelle 41).</p>
+  { id: "risk", name: "Risk", render: () => `
+    <h1>Risk</h1><p class="sub">Danger to self and others.</p>
     <div class="block"><h3>Suicidality</h3><p class="hint">Highest level the patient described.</p>
       ${seg("risk.suicidality", [...D.suicidality.map((s) => [s, lab("suicidality", s)]), ["not_assessed", "Not assessed"]])}</div>
     <div class="block">
       ${row("Concrete plan", "Method, time, preparations", yn("risk.plan"))}
-      ${row("Credibly distanced", "„glaubhaft distanziert“", yn("risk.credibly_distanced"))}
-      ${row("Able to make agreements", "Absprachefähig", yn("risk.able_to_make_agreements"))}
+      ${row("Credibly distanced", "Credibly distances themself from suicide", yn("risk.credibly_distanced"))}
+      ${row("Able to make agreements", "Can reliably agree to a plan", yn("risk.able_to_make_agreements"))}
       ${row("Danger to others", "", yn("risk.harm_to_others"))}
-      ${row("Safety plan agreed", "Notfallplan with the patient (NVL 12-10)", seg("risk.safety_plan_agreed", [["true", "Yes"], ["false", "No"]]))}
+      ${row("Safety plan agreed", "Emergency plan made with the patient", seg("risk.safety_plan_agreed", [["true", "Yes"], ["false", "No"]]))}
     </div>
     <div class="block"><h3>Protective factors</h3><p class="hint">What keeps the patient going.</p>${list("risk.protective_factors", "e.g. family, pet, plans")}</div>`,
     filled: () => [!!S.risk.suicidality, S.risk.plan !== null, S.risk.credibly_distanced !== null, S.risk.able_to_make_agreements !== null, S.risk.protective_factors.some((p) => p.trim())] },
 
-  { id: "dx", name: "Diagnosis", de: "Diagnosen & Kriterien", render: () => {
+  { id: "dx", name: "Diagnosis", render: () => {
     const main = S.diagnoses.find((d) => ["G", "V"].includes(d.certainty) && d.icd10) || S.diagnoses[0];
     const opt = D.codes.find((o) => o.code === main?.icd10);
     const groups = opt ? [...new Set(opt.criteria.map((c) => c.group))] : [];
@@ -368,7 +368,7 @@ const TABS = [
     <div class="block"><h3>Diagnoses</h3>
       ${S.diagnoses.map((d, i) => `<div class="dx">
         <select data-dx="${i}"><option value="">Choose a code…</option>${D.codes.map((o) => `<option value="${o.code}" ${d.icd10 === o.code ? "selected" : ""}>${o.code} · ${esc(o.label)}</option>`).join("")}</select>
-        <div class="seg" data-cert="${i}">${D.certainty.map((c) => `<button type="button" data-v="${c}" class="${d.certainty === c ? "on" : ""}" title="${lab("certainty", c)}">${c}</button>`).join("")}</div>
+        <div class="seg" data-cert="${i}">${D.certainty.map((c) => `<button type="button" data-v="${c}" class="${d.certainty === c ? "on" : ""}" >${lab("certainty", c)}</button>`).join("")}</div>
         <button class="x" data-dxdel="${i}" title="Remove" ${S.diagnoses.length < 2 ? "disabled" : ""}>✕</button>
       </div>`).join("")}
       <button class="add" id="dxAdd">+ Add diagnosis</button>
@@ -385,14 +385,14 @@ const TABS = [
         <label class="f">Weeks from stressor to onset</label><input type="number" min="0" step="0.5" data-path="course.weeks_from_stressor_to_onset" value="${esc(S.course.weeks_from_stressor_to_onset)}">
         <label class="f">Ever (hypo)manic?</label>${yn("course.past_manic_or_hypomanic_episode")}
       </div>
-      <div class="block"><h3>Questionnaires</h3><p class="hint">Psychometrie, if you used one.</p>
+      <div class="block"><h3>Questionnaires</h3><p class="hint">If you used one.</p>
         ${S.psychometrics.map((p, i) => `<div class="list-item"><input type="text" data-pm="${i}" data-k="name" value="${esc(p.name)}" placeholder="Name"><input type="number" style="max-width:90px" data-pm="${i}" data-k="score" value="${esc(p.score)}" placeholder="Score"><button class="x" data-pmdel="${i}">✕</button></div>`).join("")}
         <button class="add" id="pmAdd">+ Add</button>
       </div>
     </div>`;
   }, filled: () => [S.diagnoses.some((d) => d.icd10), Object.keys(S.criteria).length >= 3, S.course.duration_weeks !== ""] },
 
-  { id: "assess", name: "Assessment", de: "Beurteilung", render: () => `
+  { id: "assess", name: "Assessment", render: () => `
     <h1>Assessment</h1><p class="sub">From syndrome to diagnosis, and why not the alternatives.</p>
     <div class="block"><h3>Differentials ruled out</h3><p class="hint">Tick what you actively excluded in the interview.</p>
       <div class="chips" data-chips="differentials_excluded">${D.differentials.map((c) => `<button type="button" class="chip ${S.differentials_excluded.includes(c) ? "on" : ""}" data-v="${c}">${c} · ${esc(differentialLabel(c))}</button>`).join("")}</div>
@@ -402,21 +402,18 @@ const TABS = [
     <div class="block">${ta("assessment", "Summary assessment", "Leading syndrome, which criteria are met, why this diagnosis…", 8)}</div>`,
     filled: () => [S.differentials_excluded.length > 0 || S.other_differentials.some((c) => c.trim()), !!S.assessment.trim()] },
 
-  { id: "plan", name: "Plan", de: "Procedere & Epikrise", render: () => `
-    <h1>Plan</h1><p class="sub">Further diagnostics, treatment and what you agreed with the patient.</p>
+  { id: "plan", name: "Plan", render: () => `
+    <h1>Plan</h1><p class="sub">Further diagnostics, treatment and the next step.</p>
     <div class="block"><h3>Further diagnostics</h3>${chips("further_diagnostics", D.diagnostics, "diagnostics")}</div>
     <div class="block"><h3>Treatment</h3>${chips("treatment", D.treatments, "treatments")}</div>
-    <div class="block">
-      ${row("Setting", "", seg("setting", D.settings.map((s) => [s, human(s)])))}
-      ${row("Shared decision", "Options explained and decided together", seg("shared_decision", [["true", "Yes"], ["false", "No"]]))}
-    </div>
     <div class="block">${ta("next_step", "Next step", "What happens now, follow-up", 2)}</div>
     <div class="grid2">
       <div class="block">${ta("prognosis", "Prognosis", "", 4)}</div>
       <div class="block">${ta("epicrisis", "Epicrisis", "Short summary like in a discharge letter", 4)}</div>
     </div>`,
-    filled: () => [S.further_diagnostics.length > 0, S.treatment.length > 0, !!S.setting, !!S.next_step.trim()] },
+    filled: () => [S.further_diagnostics.length > 0, S.treatment.length > 0, !!S.next_step.trim()] },
 ];
+const sectionName = (s) => s.key === "consciousness_orientation" ? "Consciousness" : s.en;
 function differentialLabel(c) {
   const hit = D.codes.find((o) => o.code.startsWith(c));
   return ({ F10: "Alcohol use", F20: "Schizophrenia", F31: "Bipolar disorder", F32: "Depressive episode", F33: "Recurrent depression", F41: "Anxiety disorder", F43: "Stress / adjustment" })[c] || hit?.label || "";
@@ -426,8 +423,8 @@ let current = 0;
 function renderTabs() {
   $("#tabs").innerHTML = TABS.map((t, i) => {
     const f = t.filled(), k = f.filter(Boolean).length;
-    return `<button class="tab ${i === current ? "active" : ""}" data-tab="${i}" title="${t.de}"><span class="n">${i + 1}</span>
-      <span class="t">${t.name}<small>${t.de}</small></span><span class="done ${k === f.length ? "full" : k ? "part" : ""}"></span></button>`;
+    return `<button class="tab ${i === current ? "active" : ""}" data-tab="${i}"><span class="n">${i + 1}</span>
+      <span class="t">${t.name}</span><span class="done ${k === f.length ? "full" : k ? "part" : ""}"></span></button>`;
   }).join("");
   updateProgress();
 }
