@@ -51,7 +51,8 @@ function Column({ title, o }: { title: string; o: Outcome | null }) {
           </p>
           {o.fallback > 0 && (
             <p className="text-xs text-muted-foreground">
-              {o.fallback} turns labelled by the keyword fallback: openness may not follow what you said.
+              {o.fallback === 1 ? "1 turn" : `${o.fallback} turns`} labelled by the keyword fallback: openness may not
+              follow what you said.
             </p>
           )}
         </>
@@ -63,7 +64,8 @@ function Column({ title, o }: { title: string; o: Outcome | null }) {
 function Check({ k }: { k: DrillCheck }) {
   const negative = k.polarity < 0;
   const l = look(k.status, negative);
-  const tag = negative ? "To avoid" : l.tone === "none" ? l.label : null;
+  // as in the Report: a check to avoid, or one that could not be judged, says so in words
+  const tag = negative ? (l.tone === "none" ? "To avoid" : l.label) : l.tone === "none" ? l.label : null;
   return (
     <li className="grid grid-cols-[1.5rem_minmax(0,1fr)] gap-x-3">
       <StatusIcon l={l} className="mt-0.5" />
