@@ -13,8 +13,9 @@ to it. It is asked when the student stops speaking, 0.2-0.3 s before the turn is
 own, so its pick is usually there when the turn is confirmed and a failing question can never cost the controller its
 labels. If the pick is not there WAIT_S after the turn is confirmed, each kind's `when` rules stand in, on what is
 known by then: the labels already there, keywords, the patient's openness, whether their last reply was a disclosure.
-An identity check, a goodbye and a turn confirmed late get no sound; by the rules, neither does a turn that asks
-nothing.
+An identity check, a goodbye and a turn confirmed so late that the reply is about to sound get no sound; by the
+rules, neither does a turn that asks nothing. A word is played only if it fits in the time left before the reply; a
+breath or a sigh that does not fit fades.
 
 A reply that follows a clip loses its opening voice tag, and after a spoken clip also an opening "um" or the clip's
 own word, so the patient does not sigh or say "well" twice. `played` says whether that applies, for any code that
@@ -49,8 +50,12 @@ DIR = Path(__file__).resolve().parents[2] / "scenarios" / "cases" / "fillers"
 TRACK = "patient_filler"
 MODEL = "gpt-6-luna"
 FRAME_S = 0.02
-LONGEST_S = 1.0  # the reply sounds ~1.1 s after the turn is confirmed: a longer clip would mostly be cut
-LATE_S = 0.6  # a turn confirmed this long after the student stopped has its reply nearly ready: a clip would be cut
+LONGEST_S = 1.0  # no clip is longer: a turn confirmed 0.3 s after the student stopped leaves ~1.1 s until the reply
+# The reply's first audio comes about this long after the student stopped (VAD), whenever the turn is confirmed: its
+# text is written from then on. Measured 1.45-1.75 s with turns confirmed after 0.3 s or 0.75 s, 0.95 s for the
+# shortest reply; a turn confirmed later than this is answered 0.15-0.3 s after it is confirmed.
+REPLY_S = 1.4
+MIN_ROOM_S = 0.4  # with less time than this left before the reply, a sound would be cut as it starts
 WAIT_S = 0.15  # how long a confirmed turn waits for the decision model's pick before the rules pick
 ASK_TIMEOUT = 0.6  # the decision model's pick is of no use after this
 MIN_ODDS = 0.1  # a kind the decision model gives less than this is not drawn
@@ -207,8 +212,10 @@ class Fillers:
         disclosed = bool(guidance and (guidance.cue or red & set(guidance.revealed)))
         return Moment(state.openness, disclosed, frozenset(hit), "?" in text or bool(hit - NOT_QUESTIONS))
 
-    def _takes(self, kind: str) -> list[Clip]:
-        return [c for c in self.clips if c.kind == kind and c.id != self.last]
+    def _takes(self, kind: str, room: float = LONGEST_S) -> list[Clip]:
+        """The kind's clips that may play now: not the clip of the previous turn, and a word only if it ends within
+        `room`, the seconds left before the reply. A breath or a sigh may be longer: it fades."""
+        return [c for c in self.clips if c.kind == kind and c.id != self.last and (not c.says or c.seconds <= room)]
 
     @staticmethod
     def _holds(kind: Kind, m: Moment) -> bool:
@@ -217,11 +224,11 @@ class Fillers:
                    and ("after_disclosure" not in r or r["after_disclosure"] == m.after_disclosure)
                    for r in kind.rules)
 
-    def pick(self, m: Moment, answer: dict[str, float] | None = None) -> Clip | None:
+    def pick(self, m: Moment, answer: dict[str, float] | None = None, room: float = LONGEST_S) -> Clip | None:
         """One clip for this turn, or None. A kind is drawn: with the decision model's odds when `answer` has them,
         otherwise evenly among the kinds whose `when` holds, and only if the turn asks something. The drawn kind is
-        voiced with its own `p`, by a clip that did not play on the previous turn."""
-        allowed = {k.id: k for k in self.kinds if not m.hit & k.never_on and self._takes(k.id)}
+        voiced with its own `p`, by one of its clips that may play now (`_takes`)."""
+        allowed = {k.id: k for k in self.kinds if not m.hit & k.never_on and self._takes(k.id, room)}
         if answer is not None:
             odds = {k: p for k, p in answer.items() if (k == "none" or k in allowed) and p >= MIN_ODDS}
         else:
@@ -230,7 +237,7 @@ class Fillers:
         if odds:
             kind = self.rng.choices(list(odds), weights=list(odds.values()))[0]
             if kind != "none" and self.rng.random() < allowed[kind].p:
-                clip = self.rng.choice(self._takes(kind))
+                clip = self.rng.choice(self._takes(kind, room))
         self.last = clip.id if clip else None  # a silent turn in between: the same clip may come next time
         return clip
 
@@ -284,7 +291,7 @@ class Fillers:
         m = self.moment(case, state, last, labels.result()["labels"] if there else None, text)
         since = None if self._stopped is None else time.monotonic() - self._stopped  # since the student stopped
         why = ("already reacted" if self._reacted else "reply on its way" if self._reply_started
-               else "confirmed late" if since is None or since > LATE_S
+               else "confirmed late" if since is None or REPLY_S - since < MIN_ROOM_S
                else "never on this turn" if m.hit & self.never_on else None)
         self._reacted = True
         if why:
@@ -293,27 +300,29 @@ class Fillers:
             self.last = None
             log.info("no filler", extra={"why": why, "after_stop_ms": since and round(since * 1000)})
             return None
-        self._turn = asyncio.create_task(self._react(m, asked, round(since * 1000)))
+        self._turn = asyncio.create_task(self._react(m, asked, since))
         return self._turn
 
-    async def _react(self, m: Moment, asked: asyncio.Task | None, after_stop_ms: int) -> None:
+    async def _react(self, m: Moment, asked: asyncio.Task | None, since: float) -> None:
         answer, t0 = None, time.monotonic()
         self._unanswered = asked  # held, so that a pick that comes too late still lands and says whether the model is up
         if asked and (asked.done() or self._model_ok is not False):  # a model that is failing is not waited for
             with contextlib.suppress(TimeoutError):
                 answer = await asyncio.wait_for(asyncio.shield(asked), WAIT_S)
+        waited = time.monotonic() - t0
+        room = REPLY_S - since - waited  # seconds left before the reply, roughly
+        times = {"after_stop_ms": round(since * 1000), "waited_ms": round(waited * 1000), "room_ms": round(room * 1000)}
         by = "model" if answer is not None else "rules"
-        clip = None if self._reply_started else self.pick(m, answer)
+        clip = None if self._reply_started else self.pick(m, answer, room)
         if clip is None:
             why = "reply on its way" if self._reply_started else "nothing asked" if not (answer or m.asks) else "none drawn"
             self.last = None
-            log.info("no filler", extra={"why": why, "by": by, "after_stop_ms": after_stop_ms})
+            log.info("no filler", extra={"why": why, "by": by, **times})
             return
         self.played, self._said = True, clip.says
         self._play(clip)
-        log.info("filler played", extra={
-            "clip": clip.id, "kind": clip.kind, "by": by, "at": time.time(), "seconds": round(clip.seconds, 2),
-            "after_stop_ms": after_stop_ms, "waited_ms": round((time.monotonic() - t0) * 1000)})
+        log.info("filler played", extra={"clip": clip.id, "kind": clip.kind, "by": by, "at": time.time(),
+                                         "seconds": round(clip.seconds, 2), **times})
 
     # ------------------------------------------------------------------ playing
 

@@ -254,11 +254,27 @@ async def test_a_turn_confirmed_late_gets_no_sound():
     f = made(clip("a"))
     f.user_speaking()
     f.user_stopped()
-    f._stopped -= fillers.LATE_S + 0.1  # the end-of-turn model waited: the reply is ready, a clip would be cut at once
+    f._stopped -= fillers.REPLY_S  # the end-of-turn model waited: the reply is ready, a clip would be cut at once
     assert f.turn_confirmed(CASE, controller.State(), None, None, PLAIN) is None and not f.played
     f.user_speaking()  # confirmed while the student is, as far as the VAD knows, still speaking
     assert f.turn_confirmed(CASE, controller.State(), None, None, PLAIN) is None and not f.played
     assert await turn(f, PLAIN) == "a"
+
+
+async def test_a_word_plays_only_if_it_ends_before_the_reply():
+    f = made(clip("well", "word", says="well", seconds=0.8), clip("hmm", "word", says="hmm", seconds=0.5),
+             clip("breath", seconds=0.8))
+    got = []
+    for _ in range(30):
+        f.user_speaking()
+        f.user_stopped()
+        f._stopped -= fillers.REPLY_S - 0.6  # confirmed late, as with a long endpointing delay: 0.6 s until the reply
+        await f.turn_confirmed(CASE, controller.State(), None, None, PLAIN)
+        got.append(f.last)
+    f.stop()
+    assert set(got) == {"hmm", "breath"}  # "well" would be cut off; a breath only fades
+    assert {(await turn(f, PLAIN)) for _ in range(30)} == {"well", "hmm", "breath"}  # confirmed at once: all fit
+    f.stop()
 
 
 async def test_one_sound_per_stretch_of_silence():

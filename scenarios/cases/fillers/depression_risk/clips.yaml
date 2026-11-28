@@ -19,8 +19,9 @@
 # Clips: made with scripts/filler_clips.py from `text`, in the case's voice with eleven_v4_turbo and the voice's
 # default settings; `take` is the seed. Spoken clips sit at the level the live voice reaches the student (-16.4 dB
 # RMS, measured); breaths and sighs keep their level relative to the voice, so they stay quieter than speech. No clip
-# is longer than 1.0 s, because the reply starts about 1.1 s after the turn is confirmed. `says` is the clip's
-# word(s): a reply that opens with the same word, or with "um", loses that opening. To swap a take, copy another
+# is longer than 1.0 s: the reply starts about 1.4 s after the student stops, and a word is played only if it ends
+# before that, so the later a turn is confirmed, the shorter the words that still come. `says` is the clip's word(s):
+# a reply that opens with the same word, or with "um", loses that opening. To swap a take, copy another
 # out/fillers/depression_risk/<id>-<take>.wav over the file.
 voice_id: av1BMOR1GPgThz9p4fLo
 model: eleven_v4_turbo
