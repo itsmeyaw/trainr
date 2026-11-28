@@ -207,9 +207,10 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
       ctx.fillRect(0, 0, W, H);
       ctx.translate(W / 2, H / 2);
       ctx.scale(k, k);
-      // Moves, in photo pixels: posture shifts, a lean or slump, the head following the gaze, breathing. With
-      // lowered-head frames the head's own pitch is in the frames, so the picture moves less.
-      ctx.translate(-cx + 2.2 * p.sway + 9 * p.yaw, -cy + (posed ? 4 : 14) * p.pitch + 16 * p.slump + 1.2 * breath);
+      // Moves, in photo pixels: posture shifts, a lean or slump, the head following the gaze, breathing and an
+      // in-breath (up, about twice a resting breath). With lowered-head frames the head's own pitch is in the
+      // frames, so the picture moves less.
+      ctx.translate(-cx + 2.2 * p.sway + 9 * p.yaw, -cy + (posed ? 4 : 14) * p.pitch + 16 * p.slump + 1.2 * breath - 2.6 * (p.inhale ?? 0));
       ctx.translate(iw / 2, ih * 0.75);
       ctx.rotate((0.6 * p.roll * Math.PI) / 180);
       ctx.translate(-iw / 2, -ih * 0.75);

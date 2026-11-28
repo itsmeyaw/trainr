@@ -65,9 +65,23 @@ export const BEHAVIOURS = {
   hard_stare: { label: 'Holds a hard stare', seg: [{ in: 0.2, hold: 2.5, out: 0.6, gaze: [0, 0], brow: -0.6, lids: -0.12, press: 0.5, still: true }] },
 };
 
+// Turn-taking movements the engine makes by itself (`turn` below), not cues: smaller than anything in BEHAVIOURS and
+// not in that vocabulary, so the patient engine cannot send them and they never read as a Cue. They make the wait
+// before a reply read as the Patient's (docs/live-patient-direction.md 2.5). `inhale` lifts chest, shoulders and head
+// a little, about twice a resting breath; `down` lowers the gaze on top of the fixation.
+const REACTIONS = {
+  // The Student has stopped: a small in-breath, with a blink (in `turn`).
+  breath_in: { seg: [{ in: 0.45, hold: 0.25, out: 1.1, inhale: 1 }] },
+  // Still no reply: the gaze sinks a little further, one slower blink, a posture shift (in `step`). Cut when the
+  // reply starts.
+  settle: { seg: [{ in: 1.6, hold: 8, out: 0.8, down: 0.15 }, { at: 0.35, in: 0.18, hold: 0.12, out: 0.3, shut: 1 }] },
+};
+const LONG_WAIT = 1.15;   // s into 'waiting' before settle: ~1.5 s after the voice stopped, which is found 0.35 s late
+const BREATH_GAP = 4;     // s, at most one breath_in this often, so pauses mid-sentence do not pump it
+
 const EXPRESSION = new Set(['brow', 'mouth', 'lids', 'press']);
 // Seconds to get most of the way to a target. FAST is fixed; SLOW is divided by move_speed.
-const FAST = { gx: 0.05, gy: 0.05, lid: 0.07, rest: 0.07, shut: 0.1, tears: 0.2 };
+const FAST = { gx: 0.05, gy: 0.05, lid: 0.07, rest: 0.07, shut: 0.1, tears: 0.2, inhale: 0.15 };
 const SLOW = { brow: 0.3, raise: 0.3, mouth: 0.3, press: 0.2, yaw: 0.4, pitch: 0.4, roll: 0.9, sway: 0.9, lean: 0.6, slump: 0.8 };
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
@@ -127,13 +141,13 @@ const FIGURE = (id) => `
 
 // `figure(container)` returns { draw(pose, { t, eyelids, tear }) }. pose: gx, gy (gaze, -1..1, x to the
 // viewer's right, y down), lid (eyelids with the droop of a lowered gaze), rest (eyelids without it),
-// brow, raise, mouth, press, open, yaw, pitch, roll, sway, lean, slump, tears. eyelids: 1 open, 0 shut (a blink, or shut).
+// brow, raise, mouth, press, open, yaw, pitch, roll, sway, lean, slump, tears, inhale. eyelids: 1 open, 0 shut (a blink, or shut).
 export function createAvatar(container, { seed = Date.now(), onEvent, now, figure = drawnFigure } = {}) {
   const fig = figure(container);
   const rand = mulberry32(seed);
   const sig = Object.fromEntries(Object.entries(SIGNALS).map(([k, v]) => [k, v[2]]));
-  const pose = { gx: 0, gy: 0, lid: 1, rest: 1, brow: 0, raise: 0, mouth: 0, press: 0, shut: 0, yaw: 0, pitch: 0, roll: 0, sway: 0, lean: 0, slump: 0, tears: 0, open: 0 };
-  let t = 0, turn = 'listening', loud = 0, voice = 0, active = [], raf = 0;
+  const pose = { gx: 0, gy: 0, lid: 1, rest: 1, brow: 0, raise: 0, mouth: 0, press: 0, shut: 0, yaw: 0, pitch: 0, roll: 0, sway: 0, lean: 0, slump: 0, tears: 0, inhale: 0, open: 0 };
+  let t = 0, turn = 'listening', waitStart = 0, settled = false, lastBreath = -BREATH_GAP, loud = 0, voice = 0, active = [], raf = 0;
   let fix = { contact: true, x: 0, y: 0, until: 0.5 + rand() };          // the current fixation
   let blink = 1, nextBlink = 1 + 3 * rand(), eyelids = 1;                 // seconds since the last blink began
   let shift = { sway: 0, roll: 0, lean: 0 }, nextShift = 3 + 6 * rand();  // the current posture
@@ -147,11 +161,11 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     const speed = sig.move_speed, range = sig.face_range;
 
     // Momentary behaviours: what they add on top of the continuous signals.
-    const add = { brow: 0, mouth: 0, lids: 0, press: 0, shut: 0, lean: 0, slump: 0, pitch: 0, tears: 0 };
+    const add = { brow: 0, mouth: 0, lids: 0, press: 0, shut: 0, lean: 0, slump: 0, pitch: 0, tears: 0, inhale: 0, down: 0 };
     let look = null, still = false;
     active = active.filter((b) => {
       const x = t - b.t0;
-      if (x >= b.dur) { emit({ type: 'behaviour_end', id: b.id }); return false; }
+      if (x >= b.dur) { if (!b.reaction) emit({ type: 'behaviour_end', id: b.id }); return false; }
       for (const s of b.def.seg) {
         const e = envelope(s, x, b.speed);
         if (!e) continue;
@@ -176,7 +190,13 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
           x: side * (down ? 0.25 * rand() : 0.55 + 0.4 * rand()), y: down ? 0.6 + 0.35 * rand() : -0.25 + 0.55 * rand() };
       }
     }
-    const [gx, gy] = look ?? [fix.x, fix.y];
+    const [gx, gy0] = look ?? [fix.x, fix.y], gy = Math.min(1, gy0 + add.down);
+
+    if (turn === 'waiting' && !settled && t - waitStart >= LONG_WAIT) {
+      settled = true;
+      react('settle');
+      nextShift = t;
+    }
 
     // Habits: behaviours that come by themselves at a rate, never on top of another one.
     if (!active.length) {
@@ -205,6 +225,7 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
       brow: sig.face_brow + add.brow, raise: 0.35 * range * voice, mouth: sig.face_mouth + add.mouth,
       yaw: 0.5 * gx, pitch: (gy > 0 ? 0.6 : 0.3) * gy + 0.3 * sig.move_slump + add.pitch - 0.05 * range * voice,
       roll: shift.roll, sway: shift.sway, lean: sig.move_lean + add.lean + shift.lean, slump: sig.move_slump + add.slump,
+      inhale: add.inhale,
     };
     for (const k in goal) pose[k] = ease(pose[k], goal[k], dt, FAST[k] ?? SLOW[k] / speed);
 
@@ -217,6 +238,10 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
 
   const draw = () => fig.draw(pose, { t, eyelids: eyelids * (1 - pose.shut), tear });
 
+  const react = (id) => {
+    const def = REACTIONS[id], speed = sig.move_speed;
+    active.push({ id, def, t0: t, speed, dur: duration(def, speed), side: 1, reaction: true });
+  };
   const changed = () => { fix.until = Math.min(fix.until, t + 0.2); seen = { time: 0, contact: 0 }; };
   draw();
   const api = {
@@ -245,6 +270,18 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     /** Whose turn it is: 'listening', 'waiting' (the Patient is about to reply) or 'speaking'. */
     turn(state) {
       if (!(state in TURN_SHARE) || state === turn) return;
+      if (state === 'waiting') {
+        waitStart = t;
+        settled = false;
+        if (turn === 'listening' && t - lastBreath >= BREATH_GAP) {
+          lastBreath = t;
+          blink = 0;
+          nextBlink = t + 2.5 + 3.5 * rand();
+          react('breath_in');
+        }
+      } else if (turn === 'waiting') {
+        active = active.filter((b) => b.id !== 'settle');   // the reply starts, or the Student goes on
+      }
       turn = state;
       fix = { ...fix, until: t, contact: state === 'waiting' || fix.contact };   // about to reply: the gaze leaves first
       changed();
@@ -286,9 +323,9 @@ export function drawnFigure(container) {
   function draw(p, { t, eyelids, tear }) {
     const breath = Math.sin(1.571 * t);
     el.bust.setAttribute('transform', `translate(${f(p.sway)},${f(4 * p.lean)}) translate(0,40) scale(${f(1 + 0.085 * p.lean)}) translate(0,-40)`);
-    el.torso.setAttribute('transform', `translate(0,${f(7 * p.slump - 0.8 * breath)}) scale(${f(1 - 0.03 * p.slump)},${f(1 + 0.005 * breath)})`);
-    el.neck.setAttribute('transform', `translate(0,${f(4 * p.slump)})`);
-    el.head.setAttribute('transform', `translate(${f(3 * p.yaw)},${f(9 * p.slump + 3.5 * p.pitch)}) rotate(${f(p.roll)} 0 50)`);
+    el.torso.setAttribute('transform', `translate(0,${f(7 * p.slump - 0.8 * breath - 1.6 * p.inhale)}) scale(${f(1 - 0.03 * p.slump)},${f(1 + 0.005 * breath + 0.01 * p.inhale)})`);
+    el.neck.setAttribute('transform', `translate(0,${f(4 * p.slump - 1.2 * p.inhale)})`);
+    el.head.setAttribute('transform', `translate(${f(3 * p.yaw)},${f(9 * p.slump + 3.5 * p.pitch - 1.2 * p.inhale)}) rotate(${f(p.roll)} 0 50)`);
     el.ears.setAttribute('transform', `translate(${f(-3 * p.yaw)},${f(-2.5 * p.pitch)})`);
     el.hair.setAttribute('transform', `translate(${f(-1.5 * p.yaw)},${f(2.5 * p.pitch)})`);
     el.feat.setAttribute('transform', `translate(${f(7 * p.yaw)},${f(6.5 * p.pitch)}) scale(1,${f(1 - 0.1 * Math.max(0, p.pitch))})`);

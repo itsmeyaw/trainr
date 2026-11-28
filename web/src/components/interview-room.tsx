@@ -66,6 +66,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const [speaking, setSpeaking] = useState(false);
   const [agent, setAgent] = useState("listening"); // lk.agent.state of the Patient
   const [patientAudio, setPatientAudio] = useState<MediaStreamTrack | null>(null);
+  const [studentAudio, setStudentAudio] = useState<MediaStreamTrack | null>(null);
   const [lines, setLines] = useState({ patient: "", student: "" });
   const [captions, setCaptions] = useState(false); // off by default, as in a real interview
   const [target, setTarget] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -277,6 +278,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const camTrack = cam.track.mediaStreamTrack;
     setSelfVideo(cam.track);
     tap(micTrack, 0); // left channel = the Student's microphone, raw
+    setStudentAudio(micTrack); // the photo figure reacts when the Student stops speaking
     log.mic_settings = micTrack.getSettings();
     log.camera_settings = camTrack.getSettings();
     log.audio_context = { sampleRate: ac.sampleRate, baseLatency: ac.baseLatency, outputLatency: ac.outputLatency };
@@ -387,7 +389,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
             <TrackVideo track={patientVideo} className="size-full object-contain" />
           ) : c.avatar ? (
             <>
-              <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} />
+              <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} mic={studentAudio} />
               <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-sm text-white">
                 {c.identity.name}
               </span>
