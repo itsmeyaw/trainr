@@ -28,4 +28,16 @@ def playable() -> list[dict]:
 
 def public(case: dict) -> dict:
     """Door note and chart header: no facts, cues or hidden concerns."""
-    return {k: case.get(k) for k in ("id", "title", "identity", "referral", "encounter")}
+    out = {k: case.get(k) for k in ("id", "title", "identity", "referral", "encounter")}
+    out["portrait"] = f"/api/cases/{case['id']}/portrait" if portrait(case) else None
+    return out
+
+
+def portrait(case: dict):
+    """The patient's picture for a voice-only call, if the case has one inside scenarios/."""
+    rel = (case.get("patient_agent") or {}).get("portrait")
+    if not rel:
+        return None
+    root = config.CASES.parent.resolve()
+    p = (root / rel).resolve()
+    return p if p.is_relative_to(root) and p.is_file() else None

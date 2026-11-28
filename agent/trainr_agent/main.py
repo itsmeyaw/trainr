@@ -216,7 +216,7 @@ async def entrypoint(ctx: JobContext) -> None:
     tts.prewarm()
     warm = [asyncio.create_task(_warm_voice(http, voice)), patient.labels("Hello.")]
     face = os.environ.get("SIMLI_FACE_ID") or case["patient_agent"].get("avatar_face_id")
-    if os.environ.get("SIMLI_API_KEY") and face:
+    if os.environ.get("PATIENT_AVATAR", "on") != "off" and os.environ.get("SIMLI_API_KEY") and face:
         try:
             avatar = simli.AvatarSession(simli_config=simli.SimliConfig(
                 api_key=os.environ["SIMLI_API_KEY"], face_id=face, max_session_length=1800, max_idle_time=600))

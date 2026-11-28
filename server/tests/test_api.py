@@ -19,6 +19,7 @@ def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
         door = c.get(f"/api/sessions/{sid}").json()
         assert door["status"] == "created" and door["case"]["identity"]["name"] == "Jordan Hayes"
         assert "facts" not in door["case"]  # the door note never shows the case's facts
+        assert c.get(door["case"]["portrait"]).headers["content-type"] == "image/jpeg"  # voice-only fallback picture
 
         assert c.post(f"/api/sessions/{sid}/connect").json()["token"]
         c.post(f"/api/sessions/{sid}/connect")  # a page reload reconnects without sending a second patient

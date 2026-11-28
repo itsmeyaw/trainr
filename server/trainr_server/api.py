@@ -73,6 +73,17 @@ def list_cases():
     return cases.playable()
 
 
+@app.get("/api/cases/{case_id}/portrait")
+def case_portrait(case_id: str):
+    try:
+        p = cases.portrait(cases.load(case_id))
+    except KeyError:
+        p = None
+    if p is None:
+        raise HTTPException(404, "no portrait")
+    return FileResponse(p)
+
+
 @app.get("/api/note-template")
 def note_template():
     return record.template()

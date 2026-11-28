@@ -76,6 +76,7 @@ patient_agent:
   avatar_face_id: 3dcb9c78-8822-4e6e-913f-b629c602524a   # Simli default face "Jordan" (Trinity-2)
   # Our own fictional face is scenarios/faces/jordan_hayes.jpg; once the Simli plan has Trinity-2 generations, upload it
   # (POST https://api.simli.ai/faces/trinity, ~4 h to build) and put the returned face id here.
+  portrait: faces/jordan_hayes.jpg   # shown instead of the avatar when it is off (PATIENT_AVATAR=off) or fails
   speech: >
     You speak quietly and slowly, in plain words with a Yorkshire flavour, never medical jargon. At first you give
     short answers and volunteer little. You pause before hard answers and sometimes sigh. You open up when the doctor
