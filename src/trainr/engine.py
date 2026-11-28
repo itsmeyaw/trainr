@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import urllib.request
 from dataclasses import dataclass, field
@@ -93,7 +94,7 @@ class PatientEngine:
         cue_line = next((c.patient_line for c in self.case.cues if c.id == t.cue), None)
         wording = [self.case.facts[f].patient_wording for f in t.released]
         t.reply = self.writer.write(self.case, self.history, student, wording, cue_line,
-                                    closed=bool(t.withheld) or u.leading_risk_question)
+                                    closed=bool(t.withheld) or u.leading_risk_question, outside=u.outside_facts)
         self.history += [("student", student), ("patient", t.reply)]
         self.log.append(t)
         return t
@@ -152,16 +153,24 @@ def decide(case: Case, u: Understanding, trust: float, revealed: set[str], spoke
     return Turn(student, u, round(t0, 3), round(trust, 3), reasons, released, withheld, cue)
 
 
-class TemplateWriter:
-    """Offline writer: the case's own wording, joined. Used in tests and when no model is configured."""
+ON_TOPIC_NOTHING_NEW = "Yeah... it's hard to explain, really."
 
-    def write(self, case, history, student, wording, cue_line, closed) -> str:
+
+class TemplateWriter:
+    """The case's own wording, joined. No model call, so the live patient uses it to answer fast; tests use it too."""
+
+    def write(self, case, history, student, wording, cue_line, closed, outside=True) -> str:
         parts = list(wording)
         if cue_line and cue_line not in " ".join(parts):
             parts.append(cue_line)
         if not parts:
-            return "No. I'm fine." if closed else OUTSIDE_FACTS
+            return "No. I'm fine." if closed else OUTSIDE_FACTS if outside else ON_TOPIC_NOTHING_NEW
         return " ".join(parts)
+
+
+def _spoken(text: str) -> str:
+    """Drop stage directions (*pause*, (sighs)) that a model writes and TTS would read out."""
+    return re.sub(r"\s+", " ", re.sub(r"\*[^*]*\*|\([^)]*\)", " ", text)).strip()
 
 
 # ------------------------------------------------------------------------------------------------ models
@@ -304,7 +313,7 @@ class ModelWriter:
     def __init__(self, model: str | None = None) -> None:
         self.model = model
 
-    def write(self, case, history, student, wording, cue_line, closed) -> str:
+    def write(self, case, history, student, wording, cue_line, closed, outside=True) -> str:
         p = case.patient
         system = (
             f"You are {p.name}, {p.age}, a patient talking to a medical student. Personality: {p.personality} "
@@ -317,7 +326,7 @@ class ModelWriter:
         recent = "\n".join(f"{s}: {t}" for s, t in history[-6:])
         user = (f"Recent conversation:\n{recent or '(start)'}\n\nStudent: {student}\n\n"
                 f"ALLOWED:\n{chr(10).join('- ' + w for w in wording) or '(none)'}\n\nCUE: {cue_line or '(none)'}")
-        return _complete(system, user, model=self.model, temperature=0.4).strip()
+        return _spoken(_complete(system, user, model=self.model, temperature=0.4)) or OUTSIDE_FACTS
 
 
 # ------------------------------------------------------------------------------------------------ CLI

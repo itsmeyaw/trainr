@@ -54,10 +54,10 @@ class TurnDetector:
     def talking_for(self, now: float) -> float:
         return now - self.voice_since if self.voice_since else 0.0
 
-    async def wait_turn_end(self, silence: float = 0.9, timeout: float = 25.0) -> None:
-        """Wait until the student has spoken and then been quiet for `silence` s."""
+    async def wait_turn_end(self, silence: float = 0.9, timeout: float = 25.0, stop: asyncio.Event | None = None) -> None:
+        """Wait until the student has spoken and then been quiet for `silence` s (or `stop` is set)."""
         start = time.time()
-        while time.time() - start < timeout:
+        while time.time() - start < timeout and not (stop and stop.is_set()):
             now = time.time()
             if self.spoke_since_mark and now - self.last_voice >= silence:
                 return
@@ -175,10 +175,10 @@ async def run(a: argparse.Namespace) -> None:
 async def run_live(a: argparse.Namespace) -> None:
     from ground_truth.schema import load_case
     from trainr import voice_io
-    from trainr.engine import ModelUnderstander, ModelWriter, PatientEngine
+    from trainr.engine import ModelUnderstander, ModelWriter, PatientEngine, TemplateWriter
 
     case = load_case(Path(a.case))
-    eng = PatientEngine(case, ModelUnderstander(), ModelWriter())
+    eng = PatientEngine(case, ModelUnderstander(), ModelWriter() if a.writer == "model" else TemplateWriter())
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     turns = TurnDetector()
@@ -191,7 +191,7 @@ async def run_live(a: argparse.Namespace) -> None:
     n = 0
     while not end.is_set():
         turns.recording, turns.spoke_since_mark = [], False
-        await turns.wait_turn_end(silence=a.silence, timeout=120)
+        await turns.wait_turn_end(silence=a.silence, timeout=120, stop=end)
         rec, turns.recording = turns.recording, None
         if end.is_set() or not turns.spoke_since_mark:
             continue
@@ -222,6 +222,8 @@ def main() -> None:
     mode.add_argument("--case", help="live patient from a ground-truth case file (JSON)")
     ap.add_argument("--voice", default=os.environ.get("ELEVENLABS_VOICE_ID", "JBFqnCBsd6RMkjVDRZzb"),
                     help="ElevenLabs voice id for the live patient")
+    ap.add_argument("--writer", choices=["template", "model"], default="template",
+                    help="live replies: the case's own wording (fast) or reworded by a model (about 1.5 s more)")
     ap.add_argument("--silence", type=float, default=0.9, help="seconds of silence that end a Student turn")
     ap.add_argument("--out", required=True)
     ap.add_argument("--url", default=os.environ.get("LIVEKIT_URL", "ws://localhost:7880"))

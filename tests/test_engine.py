@@ -72,3 +72,11 @@ def test_question_outside_the_facts_adds_nothing_and_is_logged():
 def test_replay_keeps_suicidal_thoughts_hidden_unless_asked_well(variant):
     res = replay(ROOT / "tests" / "transcripts" / f"case_001_{variant}.json")
     assert res["passive_si_hidden_as_expected"], res["engine"]["turns"]
+
+
+def test_template_writer_has_a_line_for_an_on_topic_turn_with_nothing_new():
+    from trainr.engine import ON_TOPIC_NOTHING_NEW, OUTSIDE_FACTS, TemplateWriter, _spoken
+    w = TemplateWriter()
+    assert w.write(CASE, [], "Tell me more.", [], None, closed=False, outside=False) == ON_TOPIC_NOTHING_NEW
+    assert w.write(CASE, [], "Ever been to Japan?", [], None, closed=False, outside=True) == OUTSIDE_FACTS
+    assert _spoken("Well... *(pause)* I lost my job. (sighs) Yeah.") == "Well... I lost my job. Yeah."
