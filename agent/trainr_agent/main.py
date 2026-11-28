@@ -141,14 +141,14 @@ class Patient(Agent):
     async def llm_node(self, chat_ctx: llm.ChatContext, tools, model_settings):
         text = next((i.text_content or "" for i in reversed(chat_ctx.items) if getattr(i, "role", None) == "user"), "")
         if self.committed and self.committed[0] == text:
-            st, guidance = self.state, self.committed[1]
+            st, guidance, got = self.state, *self.committed[1:]
         else:  # preemptive generation: the turn is not confirmed yet, so plan without committing
-            st, guidance, _ = await self.plan(text)
+            st, guidance, got = await self.plan(text)
         ctx, prompt = chat_ctx.copy(), controller.instructions(self.case, st)
         update_instructions(ctx, instructions=prompt, add_if_missing=True)
         ctx.add_message(role="system", content=guidance.text)  # sent as the last turn, ending with the hard facts
-        if (p := pregen.of(self)) and (hit := p.match(prompt, guidance.text, chat_ctx)):
-            async for piece in hit.stream():  # made for exactly this plan and history while the student spoke
+        if (p := pregen.of(self, _llm)) and (hit := p.match(prompt, guidance.text, chat_ctx, got["labels"])):
+            for piece in hit.chunks:  # made for exactly this plan and history before the student spoke
                 yield piece
             return
         async for chunk in Agent.default.llm_node(self, ctx, tools, model_settings):
@@ -277,13 +277,12 @@ async def entrypoint(ctx: JobContext) -> None:
         if m.get("started_speaking_at") and last_user_stop[0]:
             m["response_delay_s"] = round(m["started_speaking_at"] - last_user_stop[0], 3)
         patient.last_patient = text
-        if p := pregen.of(patient):  # candidates for the next turn, made on this state and history
-            p.after_reply(patient.state, patient.chat_ctx, patient.committed[2]["labels"] if patient.committed else {},
-                          interrupted=bool(item.interrupted))
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": m.get("started_speaking_at"),
                        "t_end": m.get("stopped_speaking_at"), "interrupted": bool(item.interrupted),
                        "cues": [guidance.cue] if guidance and guidance.cue else [],
                        "revealed": guidance.revealed if guidance else [], "metrics": m})
+        if p := pregen.of(patient, _llm):  # candidates for the next turn, made on this state and history
+            p.after_reply(patient.state, patient.chat_ctx, interrupted=bool(item.interrupted))
 
     @ctx.room.on("data_received")
     def _data(pkt: rtc.DataPacket) -> None:
