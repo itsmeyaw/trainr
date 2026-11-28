@@ -270,6 +270,14 @@ def test_a_reference_sets_a_take_back_to_the_voices_own_range_and_level(sentence
         assert m["intensity_db"] == pytest.approx(ref.level_db + form.level_db, abs=1.0)
 
 
+def test_a_louder_form_cannot_clip():
+    loud = np.sin(np.linspace(0, 400 * np.pi, SR)).astype(np.float32) * 0.95
+    out = reshape(loud, SR, replace(NEUTRAL, level_db=6.0))
+    assert np.abs(out).max() < 1.0
+    quiet = loud * 0.1
+    assert np.allclose(reshape(quiet, SR, replace(NEUTRAL, level_db=6.0)), quiet * 10 ** (6 / 20), atol=1e-4)
+
+
 # ---------------------------------------------------------------- ElevenLabs voice settings
 
 

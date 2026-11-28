@@ -308,4 +308,15 @@ def reshape(audio: np.ndarray, sr: int, form: SpeechForm, reference: VoiceRefere
             call([manip, dur], "Replace duration tier")
         snd = call(manip, "Get resynthesis (overlap-add)")
     out = snd.values[0] * 10 ** (form.level_db / 20)
-    return out.astype(np.float32)
+    return _limit(out).astype(np.float32)
+
+
+def _limit(x: np.ndarray, knee: float = 0.8) -> np.ndarray:
+    """Soft-limit samples above `knee` so a louder form cannot clip; quieter samples are left as they are."""
+    over = np.abs(x) > knee
+    if not over.any():
+        return x
+    y = x.copy()
+    head = 1.0 - knee
+    y[over] = np.sign(x[over]) * (knee + head * np.tanh((np.abs(x[over]) - knee) / head))
+    return y
