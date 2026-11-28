@@ -100,6 +100,8 @@ class State:
     revealed: set[str] = field(default_factory=set)  # facts the patient could tell: asked about and unlocked
     cues: list[str] = field(default_factory=list)  # delivered, in order
     interruptions: int = 0
+    warm_run: int = 0  # warm student turns in a row
+    cold_run: int = 0  # student turns in a row with neither warmth nor an open question
     owed: list[str] = field(default_factory=list)  # cues whose reply was cut off before the line was spoken
     pending_cue: str | None = None  # the type of the cue said in the last reply, until the student answers it
     last_onset: int = 0  # the turn whose reply last opened with a breath or a sigh
@@ -144,12 +146,13 @@ def _told(f: dict, said: bool, openness: int, short: bool) -> list[str]:
 # you hear me?"), asking back ("What is that?"), a tag question ("..., right?") and a question said twice do not count.
 TAG_QUESTION = re.compile(r",\s*(right|okay|ok|yeah|you know|isn't it|don't you)\s*\?$", re.I)
 FILLER = re.compile(r"^((yeah|yes|okay|ok|so|um|uh|oh|and|well|right|hello|hi|hey|mm+|hmm+)\b[\s,.-]*)+", re.I)
-PHATIC = re.compile(r"^(|hello|hi|sorry|pardon|really|what|huh|(can|could) you (hear|see) me.*|how is it going|how's it going"
+PHATIC = re.compile(r"^(|hello|hi|sorry|pardon|really|what|huh|(can|could) you (hear|see)( (and|or) (hear|see))? me.*|how is it going|how's it going"
                     r"|how are you( doing)?( today)?|is (now|this) a good time|((what|who|where),? )+(is|was) (that|this|it)"
                     r"|what's (that|this)|what do you mean|right|okay|ok|you know|kind of like( that)?|what do you think)$", re.I)
 
 
-def stacked(text: str) -> bool:
+def questions_in(text: str) -> int:
+    """How many real questions the turn asks."""
     qs: list[str] = []
     for q in re.findall(r"[^.?!]*\?", text):
         q = q.strip()
@@ -159,7 +162,16 @@ def stacked(text: str) -> bool:
         if PHATIC.match(key) or key in qs:
             continue
         qs.append(key)
-    return len(qs) >= 2
+    return len(qs)
+
+
+# A question that starts like this can be answered yes or no.
+YES_NO = re.compile(r"^((and|so|okay|ok|right|um|uh|well),? )*(is|are|was|were|do|does|did|have|has|had|can|could|would|will|any|ever)\b")
+
+
+def only_yes_no(text: str) -> bool:
+    qs = [q.strip().lower() for q in re.findall(r"[^.?!]*\?", text)]
+    return bool(qs) and all(YES_NO.match(q) for q in qs)
 
 
 def line_spoken(case: dict, cue_id: str, spoken: str) -> bool:
@@ -186,7 +198,11 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     hit = {k for k, p in labels.items() if p >= THRESHOLD}
     asked = hit & TOPICS.keys()
     state.asked |= asked
-    many = stacked(text)
+    if only_yes_no(text):  # a yes/no question is not an open one, whatever the label says
+        hit.discard("open_question")
+    n = questions_in(text)
+    # two questions cost trust only from a student who is neither warm nor asking openly in that turn; three always do
+    many = n >= 3 or (n == 2 and not hit & {"acknowledges_feelings", "open_question"})
     state.interruptions += interrupted
     warmth = ("acknowledges_feelings" in hit) + ("open_question" in hit and not many) - interrupted - many
     # he said something hard in his last reply: a student who goes straight past it makes him close up
@@ -195,7 +211,14 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
         or state.pending_cue == "risk" and hit & {"suicidal_thoughts", "suicide_plan_intent_means", "hopelessness_future"})
     warmth -= passed_by
     state.pending_cue = None
-    state.openness = max(0, min(3, state.openness + (warmth > 0) - (warmth < 0)))
+    state.warm_run = state.warm_run + 1 if warmth > 0 else 0
+    neutral = warmth == 0 and not hit & {"acknowledges_feelings", "open_question", "closing"}
+    state.cold_run = state.cold_run + 1 if neutral else 0
+    up = warmth > 0 and (state.openness < 2 or state.warm_run >= 2)  # fully open only after two warm turns running
+    drift = state.cold_run >= 3 and state.openness > 1  # three plain turns in a row: trust drifts back towards the start
+    if drift:
+        state.cold_run = 0
+    state.openness = max(0, min(3, state.openness + up - (warmth < 0) - drift))
     newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])]
     state.unlocked |= {f["id"] for f in newly}
     relevant = [f for f in _visible(case, state) if asked & set(f["topics"])]

@@ -74,11 +74,12 @@ def test_fallback_catches_a_question_about_people_ending_their_life():
 
 
 def test_a_greeting_or_a_line_check_is_not_stacked_questions():
-    assert not controller.stacked("Hello. How is it going? What brings you here?")
-    assert not controller.stacked("Yeah, hello? Can you hear me?")
-    assert not controller.stacked("Concentration okay?")
-    assert not controller.stacked("You've been sleeping badly, right?")
-    assert controller.stacked("Any drugs? Any past psychiatric history? Any medication?")
+    assert controller.questions_in("Hello. How is it going? What brings you here?") == 1
+    assert controller.questions_in("Yeah, hello? Can you hear me?") == 0
+    assert controller.questions_in("Can you hear and see me all right?") == 0
+    assert controller.questions_in("Concentration okay?") == 1
+    assert controller.questions_in("You've been sleeping badly, right?") == 0
+    assert controller.questions_in("Any drugs? Any past psychiatric history? Any medication?") == 3
     state = controller.State()
     controller.step(CASE, state, {"open_question": 0.9, "reason_for_visit": 0.9},
                     "Hello. How is it going? What brings you here?", interrupted=False)
@@ -98,9 +99,9 @@ def test_a_feeling_or_a_worry_waits_until_he_trusts_the_student():
 def test_a_cue_the_student_walks_past_closes_him_up():
     state = controller.State(openness=2, turn=3)
     g = controller.step(CASE, state, {"mood": 0.9, "open_question": 0.9}, "How has your mood been?", interrupted=False)
-    assert g.cue and state.openness == 3
+    assert g.cue and state.openness == 2
     g = controller.step(CASE, state, {"sleep": 0.9}, "Do you sleep?", interrupted=False)
-    assert state.openness == 2 and "went straight past it" in g.text
+    assert state.openness == 1 and "went straight past it" in g.text
 
 
 def test_a_cue_cut_off_before_its_line_comes_back():
@@ -123,3 +124,40 @@ def test_a_fact_comes_in_two_steps_and_the_length_is_read_last():
     assert g.text.splitlines()[-1].startswith("This reply:")
     g = controller.step(CASE, state, {"alcohol": 0.9}, "How much exactly?", interrupted=False)
     assert "You already said this much" in g.text
+
+
+def test_two_warm_open_questions_are_not_a_barrage():
+    state = controller.State()
+    text = "That sounds really hard. What does low feel like for you? And when did it start?"
+    controller.step(CASE, state, {"mood": 0.9, "open_question": 0.9, "acknowledges_feelings": 0.9}, text, interrupted=False)
+    assert state.openness == 2
+    controller.step(CASE, state, {"sleep": 0.9}, "Do you sleep okay? Is your appetite fine?", interrupted=False)
+    assert state.openness == 1  # two closed questions, nothing warm: a barrage
+
+
+def test_a_yes_no_question_is_never_an_open_one():
+    state = controller.State()
+    controller.step(CASE, state, {"interest_enjoyment": 0.9, "open_question": 0.9},
+                    "Have you lost interest in things you used to enjoy?", interrupted=False)
+    assert state.openness == 1
+
+
+def test_fully_open_takes_two_warm_turns_and_plain_questions_let_trust_drift_back():
+    state = controller.State()
+    warm = {"mood": 0.9, "open_question": 0.9}
+    controller.step(CASE, state, warm, "How have you been feeling?", interrupted=False)
+    assert state.openness == 2
+    controller.step(CASE, state, {"sleep": 0.9}, "Do you sleep?", interrupted=False)
+    controller.step(CASE, state, warm, "How has that been?", interrupted=False)
+    assert state.openness == 2  # one warm turn after a plain one is not enough to open fully
+    controller.step(CASE, state, warm, "Tell me more about that.", interrupted=False)
+    assert state.openness == 3
+    for q in ("Do you drink?", "Do you smoke?", "Any allergies?"):
+        controller.step(CASE, state, {"alcohol": 0.9}, q, interrupted=False)
+    assert state.openness == 2
+    for q in ("Any medication?", "Any family history?", "Ever been in trouble with the police?"):
+        controller.step(CASE, state, {"family_history": 0.9}, q, interrupted=False)
+    assert state.openness == 1
+    for q in ("Any voices?", "Any highs?", "Any weight change?"):
+        controller.step(CASE, state, {"psychotic_symptoms": 0.9}, q, interrupted=False)
+    assert state.openness == 1  # never below where he started
