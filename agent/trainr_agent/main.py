@@ -236,7 +236,9 @@ async def entrypoint(ctx: JobContext) -> None:
                            tag_audio_events=False, keyterms=KEYTERMS),
         llm=_llm(), tts=tts, vad=ctx.proc.userdata["vad"],
         # v1 runs on LiveKit's servers: the local model is ~6x slower inside Docker on a Mac. Falls back to local.
-        turn_handling={"turn_detection": inference.TurnDetector(version="v1"), "endpointing": {"min_delay": 0.4, "max_delay": 3.0},
+        # Endpointing: 0.4 s split questions with a pause inside into two turns; 1.0 s holds most of them. 1.8 s caps
+        # the wait when the detector calls a finished question unfinished (3.0 s made those replies 3.5 s or later).
+        turn_handling={"turn_detection": inference.TurnDetector(version="v1"), "endpointing": {"min_delay": 1.0, "max_delay": 1.8},
                        "interruption": {"mode": "adaptive"}, "preemptive_generation": {"enabled": True}},
         user_away_timeout=None,
     )
