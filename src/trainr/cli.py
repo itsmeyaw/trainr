@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import subprocess
 import sys
 from collections import Counter
@@ -50,7 +51,11 @@ def measure(path: str | Path, use_video: bool = True) -> tuple[session.Session, 
     wav = s.out / "student.wav"
     if not _fresh(wav, src):
         audio.to_wav(src, wav, channel=0 if conv.exists() else None)
-    words = audio.transcribe(wav, s.out / "transcribe.json", vocabulary=audio.ensure_vocabulary(s.case.get("terms", [])))
+    terms = s.case.get("terms", [])
+    if os.environ.get("TRAINR_ASR", "transcribe") == "elevenlabs":
+        words = audio.transcribe_elevenlabs(wav, s.out / "transcribe.json", terms)
+    else:
+        words = audio.transcribe(wav, s.out / "transcribe.json", vocabulary=audio.ensure_vocabulary(terms))
     tr = None
     if use_video and has_video(s.media):
         tp = s.out / "track.npz"

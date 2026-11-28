@@ -1,0 +1,447 @@
+"use client";
+
+// The consultation, ported from the recording kit (kit/web/index.html): the same capture settings, stereo Recording,
+// Calibration and client log, because `trainr ingest` reads them.
+import { Room, RoomEvent, Track, VideoPresets } from "livekit-client";
+import Image from "next/image";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
+import { toast } from "sonner";
+import { Countdown, useCountdown } from "@/components/countdown";
+import { Setup } from "@/components/setup";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Progress, ProgressLabel } from "@/components/ui/progress";
+import { Textarea } from "@/components/ui/textarea";
+import { SAVE_LABEL, useAutosave } from "@/hooks/use-autosave";
+import { API, api, postRecording, type ClientLog, type SessionDetail } from "@/lib/api";
+import { createUploader, type UploadState } from "@/lib/uploader";
+import { cn } from "@/lib/utils";
+
+type Phase = "setup" | "connecting" | "waiting" | "calibrating" | "live" | "ending";
+
+const STATUS: Record<Exclude<Phase, "setup">, string> = {
+  connecting: "Connecting…",
+  waiting: "Waiting for the Patient to join…",
+  calibrating: "Calibrating",
+  live: "Consultation in progress",
+  ending: "Ending the consultation…",
+};
+const MIMES = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const signal = (msg: "begin" | "end") => new TextEncoder().encode(msg);
+// Captions drop ElevenLabs audio tags such as "[sighs]", including one still arriving.
+const caption = (text: string) => text.replace(/\[[^\]]*\]?/g, "").replace(/\s+/g, " ").trim();
+
+function TrackVideo({ track, className }: { track: Track; className?: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const el = ref.current!;
+    track.attach(el);
+    return () => void track.detach(el);
+  }, [track]);
+  return <video ref={ref} autoPlay muted playsInline className={className} />;
+}
+
+export function InterviewRoom({ session, onEnded }: { session: SessionDetail; onEnded: (s: SessionDetail) => void }) {
+  const { id, case: c } = session;
+  const [phase, setPhase] = useState<Phase>("setup");
+  const [error, setError] = useState<string | null>(null);
+  const [patientVideo, setPatientVideo] = useState<Track | null>(null);
+  const [selfVideo, setSelfVideo] = useState<Track | null>(null);
+  const [speaking, setSpeaking] = useState(false);
+  const [lines, setLines] = useState({ patient: "", student: "" });
+  const [captions, setCaptions] = useState(false); // off by default, as in a real consultation
+  const [target, setTarget] = useState<{ text: string; x: number; y: number } | null>(null);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [upload, setUpload] = useState<UploadState | null>(null);
+  const [scratchpad, setScratchpad] = useState(session.note.scratchpad ?? "");
+  const tile = useRef<HTMLDivElement>(null);
+  const notes = useRef<HTMLTextAreaElement>(null);
+  const call = useRef<{ end: () => Promise<void>; teardown: () => void } | null>(null);
+
+  const saveScratchpad = useCallback(
+    (text: string) => api.putNote(id, { ...session.note, scratchpad: text }),
+    [id, session.note],
+  );
+  const autosave = useAutosave(saveScratchpad);
+  const left = useCountdown(
+    deadline,
+    () => void call.current?.end(),
+    () => toast.warning("Two minutes left in the Interview."),
+  );
+
+  // Leaving the page ends the call, so the camera never keeps running unseen.
+  useEffect(() => () => call.current?.teardown(), []);
+  useEffect(() => {
+    if (phase === "setup") return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [phase]);
+
+  // Runs in the click on "Join consultation", so the browser lets the audio start.
+  function join() {
+    const ac = new AudioContext({ sampleRate: 48000 });
+    void ac.resume();
+    setPhase("connecting");
+    run(ac).catch((e: Error) => {
+      call.current?.teardown();
+      setError(`${e.name}: ${e.message}`);
+    });
+  }
+
+  async function run(ac: AudioContext) {
+    const log: ClientLog = {
+      session: id,
+      case: session.case_id,
+      user_agent: navigator.userAgent,
+      events: [],
+      calibration: [],
+    };
+    let t0: number | null = null; // recorder start, performance clock (ms)
+    const now = () => (performance.now() - (t0 ?? 0)) / 1000; // seconds on the Recording's clock
+    const ev = (type: string, data = {}) => log.events.push({ t: t0 === null ? null : now(), type, ...data });
+
+    const merger = ac.createChannelMerger(2);
+    const dest = ac.createMediaStreamDestination();
+    merger.connect(dest);
+    const tap = (track: MediaStreamTrack, ch: number) =>
+      ac.createMediaStreamSource(new MediaStream([track])).connect(merger, 0, ch);
+
+    const room = new Room({
+      adaptiveStream: false,
+      dynacast: false,
+      // Our beforeunload prompt guards the call; a reload leaves the Session in the interview (shown as interrupted).
+      disconnectOnPageLeave: false,
+      publishDefaults: {
+        simulcast: false,
+        videoCodec: "vp8",
+        videoEncoding: { maxBitrate: 3_000_000, maxFramerate: 30 },
+        dtx: false,
+        red: false,
+      },
+    });
+    const uploader = createUploader((seq, slice) => postRecording(id, seq, slice), setUpload);
+    const players: HTMLMediaElement[] = [];
+    let rec: MediaRecorder | null = null;
+    let patient = false;
+    let tapped = false;
+    let ending = false;
+    let dead = false;
+
+    const layout = () => {
+      const b = tile.current?.getBoundingClientRect();
+      if (!b) return;
+      log.layout = {
+        patient_tile: { x: b.x + window.screenX, y: b.y + window.screenY, w: b.width, h: b.height },
+        window: { w: window.innerWidth, h: window.innerHeight },
+        screen: { w: window.screen.width, h: window.screen.height },
+        dpr: window.devicePixelRatio,
+      };
+      ev("layout", log.layout);
+    };
+    const resize = new ResizeObserver(layout);
+
+    const teardown = () => {
+      dead = true;
+      resize.disconnect();
+      if (rec && rec.state !== "inactive") rec.stop();
+      void room.disconnect();
+      players.forEach((el) => el.remove());
+      if (ac.state !== "closed") void ac.close();
+    };
+
+    async function end() {
+      if (ending || dead) return;
+      ending = true;
+      setError(null);
+      setPhase("ending");
+      try {
+        if (rec && rec.state !== "inactive") {
+          ev("finish");
+          const r = rec;
+          const stopped = new Promise((resolve) => (r.onstop = resolve));
+          r.stop();
+          await stopped; // the last slice is queued before onstop
+        }
+        resize.disconnect();
+        await uploader.drain();
+        await api.putClientLog(id, log);
+        await room.localParticipant.publishData(signal("end"), { reliable: true, topic: "trainr" }).catch(() => {});
+        await room.disconnect();
+        if (!(await autosave.flush())) throw new Error("Your notes could not be saved.");
+        // A retry after a lost response finds the Session already in the note phase.
+        const detail = await api.endInterview(id).catch(async (e) => {
+          const d = await api.session(id);
+          if (d.status === "interview") throw e;
+          return d;
+        });
+        onEnded(detail);
+      } catch (e) {
+        ending = false; // "Try again" runs the remaining steps
+        setError((e as Error).message);
+      }
+    }
+
+    call.current = { end, teardown };
+
+    room.on(RoomEvent.TrackSubscribed, (track) => {
+      patient = true;
+      if (track.kind === Track.Kind.Audio) {
+        // Plays the Patient; Chrome also needs the element for WebAudio to receive remote audio.
+        players.push(document.body.appendChild(track.attach()));
+        if (!tapped) {
+          tap(track.mediaStreamTrack, 1); // right channel = the Patient as heard
+          tapped = true;
+        }
+      } else if (track.kind === Track.Kind.Video) {
+        setPatientVideo((v) => v ?? track); // the talking avatar
+      }
+    });
+    room.on(RoomEvent.TrackUnsubscribed, (track) => setPatientVideo((v) => (v === track ? null : v)));
+    const agentState = () =>
+      setSpeaking([...room.remoteParticipants.values()].some((p) => p.attributes["lk.agent.state"] === "speaking"));
+    room.on(RoomEvent.ParticipantAttributesChanged, agentState);
+    room.on(RoomEvent.ParticipantDisconnected, agentState);
+    room.registerTextStreamHandler("lk.transcription", async (reader, { identity }) => {
+      const who = identity === room.localParticipant.identity ? "student" : "patient";
+      let text = "";
+      try {
+        for await (const chunk of reader) {
+          text += chunk;
+          setLines((l) => ({ ...l, [who]: caption(text) }));
+        }
+      } catch {
+        // the call ended mid-line
+      }
+    });
+
+    const { url, token } = await api.connect(id);
+    if (dead) return;
+    await room.connect(url, token);
+    room.on(RoomEvent.Disconnected, () => void end()); // dropped mid-call: keep what was recorded
+    const mic = await room.localParticipant.setMicrophoneEnabled(true, {
+      echoCancellation: false,
+      noiseSuppression: false,
+      autoGainControl: false,
+      channelCount: 1,
+    });
+    const cam = await room.localParticipant.setCameraEnabled(true, {
+      resolution: VideoPresets.h720.resolution,
+      frameRate: 30,
+    });
+    if (dead) {
+      mic?.track?.stop();
+      cam?.track?.stop();
+      return;
+    }
+    if (!mic?.track || !cam?.track) throw new Error("The camera or microphone did not start.");
+    const micTrack = mic.track.mediaStreamTrack;
+    const camTrack = cam.track.mediaStreamTrack;
+    setSelfVideo(cam.track);
+    tap(micTrack, 0); // left channel = the Student's microphone, raw
+    log.mic_settings = micTrack.getSettings();
+    log.camera_settings = camTrack.getSettings();
+    log.audio_context = { sampleRate: ac.sampleRate, baseLatency: ac.baseLatency, outputLatency: ac.outputLatency };
+
+    setPhase("waiting");
+    while (!patient) {
+      await sleep(200);
+      if (dead || ending) return;
+    }
+
+    const stream = new MediaStream([camTrack, dest.stream.getAudioTracks()[0]]);
+    const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m));
+    const r = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 256_000 });
+    rec = r;
+    r.ondataavailable = (e) => {
+      if (e.data.size) uploader.push(e.data);
+    };
+    await new Promise<void>((resolve) => {
+      r.onstart = () => {
+        t0 = performance.now();
+        resolve();
+      };
+      r.start(5000);
+    });
+    log.mime = mime;
+    ev("recording_started");
+    layout();
+    resize.observe(tile.current!);
+
+    setPhase("calibrating");
+    const pt = tile.current!.getBoundingClientRect();
+    const nb = notes.current!.getBoundingClientRect();
+    const targets: [string, string, number, number][] = [
+      ["camera", "Look at your camera", window.innerWidth / 2, 22],
+      ["patient", "Look at the patient's face", pt.x + pt.width / 2, pt.y + pt.height / 2],
+      ["notes", "Look at your notes", nb.x + nb.width / 2, nb.y + nb.height / 2],
+    ];
+    for (const [name, text, x, y] of targets) {
+      flushSync(() => setTarget({ text, x, y }));
+      await new Promise(requestAnimationFrame);
+      const start = now();
+      await sleep(4000);
+      if (dead || ending) break;
+      log.calibration.push({ target: name, t_start: start, t_end: now() });
+    }
+    setTarget(null);
+    if (dead || ending) return;
+
+    log.interview_start = now() + 0.5;
+    await room.localParticipant.publishData(signal("begin"), { reliable: true, topic: "trainr" });
+    ev("begin_sent");
+    setDeadline(Date.now() + 500 + c.door_note.interview_minutes * 60_000);
+    setPhase("live");
+  }
+
+  if (phase === "setup") return <Setup onJoin={join} />;
+
+  const initials = c.identity.name
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join("");
+  const percent = upload?.total ? (upload.sent / upload.total) * 100 : 0;
+  return (
+    <div className="dark fixed inset-0 z-50 grid grid-rows-[auto_1fr] bg-background text-foreground">
+      <header className="flex items-center gap-4 border-b px-4 py-2">
+        <span className="font-medium">{c.identity.name}</span>
+        <span role="status" className="text-sm text-muted-foreground">
+          {STATUS[phase]}
+        </span>
+        <div className="ml-auto flex items-center gap-4">
+          <Button variant="outline" size="sm" aria-pressed={captions} onClick={() => setCaptions((on) => !on)}>
+            Captions {captions ? "on" : "off"}
+          </Button>
+          <Countdown left={left} />
+          <Button
+            variant="destructive"
+            onClick={() => void call.current?.end()}
+            disabled={phase === "calibrating" || phase === "ending"}
+          >
+            End consultation
+          </Button>
+        </div>
+      </header>
+
+      <div className="grid min-h-0 grid-cols-[1fr_minmax(16rem,24rem)] gap-3 p-3">
+        <div
+          ref={tile}
+          className={cn(
+            "relative grid min-h-0 place-items-center overflow-hidden rounded-xl bg-muted",
+            speaking && "ring-4 ring-emerald-500",
+          )}
+        >
+          {patientVideo ? (
+            <TrackVideo track={patientVideo} className="size-full object-contain" />
+          ) : c.portrait ? (
+            <>
+              <Image src={API + c.portrait} alt={`Photo of ${c.identity.name}`} fill unoptimized className="object-cover" />
+              <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-sm text-white">
+                {c.identity.name}
+              </span>
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-3">
+              <div className="grid size-40 place-items-center rounded-full bg-secondary text-5xl" aria-hidden>
+                {initials}
+              </div>
+              <span className="text-lg">{c.identity.name}</span>
+            </div>
+          )}
+          {selfVideo && (
+            <TrackVideo track={selfVideo} className="absolute top-3 right-3 w-48 -scale-x-100 rounded-lg shadow-lg" />
+          )}
+          <div className="absolute inset-x-6 bottom-4 flex flex-col items-center gap-1 text-center">
+            {captions && lines.patient && (
+              <p className="rounded-md bg-black/70 px-3 py-1 text-lg text-white">{lines.patient}</p>
+            )}
+            {captions && lines.student && (
+              <p className="rounded-md bg-black/50 px-3 py-1 text-sm text-white/80">You: {lines.student}</p>
+            )}
+          </div>
+        </div>
+
+        <div className="flex min-h-0 flex-col gap-2">
+          <Label htmlFor="scratchpad">Notes</Label>
+          <Textarea
+            id="scratchpad"
+            ref={notes}
+            value={scratchpad}
+            disabled={phase === "connecting"}
+            onChange={(e) => {
+              setScratchpad(e.target.value);
+              autosave.schedule(e.target.value);
+            }}
+            placeholder="Jot down what you hear. You will see these notes again when you write your assessment."
+            className="flex-1 resize-none field-sizing-fixed"
+          />
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            {SAVE_LABEL[autosave.state]}
+          </p>
+        </div>
+      </div>
+
+      {error && phase !== "ending" && (
+        <Alert variant="destructive" className="fixed top-16 left-1/2 z-[60] w-full max-w-lg -translate-x-1/2">
+          <AlertTitle>Could not start the consultation</AlertTitle>
+          <AlertDescription>
+            {error}. Check that this browser can use your camera and microphone, then reload the page.
+          </AlertDescription>
+        </Alert>
+      )}
+
+      {target && (
+        <div className="fixed inset-0 z-[60] bg-black/85 text-white">
+          <div
+            className="absolute size-9 rounded-full bg-red-500 shadow-[0_0_0_10px_rgb(239_68_68/0.3)]"
+            style={{ left: target.x - 18, top: target.y - 18 }}
+          />
+          <p
+            role="status"
+            className="absolute -translate-x-1/2 text-2xl whitespace-nowrap"
+            style={{ left: target.x, top: target.y + 40 }}
+          >
+            {target.text}
+          </p>
+        </div>
+      )}
+
+      {phase === "ending" && (
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-4">
+          <Card className="w-full max-w-md">
+            <CardHeader>
+              <CardTitle>
+                <h2>Saving your consultation</h2>
+              </CardTitle>
+              <CardDescription>Keep this page open until the Recording is uploaded.</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Progress value={percent}>
+                <ProgressLabel>
+                  Uploaded {upload?.sent ?? 0} of {upload?.total ?? 0} parts
+                </ProgressLabel>
+              </Progress>
+              {upload?.retrying && <p className="text-muted-foreground">Connection problem, retrying…</p>}
+              {upload?.error && <p className="text-destructive">{upload.error}</p>}
+              {error && (
+                <Alert variant="destructive">
+                  <AlertTitle>Could not finish saving</AlertTitle>
+                  <AlertDescription className="space-y-2">
+                    <p>{error}</p>
+                    <Button variant="outline" onClick={() => void call.current?.end()}>
+                      Try again
+                    </Button>
+                  </AlertDescription>
+                </Alert>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}

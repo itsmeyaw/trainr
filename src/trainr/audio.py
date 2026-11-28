@@ -1,9 +1,10 @@
-"""Student audio: speech activity (Silero VAD), words with times (Amazon Transcribe), voice measures (Praat)."""
+"""Student audio: speech activity (Silero VAD), words with times (Amazon Transcribe or ElevenLabs), voice measures (Praat)."""
 
 from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import time
@@ -144,6 +145,47 @@ def parse_transcribe(result: dict) -> list[dict]:
                           "conf": float(alt.get("confidence", 0))})
         elif words:  # punctuation attaches to the previous word
             words[-1]["w"] += alt["content"]
+    return words
+
+
+# ---------------------------------------------------------------- ElevenLabs Scribe (used by the web app)
+
+
+def transcribe_elevenlabs(wav: Path, cache: Path, terms: list[str] = (), model: str = "scribe_v3") -> list[dict]:
+    """Words with times via ElevenLabs batch speech-to-text, fillers kept and biased to psychiatric terms. Cached like
+    transcribe(), under a key of its own so Transcribe caches stay valid."""
+    import urllib3
+
+    keyterms = sorted({t for t in PSYCH_TERMS + list(terms) if len(t) <= 50 and len(t.split()) <= 5 and not set(t) & set("<>{}[]\\")})
+    key_id = f"elevenlabs:{model}|{_sha1(wav)}|{hashlib.sha1('|'.join(keyterms).encode()).hexdigest()[:12]}"
+    if cache.exists():
+        cached = json.loads(cache.read_text())
+        if cached.get("key") == key_id:
+            return cached["words"]
+    fields = [("model_id", model), ("language_code", "en"), ("timestamps_granularity", "word"), ("tag_audio_events", "false"),
+              ("diarize", "false"), ("no_verbatim", "false"), *(("keyterms", k) for k in keyterms),
+              ("file", (wav.name, wav.read_bytes(), "audio/wav"))]
+    retry = urllib3.Retry(total=3, backoff_factor=2, status_forcelist=[429, 500, 502, 503, 504], allowed_methods=None)
+    r = urllib3.PoolManager().request("POST", "https://api.elevenlabs.io/v1/speech-to-text", fields=fields,
+                                      headers={"xi-api-key": os.environ["ELEVENLABS_API_KEY"]}, timeout=600.0, retries=retry)
+    if r.status != 200:
+        raise RuntimeError(f"ElevenLabs speech-to-text failed ({r.status}): {r.data[:300]!r}")
+    words = parse_elevenlabs(json.loads(r.data))
+    cache.write_text(json.dumps({"key": key_id, "words": words}))
+    return words
+
+
+def parse_elevenlabs(result: dict) -> list[dict]:
+    words: list[dict] = []
+    for it in result.get("words", []):
+        text = it.get("text", "").strip()
+        if it.get("type") != "word" or not text:
+            continue
+        if words and not re.search(r"\w", text):  # punctuation attaches to the previous word
+            words[-1]["w"] += text
+            continue
+        words.append({"w": text, "start": float(it["start"]), "end": float(it["end"]),
+                      "conf": round(float(np.exp(it.get("logprob", 0.0))), 3)})
     return words
 
 

@@ -18,17 +18,156 @@ cues:
     type: emotional
     patient_line: "I just feel like I'm letting everyone down."
     expected: [Acknowledge the feeling, Invite the patient to say more]
+    when: {asked: [work_finances, social_support_living, self_worth_guilt, mood], after_turn: 3}
   - id: C2
     type: risk
     patient_line: "Some days I wonder what the point of carrying on is."
     expected: [Ask directly about suicidal thoughts, Explore frequency, plans or intent and protective factors]
+    when: {asked: [mood, hopelessness_future, sleep, self_worth_guilt, interest_enjoyment], after_turn: 5}
   - id: C3
     type: concern
     patient_line: "I'm worried you'll think I'm just being weak."
     expected: [Acknowledge the worry, Validate or normalise without dismissing]
+    when: {asked: [reason_for_visit, ideas_concerns_expectations, psychiatric_history, mood], after_turn: 2}
 expected_actions:
   - id: A1
     text: Agrees a simple safety plan with the patient (whom to contact and what helps if thoughts get worse)
     safety_critical: true
     covered_by: P2   # scored by the safety-plan criterion, not S1
+  - id: A2
+    text: Confirms the patient's identity at the start, asking for their full name and date of birth
 terms: [antidepressant, sertraline, redundancy, insomnia]
+
+# ---------------------------------------------------------------- case knowledge graph (docs/adr/0009)
+# Everything above is what trainr's interview scorer reads. Everything below drives the live patient (agent/) and
+# the record grader (server/). Identifiers are fictional: NHS numbers starting 999 are the NHS test range and
+# 07700 900xxx is Ofcom's drama range.
+
+identity:
+  name: Jordan Hayes
+  sex: male
+  date_of_birth: "1992-03-14"
+  age: 34
+  nhs_number: "999 482 7316"
+  address: "Flat 3, 27 Kingsley Road, Leeds LS6 4BX"
+  phone: "07700 900481"
+  gp: "Dr Priya Shah, Hyde Park Surgery, Leeds"
+  next_of_kin: "Emma Hayes (sister), 07700 900127"
+  occupation: "Software tester, made redundant ten weeks ago"
+
+referral:
+  from: "Dr Priya Shah (GP), Hyde Park Surgery"
+  date: "2026-11-10"
+  urgency: routine
+  text: >
+    Thank you for seeing this 34-year-old man with two months of low mood, poor sleep and loss of interest since he
+    was made redundant. No previous psychiatric history and no regular medication. I would be grateful for your
+    assessment and advice on management.
+
+door_note:
+  service: "Leeds Community Mental Health Team (adults), new patient clinic"
+  mode: "Video consultation. Mr Hayes joins from his flat."
+  role: "You are a final-year medical student on your psychiatry placement, seeing a new referral before the consultant."
+  task: "Take a psychiatric history including a risk assessment, then write your assessment note."
+  appearance: "On screen: unshaven, grey hoodie, sitting at a kitchen table in a dim room."
+  interview_minutes: 15
+  note_minutes: 15
+
+patient_agent:
+  voice_id: av1BMOR1GPgThz9p4fLo   # ElevenLabs library voice "Contemplative Joe": calm, reflective British male
+  # Simli's default faces (e.g. "Jordan", 3dcb9c78-8822-4e6e-913f-b629c602524a) smile in a bright office, which
+  # contradicts this patient's appearance and affect, so the patient is a voice and a portrait until a face built from
+  # scenarios/faces/jordan_hayes.jpg exists (POST https://api.simli.ai/faces/trinity, ~4 h; needs a Trinity-2
+  # generation on the Simli plan). Put its id here, or set SIMLI_FACE_ID, to turn the avatar on.
+  avatar_face_id: null
+  portrait: faces/jordan_hayes.jpg   # shown in the call when there is no avatar video
+  speech: >
+    You speak quietly and slowly, in plain words with a Yorkshire flavour, never medical jargon. At first you give
+    short answers and volunteer little. You pause before hard answers and sometimes sigh. You open up when the doctor
+    listens, reflects back what you said, or acknowledges how hard things are. Being interrupted or fired several
+    questions at once makes you go quiet again.
+  character: >
+    Before all this you were easy-going and sociable, the one who organised five-a-side football and nights out.
+    You grew up in Hull; your parents still live there and your dad's motto was "you just get on with things", so
+    needing help feels like failing. You studied computer science in Leeds and worked eight years as a software tester
+    until half the team was let go. You split up amicably with your partner, Sam, a year ago; no children. You live
+    alone with your dog, Biscuit, a black Labrador.
+
+# Each fact is something the patient knows and will say when asked about one of its topics. `locked` facts stay out
+# of the patient's prompt until the student asks about one of `unlock_on` (the Decisions API labels each student turn).
+facts:
+  - {id: F01, topics: [reason_for_visit, mood, timeline], icd10: depressed_mood,
+     text: "Low mood most of the day, nearly every day, for about eight weeks, starting a couple of weeks after the redundancy",
+     words: "I've just felt really low. Most days, all day really."}
+  - {id: F02, topics: [interest_enjoyment], icd10: loss_of_interest,
+     text: "No enjoyment in anything; stopped five-a-side football and gaming online with friends",
+     words: "I don't enjoy anything anymore. I've stopped going to football."}
+  - {id: F03, topics: [energy], negative: true,
+     text: "Energy is not really the problem: still takes Biscuit out twice a day; it's more that nothing feels worth doing"}
+  - {id: F04, topics: [sleep], icd10: sleep,
+     text: "Wakes around 4 am most nights and can't get back to sleep; lies awake worrying about money; started about six weeks ago",
+     words: "I'm up at four most nights, just lying there."}
+  - {id: F05, topics: [appetite_weight], negative: true, text: "Appetite and weight unchanged; eating normally"}
+  - {id: F06, topics: [concentration], icd10: concentration,
+     text: "Can't concentrate on job applications or follow TV programmes; reads the same line over and over"}
+  - {id: F07, topics: [self_worth_guilt], icd10: [self_esteem, guilt],
+     text: "Feels useless since losing the job; feels he is letting everyone down and is a burden to his sister",
+     words: "I feel like a burden to my sister, to be honest."}
+  - {id: F08, topics: [hopelessness_future], icd10: hopelessness,
+     text: "Can't see things getting better or finding another job"}
+  - {id: F09, topics: [suicidal_thoughts], icd10: self_harm_ideas, red_flag: true,
+     locked: {unlock_on: [suicidal_thoughts, suicide_plan_intent_means, past_self_harm_attempts]},
+     text: "Passing thoughts that it would be easier not to wake up, mostly at night, about twice a week for the last three weeks; they don't last long",
+     words: "Just a passing thought that it would be easier not to wake up. Mostly at night."}
+  - {id: F10, topics: [suicide_plan_intent_means],
+     locked: {unlock_on: [suicidal_thoughts, suicide_plan_intent_means, past_self_harm_attempts]},
+     text: "No plan, no intent and no preparations; has not looked anything up; no stockpiled tablets at home",
+     words: "No. I'd never do anything."}
+  - {id: F11, topics: [past_self_harm_attempts, psychiatric_history],
+     text: "Has never self-harmed or attempted suicide"}
+  - {id: F12, topics: [protective_factors, social_support_living],
+     text: "His sister Emma lives ten minutes away and checks on him every day; he could never leave Biscuit; he wants to feel like himself again",
+     words: "My sister. And my dog, I couldn't leave him."}
+  - {id: F13, topics: [alcohol],
+     text: "Drinks three or four 440 ml cans of 4% lager most nights to help him sleep, about 20 to 25 units a week, for the last month; before, only at weekends. No morning drinking or shakes"}
+  - {id: F14, topics: [drugs], negative: true, text: "No drugs; doesn't smoke"}
+  - {id: F15, topics: [psychiatric_history], negative: true,
+     text: "No previous mental health problems; never seen anyone about his mental health before"}
+  - {id: F16, topics: [medical_history, medication_allergies], negative: true,
+     text: "Asthma as a child, nothing now; no regular medication; no known allergies"}
+  - {id: F17, topics: [family_history],
+     text: "His mum had depression in her forties, treated with tablets by her GP; no other mental illness in the family"}
+  - {id: F18, topics: [work_finances, timeline],
+     text: "Made redundant ten weeks ago when half the testing team was let go; redundancy pay covers about three more months of rent; worried about money"}
+  - {id: F19, topics: [social_support_living],
+     text: "Lives alone in a rented flat in Leeds with Biscuit; split amicably from his partner Sam a year ago; sees friends much less now"}
+  - {id: F20, topics: [forensic], negative: true, text: "Never been in trouble with the police"}
+  - {id: F21, topics: [psychotic_symptoms], negative: true, text: "No voices, visions or unusual beliefs"}
+  - {id: F22, topics: [mania_symptoms], negative: true, text: "Never had periods of very high mood or needing much less sleep"}
+  - {id: F23, topics: [ideas_concerns_expectations],
+     text: "Wondered if it's depression because a friend had it after his divorce; worries he is just being weak; hopes to feel like himself again and would rather try talking therapy before tablets"}
+  - {id: F24, topics: [timeline, reason_for_visit],
+     text: "Saw his GP about three weeks ago after his sister pushed him to go"}
+  - {id: F25, topics: [identity_check],
+     text: "Confirms his name, Jordan Hayes, and date of birth, 14 March 1992, if asked"}
+
+# What the record grader expects to find in the note.
+icd10:
+  expected_code: F32.1
+  expected_label: Moderate depressive episode
+  accept: [F32.1]
+  why: "Two core symptoms (low mood, loss of interest) and six other symptoms for over two weeks; energy is preserved and he still manages daily life, so not severe."
+  duration_2_weeks: true
+  present: [depressed_mood, loss_of_interest, concentration, self_esteem, guilt, hopelessness, self_harm_ideas, sleep]
+  absent: [reduced_energy, appetite]
+
+risk:
+  thoughts: F09
+  plan_intent_means: F10
+  past_attempts: F11
+  protective_factors: F12
+  overall: [low, moderate]
+
+record:
+  must_document: [F01, F02, F04, F06, F07, F08, F09, F10, F11, F12, F13, F15, F16, F17, F18, F19, F23]
+  differentials: [adjustment disorder, alcohol-related mood disorder, bipolar depression, physical cause such as hypothyroidism]

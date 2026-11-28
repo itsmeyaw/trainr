@@ -38,7 +38,10 @@ _Avoid_: trigger, prompt, emotional opportunity
 
 **Risk cue**:
 A **Cue** that hints at suicide, self-harm or harm to others, calling for a direct question about risk.
-_Avoid_: red flag
+
+**Red flag**:
+A fact in a **Case** that signals danger, such as passive suicidal thoughts, which the **Student** must draw out and put in the **Record**. A **Risk cue** is the **Patient**'s hint at a psychiatric red flag.
+_Avoid_: warning sign
 
 **Disclosure**:
 The **Utterance** in which the **Patient** speaks a **Cue**.
@@ -50,6 +53,26 @@ Something a particular **Case** expects of the **Student** beyond the general **
 **Script**:
 A fully written **Interview** for a **Case**: both speakers' lines, stage directions for **Planted behaviours**, and the **Labels** it should earn. Each **Case** has a strong, a mixed and a weak **Script**.
 _Avoid_: role-play, transcript
+
+**Knowledge graph**:
+The facts of a **Case**, each with an id, the topics that make it relevant and, for a **Locked fact**, what unlocks it. The live **Patient** can only say what it holds; anything else about their health is absent.
+_Avoid_: case notes, backstory
+
+**Locked fact**:
+A fact the **Patient** keeps back until the **Student** asks for it in a particular way, such as asking directly about suicide.
+_Avoid_: secret, hidden fact
+
+**Door note**:
+What the **Student** reads before the **Interview**: who the **Patient** is, why they were referred and the task.
+_Avoid_: brief, vignette
+
+**Controller**:
+The code that, after each **Student** turn, takes the turn's labels, updates what has been asked and unlocked and how open the **Patient** is, and tells the reply model what it may say.
+_Avoid_: guardrail, orchestrator
+
+**Openness**:
+How freely the live **Patient** talks, from 0 (guarded) to 3: open questions and acknowledged feelings raise it, being talked over or asked several questions at once lowers it.
+_Avoid_: rapport, mood
 
 **Planted behaviour**:
 A **Behaviour** placed at a known point of a **Script**, such as a smile, an **Interruption** or looking down at notes, so that its detection can be checked.
@@ -226,8 +249,16 @@ The first unmet **Check** of a **Criterion** scored below 5, phrased as somethin
 _Avoid_: tip, recommendation
 
 **Report**:
-What the **Student** receives for a **Session**: the **Grade**, the **Domain** scores, each **Criterion**'s **Level** and **Anchor**, its **Findings** with **Evidence** linked to the moment in the **Recording**, and **Next steps**.
+What the **Student** receives for a **Session**: the **Grade**, the **Domain** scores, each **Criterion**'s **Level** and **Anchor**, its **Findings** with **Evidence** linked to the moment in the **Recording**, and **Next steps**; in the web app, also the **Record grade** and what the **Record** missed.
 _Avoid_: scorecard, feedback form
+
+**Record**:
+The psychiatric assessment the **Student** writes after the **Interview**: history, mental state examination, risk assessment, ICD-10 checklist, formulation, diagnosis and plan.
+_Avoid_: write-up, documentation
+
+**Record grade**:
+The A–E result of a **Record**, from code checks against the **Knowledge graph** and judged R-IDEA and PDQI-9 checks; capped at D when the **Record** leaves out the **Case**'s **Red flag**.
+_Avoid_: note score
 
 ### Validation
 

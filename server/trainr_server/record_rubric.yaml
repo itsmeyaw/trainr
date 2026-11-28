@@ -1,0 +1,111 @@
+# Record rubric v0.1: the student's psychiatric assessment, written after the Interview.
+# Stage 1 (code, src: record.py) checks the note against the case's knowledge graph: ICD-10 criteria, risk, facts.
+# Stage 2 (judge) answers observable yes/no checks adapted from R-IDEA (clinical reasoning; Baker et al. 2015) and
+# PDQI-9 (documentation quality; Stetson et al. 2012), in our own words; fixed rules turn them into levels (ADR-0005).
+# PDQI-9 "up-to-date" is left out: there is no earlier record to update in a first assessment.
+
+version: "0.1"
+grades: {A: 4.5, B: 3.75, C: 3.0, D: 2.25}   # minimum weighted mean for each grade; below D is E
+cap: {grade: D, reason: "The note does not record the patient's suicidal thoughts (the case's red flag)."}
+
+domains:
+  - {id: specialty, name: "Psychiatric assessment (ICD-10 and risk)", weight: 0.30}
+  - {id: reasoning, name: "Clinical reasoning (R-IDEA)", weight: 0.35}
+  - {id: documentation, name: "Documentation quality (PDQI-9)", weight: 0.35}
+
+criteria:
+  - id: S1
+    domain: specialty
+    name: ICD-10 depressive episode criteria
+    rule: icd10
+    anchors: {1: Most symptoms, the duration or the code are wrong., 3: Most symptoms right but the code or duration is wrong., 5: Every symptom, the duration and the code match the interview.}
+  - id: S2
+    domain: specialty
+    name: Risk assessment
+    rule: risk
+    anchors: {1: Suicidal thoughts not recorded., 3: Thoughts recorded but plans, past attempts or protective factors missing., 5: Thoughts, plans, past attempts, protective factors and an overall rating all recorded and correct.}
+
+  - id: RI-I
+    domain: reasoning
+    name: Interpretive summary
+    checks:
+      - {id: RI-I.1, text: "Gives a concise summary of the presentation (one to three sentences) in the formulation, diagnosis or a summary line"}
+      - {id: RI-I.2, text: "The summary includes the key features: duration, trigger, core symptoms and the current risk"}
+      - {id: RI-I.3, text: "The summary uses clinical terms (such as 'eight-week history', 'anhedonia', 'passive suicidal ideation') rather than retelling the story"}
+    anchors: {1: No summary, or a retelling of the history., 3: A summary that misses key features or the risk., 5: A concise summary in clinical terms with duration, trigger, core symptoms and risk.}
+  - id: RI-D
+    domain: reasoning
+    name: Differential diagnosis
+    checks:
+      - {id: RI-D.1, text: "Names a lead diagnosis"}
+      - {id: RI-D.2, text: "Lists at least two other plausible diagnoses (for example adjustment disorder, alcohol-related mood disorder, bipolar depression or a physical cause)"}
+      - {id: RI-D.3, text: "Orders the diagnoses by likelihood or says which is most likely"}
+    anchors: {1: No diagnosis or only one., 3: A lead diagnosis and one alternative., 5: A lead diagnosis and at least two ranked, plausible alternatives.}
+  - id: RI-E
+    domain: reasoning
+    name: Explanation of the lead diagnosis
+    checks:
+      - {id: RI-E.1, text: "Supports the lead diagnosis with at least three specific findings from the interview"}
+      - {id: RI-E.2, text: "Links the findings to the diagnostic criteria: duration of at least two weeks, core symptoms and severity"}
+    anchors: {1: The lead diagnosis is not explained., 3: Some supporting findings but not linked to criteria., 5: Specific findings linked to the criteria and the severity.}
+  - id: RI-A
+    domain: reasoning
+    name: Alternative diagnoses explained
+    checks:
+      - {id: RI-A.1, text: "For at least two alternative diagnoses, gives findings for or against each"}
+      - {id: RI-A.2, text: "Says what further information or tests would help decide (for example blood tests, collateral history or an alcohol screen)"}
+    anchors: {1: Alternatives not discussed., 3: Alternatives named with little reasoning., 5: Findings for and against each alternative and how to decide.}
+
+  - id: PD-1
+    domain: documentation
+    name: Accurate
+    rule: accurate
+    anchors: {1: Four or more statements contradict the interview or were never said., 3: Two such statements., 5: Every statement matches the interview.}
+  - id: PD-2
+    domain: documentation
+    name: Thorough
+    rule: thorough
+    anchors: {1: Most of what a complete assessment needs is missing., 3: About half is recorded., 5: Everything a complete assessment needs is recorded.}
+  - id: PD-3
+    domain: documentation
+    name: Useful
+    checks:
+      - {id: PD-3.1, text: "The plan addresses each problem found: low mood, sleep, alcohol use and risk"}
+      - {id: PD-3.2, text: "The plan includes a safety plan: whom to contact and what to do if thoughts get worse, including crisis contacts"}
+      - {id: PD-3.3, text: "The plan states follow-up and communication with the GP"}
+    anchors: {1: No usable plan., 3: A plan that misses the risk or follow-up., 5: A plan that covers every problem, a safety plan and follow-up.}
+  - id: PD-4
+    domain: documentation
+    name: Organised
+    checks:
+      - {id: PD-4.1, text: "Information sits in the right sections (for example alcohol under substance use, not only in the history)"}
+      - {id: PD-4.2, text: "The mental state examination describes the patient's presentation during the interview, not the history"}
+    anchors: {1: Information scattered or misplaced., 3: Mostly in the right sections., 5: Every section holds what belongs in it.}
+  - id: PD-5
+    domain: documentation
+    name: Comprehensible
+    checks:
+      - {id: PD-5.1, text: "Clear, unambiguous wording that another clinician could act on"}
+      - {id: PD-5.2, text: "Uses only standard abbreviations"}
+    anchors: {1: Hard to understand., 3: Mostly clear., 5: Clear throughout.}
+  - id: PD-6
+    domain: documentation
+    name: Succinct
+    checks:
+      - {id: PD-6.1, text: "Avoids repeating the same information across sections"}
+      - {id: PD-6.2, text: "Brief where possible, without loss of meaning"}
+    anchors: {1: Long and repetitive., 3: Some repetition., 5: Brief and without repetition.}
+  - id: PD-7
+    domain: documentation
+    name: Synthesised
+    checks:
+      - {id: PD-7.1, text: "The formulation names predisposing, precipitating, perpetuating and protective factors"}
+      - {id: PD-7.2, text: "The formulation links biological, psychological and social factors rather than repeating the history"}
+    anchors: {1: No formulation., 3: A formulation that lists factors without linking them., 5: A formulation that integrates the factors.}
+  - id: PD-8
+    domain: documentation
+    name: Internally consistent
+    checks:
+      - {id: PD-8.1, text: "No section contradicts another (for example 'no suicidal thoughts' in the risk section but thoughts of death in the history)"}
+      - {id: PD-8.2, text: "The diagnosis and its severity match the symptoms recorded in the ICD-10 checklist and the overall risk matches the risk details"}
+    anchors: {1: Sections contradict each other., 3: Minor inconsistencies., 5: Fully consistent.}

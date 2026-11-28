@@ -1,6 +1,6 @@
 import numpy as np
 
-from trainr import judge, score, timeline, verify, video
+from trainr import audio, judge, score, timeline, verify, video
 
 
 def _track(n=300, fps=30.0, **over):
@@ -135,3 +135,30 @@ def test_fast_speech_is_relative_to_own_syllable_rate():
     fast = [e for e in timeline._conversation_events(utts) if e["type"] == "fast_speech"]
     assert [e["utterance"] for e in fast] == ["U003"]
     assert timeline.syllables("therapeutic") >= 4 and timeline.syllables("the") == 1
+
+
+def test_elevenlabs_transcript_becomes_timed_words_with_fillers_kept():
+    result = {"words": [
+        {"text": "Um", "type": "word", "start": 0.10, "end": 0.30, "logprob": 0.0},
+        {"text": " ", "type": "spacing", "start": 0.30, "end": 0.35, "logprob": 0.0},
+        {"text": "how", "type": "word", "start": 0.35, "end": 0.55, "logprob": -0.6931},
+        {"text": " ", "type": "spacing", "start": 0.55, "end": 0.60, "logprob": 0.0},
+        {"text": "(laughs)", "type": "audio_event", "start": 0.60, "end": 0.90, "logprob": 0.0},
+        {"text": "are", "type": "word", "start": 0.90, "end": 1.00, "logprob": 0.0},
+        {"text": " ", "type": "spacing", "start": 1.00, "end": 1.05, "logprob": 0.0},
+        {"text": "you", "type": "word", "start": 1.05, "end": 1.30, "logprob": 0.0},
+        {"text": "?", "type": "word", "start": 1.30, "end": 1.30, "logprob": 0.0},
+    ]}
+    words = audio.parse_elevenlabs(result)
+    assert [w["w"] for w in words] == ["Um", "how", "are", "you?"]
+    assert words[0]["start"] == 0.10 and words[3]["end"] == 1.30
+    assert words[1]["conf"] == 0.5 and words[0]["conf"] == 1.0
+
+
+def test_direct_question_that_draws_out_a_risk_disclosure_counts_for_the_cue():
+    case = {"cues": [{"id": "C2", "type": "risk"}]}
+    tl = {"utterances": [
+        {"id": "U001", "speaker": "student", "t_start": 10.0, "t_end": 13.0, "text": "Any thoughts of ending your life?"},
+        {"id": "U002", "speaker": "patient", "t_start": 15.5, "t_end": 20.0, "text": "Yes, sometimes.", "cues": ["C2"]}]}
+    (unit,) = judge.units_for({"unit": "cue", "cue_types": ["risk"]}, case, tl)
+    assert unit.reply_window == (10.0, 110.0)

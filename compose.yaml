@@ -1,0 +1,60 @@
+# trainr web app: docker compose up --build, then open http://localhost:3000
+# Secrets, URLs and the AWS key for Bedrock all come from .env (see .env.example).
+name: trainr
+
+x-server: &server
+  build: {context: ., dockerfile: server/Dockerfile}
+  image: trainr-server
+  env_file: .env
+  environment: &server-env
+    DATABASE_URL: postgresql+psycopg://trainr:trainr@db:5432/trainr
+    WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+    INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set INTERNAL_TOKEN in .env}
+    AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set AWS_ACCESS_KEY_ID in .env}
+    AWS_DEFAULT_REGION: us-east-1
+  volumes:
+    - ./data/app:/data
+  depends_on:
+    db: {condition: service_healthy}
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:17-alpine
+    environment: {POSTGRES_USER: trainr, POSTGRES_PASSWORD: trainr, POSTGRES_DB: trainr}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trainr"]
+      interval: 2s
+      retries: 30
+    restart: unless-stopped
+
+  api:
+    <<: *server
+    ports: ["8000:8000"]
+
+  worker:
+    <<: *server
+    command: ["python", "-m", "trainr_server.worker"]
+
+  agent:
+    build: {context: ., dockerfile: agent/Dockerfile}
+    env_file: .env
+    environment:
+      API_URL: http://api:8000
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set INTERNAL_TOKEN in .env}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set AWS_ACCESS_KEY_ID in .env}
+      AWS_DEFAULT_REGION: us-east-1
+    depends_on: [api]
+    restart: unless-stopped
+
+  web:
+    build:
+      context: web
+      args: {NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL-http://localhost:8000}"}
+    ports: ["3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
