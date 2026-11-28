@@ -44,11 +44,11 @@ class Source:
         self.cleared += 1
 
 
-def made(*clips, kinds=None, seed=0, decide=no_model):
+def made(*clips, kinds=None, seed=0, decide=no_model, usual=None):
     """Fillers with one always-fitting kind per clip kind, unless `kinds` says otherwise."""
     kinds = kinds or [kind(k) for k in dict.fromkeys(c.kind for c in clips)]
     f = fillers.Fillers(list(clips), kinds, never_on={"identity_check", "closing"}, ask="Which sound?", none="No sound.",
-                        rng=random.Random(seed), decide=decide)
+                        usual=usual, rng=random.Random(seed), decide=decide)
     f._source = Source()
     return f
 
@@ -119,6 +119,10 @@ def test_a_manifest_with_a_mistake_is_refused():
         made(clip("a"), kinds=[kind("a"), kind("b")])  # a kind without a clip
     with pytest.raises(ValueError):
         made(clip("a", "none"))  # "none" is the model's way to say no sound
+    with pytest.raises(ValueError):
+        made(clip("a"), usual="b")  # the usual kind is not one of the kinds
+    with pytest.raises(ValueError):
+        made(clip("well", says="well"), usual="well")  # a word cannot be the sound that comes on any turn
 
 
 # ------------------------------------------------------------------ the decision model
@@ -248,6 +252,20 @@ async def test_an_identity_check_or_a_goodbye_gets_no_sound_whoever_picks(text):
     f = made(clip("a"), decide=decide)
     assert await turn(f, text, heard=text) is None
     assert await turn(made(clip("a")), text) is None
+    assert await turn(made(clip("a"), usual="a"), text) is None  # not the usual sound either
+
+
+async def test_with_a_usual_kind_a_turn_left_without_a_sound_gets_that_one():
+    f = made(clip("in", "breath"), clip("out", "breath"), clip("well", says="well"), usual="breath",
+             kinds=[kind("breath", p=0.0), kind("well", p=0.0, never_on={"mood"})])  # p 0: no kind is ever voiced
+    got = [f.pick(moment()) for _ in range(6)]
+    assert [c.id for c in got] in (["in", "out"] * 3, ["out", "in"] * 3)
+    assert f.pick(moment(asks=False)).kind == "breath"  # a remark is answered too, after 1.8 s like any turn
+    assert f.pick(moment(), {"none": 1.0}).kind == "breath"  # the model's "none": no other sound
+    assert await turn(f, "Thank you.") in ("in", "out")
+    f.stop()
+    lone = made(clip("in", "breath"), usual="breath")
+    assert [bool(lone.pick(moment())) for _ in range(3)] == [True, False, True]  # still never twice in a row
 
 
 async def test_a_turn_confirmed_late_gets_no_sound():
@@ -259,6 +277,52 @@ async def test_a_turn_confirmed_late_gets_no_sound():
     f.user_speaking()  # confirmed while the student is, as far as the VAD knows, still speaking
     assert f.turn_confirmed(CASE, controller.State(), None, None, PLAIN) is None and not f.played
     assert await turn(f, PLAIN) == "a"
+
+
+async def test_a_turn_slow_to_be_confirmed_gets_a_breath_before_it_is(monkeypatch):
+    monkeypatch.setattr(fillers, "EARLY_S", 0.02)
+    f = made(clip("in", "breath", seconds=1.0), clip("well", says="well"), usual="breath")
+    f.user_speaking()
+    f.heard("And how have you been sleeping")
+    f.user_stopped()
+    await asyncio.sleep(0.04)  # the end-of-turn model is still unsure
+    assert f.played and f.last == "in" and f.playing
+    f._stopped -= fillers.REPLY_S  # confirmed at max_delay
+    assert f.turn_confirmed(CASE, controller.State(), None, None, PLAIN) is None  # the breath was the turn's sound
+    assert f.played and f.last == "in"  # so the reply still loses an opening [sighs]
+    f.stop()
+
+
+async def test_no_early_breath_when_the_turn_is_confirmed_in_time_or_the_student_goes_on(monkeypatch):
+    monkeypatch.setattr(fillers, "EARLY_S", 0.05)
+    f = made(clip("in", "breath"), clip("out", "breath"), usual="breath")
+    assert await turn(f, PLAIN, heard="And how") in ("in", "out")  # confirmed at once: one sound
+    first = f.last
+    await asyncio.sleep(0.08)
+    assert f.last == first  # no second one
+    f.user_speaking()
+    f.heard("And how")
+    f.user_stopped()
+    f.user_speaking()  # only a pause: the student goes on
+    await asyncio.sleep(0.08)
+    assert not f.played and not f.playing
+
+
+async def test_no_early_breath_before_the_interview_or_for_a_name_check_or_noise(monkeypatch):
+    monkeypatch.setattr(fillers, "EARLY_S", 0.02)
+    for heard, ready in [("One two three four", False), ("Could you tell me your full name", True), ("", True)]:
+        f = made(clip("in", "breath"), usual="breath")
+        f.user_speaking()
+        f.heard(heard)
+        f.user_stopped(ask=ready)
+        await asyncio.sleep(0.04)
+        assert not f.played, heard
+    f = made(clip("in", "breath"))  # a case without a usual kind: no early sound
+    f.user_speaking()
+    f.heard("And how")
+    f.user_stopped()
+    await asyncio.sleep(0.04)
+    assert not f.played
 
 
 async def test_a_word_plays_only_if_it_ends_before_the_reply():
@@ -368,9 +432,11 @@ def test_the_depression_case_varies_its_sounds_by_the_rules():
             "Do you drink alcohol?", "How has your mood been?", "What do you do for work?"]
     got = [f.pick(f.moment(CASE, controller.State(), None, None, asks[i % len(asks)])) for i in range(700)]
     played = Counter(c.sound for c in got if c)
-    assert 0.35 < sum(played.values()) / len(got) < 0.65  # about every other turn
+    assert sum(played.values()) == len(got)  # no reply follows dead silence
+    breaths = sum(n for c, n in Counter(c.kind for c in got).items() if c == "breath") / len(got)
+    assert 0.55 < breaths < 0.8  # mostly a breath, a sigh or a word before the others
     assert set(played) == {c.sound for c in f.clips}  # every breath and every word gets its turn
-    assert max(played.values()) < 0.4 * sum(played.values())  # and none is a habit
+    assert max(played.values()) < 0.2 * sum(played.values())  # and no recording is a habit
     assert all(a is None or b is None or a.sound != b.sound for a, b in itertools.pairwise(got))
     assert all(c.seconds == max(o.seconds for o in f.clips if o.sound == c.sound) for c in got if c)  # no short take
 

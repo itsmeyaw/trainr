@@ -13,10 +13,12 @@ to it. It is asked when the student stops speaking, 0.2-0.3 s before the turn is
 own, so its pick is usually there when the turn is confirmed and a failing question can never cost the controller its
 labels. If the pick is not there WAIT_S after the turn is confirmed, each kind's `when` rules stand in, on what is
 known by then: the labels already there, keywords, the patient's openness, whether their last reply was a disclosure.
-An identity check, a goodbye and a turn confirmed so late that the reply is about to sound get no sound; by the
-rules, neither does a turn that asks nothing. A word is played only if it fits in the time left before the reply, in
-its longest take that does (a case may add short takes for turns confirmed late); a breath or a sigh that does not
-fit fades.
+A turn the case's `never_on` names and a turn confirmed so late that the reply is about to sound get no sound; by
+the rules no kind is drawn for a turn that asks nothing. A case can name a `usual` kind, a wordless one such as a
+breath: it comes whenever no other sound was drawn, so that no reply follows dead silence, and also before the turn
+is confirmed when the end-of-turn model is still unsure EARLY_S after the student stopped. A word is played only if
+it fits in the time left before the reply, in its longest take that does (a case may add short takes for turns
+confirmed late); a breath or a sigh that does not fit fades.
 
 A reply that follows a clip loses an opening voice tag that is a sound or a pause of its own ([sighs], [pause]), and
 after a spoken clip also an opening "um" or the clip's own word, so the patient does not sigh or say "well" twice. A
@@ -58,6 +60,10 @@ LONGEST_S = 1.0  # no clip is longer: a turn confirmed 0.3 s after the student s
 # shortest reply; a turn confirmed later than this is answered 0.15-0.3 s after it is confirmed.
 REPLY_S = 1.4
 MIN_ROOM_S = 0.4  # with less time than this left before the reply, a sound would be cut as it starts
+# A turn the end-of-turn model has not confirmed this long after the student stopped gets a breath anyway: such a
+# turn is confirmed only at max_delay (3.0 s, 1.8 s with the latency PR) and answered 0.15-0.3 s later. Normal turns
+# are confirmed 0.3 s (min_delay 0.4) or 0.75 s (min_delay 1.0) after the student stopped, well before this.
+EARLY_S = 1.0
 WAIT_S = 0.15  # how long a confirmed turn waits for the decision model's pick before the rules pick
 ASK_TIMEOUT = 0.6  # the decision model's pick is of no use after this
 MIN_ODDS = 0.1  # a kind the decision model gives less than this is not drawn
@@ -154,19 +160,22 @@ def load(case_id: str, env=os.environ, root: Path = DIR, rng: random.Random | No
     clips = [Clip(c["id"], c["kind"], _read_wav(path.parent / c["file"], sr), sr, (c.get("says") or "").lower())
              for c in m["clips"]]
     return Fillers(clips, kinds, never_on=m.get("never_on", []), ask=" ".join(m["ask"].split()),
-                   none=" ".join(m["none"].split()), sample_rate=sr, rng=rng, decide=decide)
+                   none=" ".join(m["none"].split()), usual=m.get("usual"), sample_rate=sr, rng=rng, decide=decide)
 
 
 class Fillers:
     def __init__(self, clips: list[Clip], kinds: list[Kind], *, never_on=(), ask: str = "", none: str = "",
-                 sample_rate: int = 24000, rng: random.Random | None = None,
+                 usual: str | None = None, sample_rate: int = 24000, rng: random.Random | None = None,
                  decide: Callable[[str], Awaitable[dict[str, float] | None]] | None = None) -> None:
         ids = [k.id for k in kinds]
         if "none" in ids or {c.kind for c in clips} != set(ids):
             raise ValueError("every kind needs a clip, every clip a kind, and no kind can be called none")
         if unknown := {key for k in kinds for rule in k.rules for key in rule} - RULE_KEYS:
             raise ValueError(f"unknown keys in a `when` rule: {sorted(unknown)}")
+        if usual is not None and (usual not in ids or any(c.says for c in clips if c.kind == usual)):
+            raise ValueError("the usual kind must be one of the kinds and say no word")
         self.clips, self.kinds, self.never_on = clips, kinds, frozenset(never_on)
+        self.usual = usual  # the kind that comes when no sound was drawn, so that no reply follows dead silence
         self.ask, self.none, self.sample_rate = ask, none, sample_rate
         self.rng = rng or random.Random()
         self.decide = decide or self._ask_openai  # {kind or "none": probability} for what the student said
@@ -182,6 +191,7 @@ class Fillers:
         self._unanswered: asyncio.Task | None = None  # a pick no turn waits for: asked at the start, or too late
         self._model_ok: bool | None = None  # whether the decision model answered the last question
         self._turn: asyncio.Task | None = None
+        self._early: asyncio.Task | None = None  # the breath for a turn that is slow to be confirmed
         self._client: AsyncOpenAI | None = None
         self._source: rtc.AudioSource | None = None
         self._task: asyncio.Task | None = None
@@ -243,7 +253,8 @@ class Fillers:
     def pick(self, m: Moment, answer: dict[str, float] | None = None, room: float = LONGEST_S) -> Clip | None:
         """One clip for this turn, or None. A kind is drawn: with the decision model's odds when `answer` has them,
         otherwise evenly among the kinds whose `when` holds, and only if the turn asks something. The drawn kind is
-        voiced with its own `p`, by one of its clips that may play now (`_takes`)."""
+        voiced with its own `p`, by one of its clips that may play now (`_takes`). A turn left without a sound gets
+        the `usual` kind, if the case names one."""
         allowed = {k.id: k for k in self.kinds if not m.hit & k.never_on and self._takes(k.id, room)}
         if answer is not None:
             odds = {k: p for k, p in answer.items() if (k == "none" or k in allowed) and p >= MIN_ODDS}
@@ -254,6 +265,8 @@ class Fillers:
             kind = self.rng.choices(list(odds), weights=list(odds.values()))[0]
             if kind != "none" and self.rng.random() < allowed[kind].p:
                 clip = self.rng.choice(self._takes(kind, room))
+        if clip is None and self.usual in allowed:
+            clip = self.rng.choice(self._takes(self.usual, room))
         self.last = clip.id if clip else None  # a silent turn in between: the same clip may come next time
         return clip
 
@@ -284,12 +297,30 @@ class Fillers:
         """The student stopped speaking (VAD): ask the decision model now, so that its pick is there when the turn is
         confirmed. The transcript so far usually lacks the last word or two; the question says so."""
         self._stopped = time.monotonic()
-        if self._asked:
-            self._asked.cancel()
-        self._asked = asyncio.create_task(self._ask(self._heard)) if ask and self._heard.strip() else None
+        for t in (self._asked, self._early):
+            if t:
+                t.cancel()
+        spoke = ask and bool(self._heard.strip())
+        self._asked = asyncio.create_task(self._ask(self._heard)) if spoke else None
+        self._early = asyncio.create_task(self._breathe_if_unconfirmed()) if spoke and self.usual else None
+
+    async def _breathe_if_unconfirmed(self) -> None:
+        """A turn not confirmed EARLY_S after the student stopped (the end-of-turn model is unsure) still gets a
+        breath, so the silence does not run on until the reply. Only a wordless sound: the student may go on, and
+        then it fades. It is the turn's one sound; `turn_confirmed` adds none."""
+        await asyncio.sleep(EARLY_S)
+        if self._reacted or self._reply_started or {k for k, rx in GUESS.items() if rx.search(self._heard)} & self.never_on:
+            return
+        if not (takes := self._takes(self.usual)):
+            return
+        clip = self.rng.choice(takes)
+        self._reacted, self.last, self.played, self._said = True, clip.id, True, ""
+        self._play(clip)
+        log.info("filler played", extra={"clip": clip.id, "kind": clip.kind, "by": "unconfirmed", "at": time.time(),
+                                         "seconds": round(clip.seconds, 2), "after_stop_ms": round(EARLY_S * 1000)})
 
     def user_speaking(self) -> None:
-        for t in (self._asked, self._turn):
+        for t in (self._asked, self._turn, self._early):
             if t:
                 t.cancel()
         self.fade()
@@ -313,7 +344,8 @@ class Fillers:
         if why:
             if asked:
                 asked.cancel()
-            self.last = None
+            if not self.played:  # a turn without a sound: the last clip may come again
+                self.last = None
             log.info("no filler", extra={"why": why, "after_stop_ms": since and round(since * 1000)})
             return None
         self._turn = asyncio.create_task(self._react(m, asked, since))
