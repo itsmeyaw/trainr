@@ -64,3 +64,11 @@ def test_a_staged_lock_opens_only_after_its_earlier_fact_in_an_earlier_turn():
     assert "F09" in state.unlocked and "F10" not in state.unlocked and "F10" not in g.revealed
     g = controller.step(case, state, {"suicide_plan_intent_means": 0.9}, "Have you made any plans?", interrupted=False)
     assert "F10" in state.unlocked and "F10" in g.revealed
+
+
+def test_the_fallback_catches_a_normalising_question_about_ending_their_life():
+    text = ("Sometimes when people feel this low, they have thoughts of ending their life. "
+            "Have you had any thoughts like that?")
+    state = controller.State()
+    g = controller.step(CASE, state, controller.fallback_labels(text), text, interrupted=False)
+    assert "F09" in state.unlocked and SECRET in g.text

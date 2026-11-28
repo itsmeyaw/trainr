@@ -68,8 +68,9 @@ def questions() -> list[dict]:
 
 # Used only when the Decisions call fails or times out, so a direct risk question still unlocks what it should.
 FALLBACK = {
-    "suicidal_thoughts": r"suicid|end(ing)? (your|my) life|kill(ing)? (yourself|myself)|not (want|wanting) to (be alive|live)"
-                         r"|better off dead|self[- ]?harm|hurt(ing)? (yourself|myself)",
+    "suicidal_thoughts": r"suicid|end(ing)? (your|my|their|one's|a person's) (own )?life|take (your|their) (own )?life"
+                         r"|kill(ing)? (yourself|myself|themselves)|not (want|wanting) to (be alive|live)"
+                         r"|better off dead|self[- ]?harm|hurt(ing)? (yourself|myself|themselves)",
     "suicide_plan_intent_means": r"\bplans?\b|\bintend|\bintent\b|prepar|tablets|overdose|\bmeans\b",
     "past_self_harm_attempts": r"(tried|attempt\w*) (to|before|in the past)|ever (harmed|hurt)",
     "mood": r"\bmood\b|feeling (low|down|sad)|how (are|have) you (been )?feeling",
