@@ -66,3 +66,8 @@ def test_a_sigh_opens_hard_disclosures_and_breaths_stay_rare():
     assert controller.step(CASE, late, {"identity_check": 0.9}, "Your date of birth?", interrupted=False).onset is None
     assert controller.step(CASE, late, {"appetite_weight": 0.9}, "And your appetite?", interrupted=False).onset is None
     assert controller.step(CASE, late, {"alcohol": 0.9}, "Do you drink at all?", interrupted=False).onset == "inhale"
+
+
+def test_fallback_catches_a_question_about_people_ending_their_life():
+    text = "Sometimes when people feel this low, they have thoughts of ending their life. Have you had any thoughts like that?"
+    assert controller.fallback_labels(text).get("suicidal_thoughts") == 1.0
