@@ -10,3 +10,4 @@ data/
 models/
 out/
 node_modules/
+.env
