@@ -8,6 +8,10 @@ cannot show what the Case does not contain. A finding without a row changes noth
   range, the level and a limit on words, each naming the finding behind it in `sources`.
 - `reshape(audio, sr, form)`: resynthesises one rendered sentence to that form with Praat
   (pitch range around the median, duration, scaling). About 25 ms a sentence.
+- `expressed(form, emotion)` -> `SpeechForm`: the form of the one line that carries a Cue,
+  from the Cue's `emotion`. `tts_text(line, emotion)` is that line as an acting TTS gets it.
+- `wait(form)` -> `Wait`: the Patient's own pause before a reply, and what covers a reply
+  that takes the system longer than that.
 
 How the table is read:
 
@@ -15,20 +19,46 @@ How the table is read:
   towards the neutral value (on a log scale for the factors).
 - Findings acting on the same value do not stack: the one with the largest effect wins,
   so two findings for one slowing do not slow the voice twice.
-- The reply delay is acted and comes on top of the system's own delay; neutral adds none.
+- The reply delay is acted and counted from the end of the Student's turn, so the system's
+  own delay runs inside it and is not added to it. Neutral adds none.
 - The personality may vary only what no finding governs (words per turn without a limit,
   hesitation before difficult topics, how the Patient takes an Interruption). It is not in
   this table.
 
-EVERY VALUE IN `TABLE` AND `BASE_WORDS` IS A STARTING VALUE FOR A MENTOR TO CHECK
+How a Cue's emotion is read (`EXPRESSIONS`):
+
+- It comes from the Case, as the findings do. Only a line that carries a Cue has one, and a
+  Cue is spoken once, so a Session has a few at most (direction note 2.4).
+- It is a change against the Patient's own form, so it does stack on the findings' values,
+  for that line only.
+- It is rendered once. A TTS that takes audio tags gets the tag and acts it; the form then
+  keeps the findings' voice and adds only the pause (`tts_acts=True`). For any other TTS,
+  `reshape` renders the row's rate, pitch range and level. It cannot make tears or a laugh.
+- The tag is for the TTS alone. The page and the Patient log keep the line without it, so
+  the Student hears the behaviour and does not read it.
+
+How the wait before a reply is read (`wait`):
+
+- All times count from the end of the Student's turn. The Patient's own pause is drawn from
+  the form's reply delay. A reply that is ready sooner waits for it, and a later one starts
+  when it is ready. (Direction note 2.9 added the acted delay to the system's.)
+- For as long as the Patient's own pause, the wait is silent: there the silence is the
+  behaviour, and a slowed Patient hides the system's delay completely.
+- After it, a reply that is still not ready is covered by `FILL`: a breath, then a hum.
+  Neither has words, so neither can reveal a fact. A breath carries little of the voice, so
+  a recorded clip will do (direction note 2.4). A hum is the Patient's own TTS voice,
+  reshaped like any line. A sound is played only if the reply is not ready at its time.
+
+EVERY VALUE IN `TABLE`, `EXPRESSIONS`, `FILL` AND `BASE_WORDS` IS A STARTING VALUE FOR A MENTOR TO CHECK
 (direction note 2.3). The withdrawn Jordan's delay and rate follow the research note;
-the rest were set in a session and only shown to be measurable, not to be right.
+the rest were set in a session and only shown to be measurable, not to be right. The tags
+are from ElevenLabs' prompting guide for v3 and v4 and have not been heard yet.
 """
 
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 
@@ -48,6 +78,21 @@ TABLE: dict[str, dict] = {
     "logorrhoea": {"rate": 1.3, "level_db": 4.0},
     "pressured_thinking": {"rate": 1.35, "level_db": 3.0, "pitch_range": 1.35},
     "distrust": {"max_words": 8},
+}
+
+#: A Cue's `emotion` -> how the line that carries it is spoken. `tag` goes before the line for a TTS
+#: that takes audio tags (ElevenLabs v3 and v4). The other keys are the same change for a TTS that
+#: cannot act: delay (lo, hi) in s and level_db are added to the Patient's own form, rate and
+#: pitch_range multiply it. Starting values, to be set by ear and checked by a mentor.
+EXPRESSIONS: dict[str, dict] = {
+    "sadness": {"tag": "[sighs]", "rate": 0.95, "pitch_range": 0.8, "level_db": -3.0},
+    "crying": {"tag": "[crying]", "delay": (1.0, 2.0), "rate": 0.9, "level_db": -3.0},
+    "silence": {"tag": None, "delay": (1.5, 3.0)},
+    "shame": {"tag": "[sheepishly]", "pitch_range": 0.85, "level_db": -3.0},
+    "anger": {"tag": "[angry]", "rate": 1.1, "pitch_range": 1.2, "level_db": 4.0},
+    "anxiety": {"tag": "[nervously]", "rate": 1.1, "pitch_range": 1.15},
+    "irritability": {"tag": "[annoyed]", "rate": 1.1, "level_db": 2.0},
+    "suspicion": {"tag": "[cautiously]", "delay": (0.5, 1.5), "level_db": -2.0},
 }
 
 
@@ -99,6 +144,70 @@ def speech_form(amdp_findings: dict[str, str]) -> SpeechForm:
     values = {_FIELD[k]: v for k, (_, v, _) in best.items()}
     sources = {_FIELD[k]: item for k, (_, _, item) in best.items()}
     return SpeechForm(**{**NEUTRAL.__dict__, **values, "sources": sources})
+
+
+def _expression(emotion: str) -> dict:
+    if emotion not in EXPRESSIONS:
+        raise ValueError(f"unknown emotion {emotion!r}")
+    return EXPRESSIONS[emotion]
+
+
+def tts_text(line: str, emotion: str | None) -> str:
+    """The line as a TTS that takes audio tags gets it: the emotion's tag, then the words."""
+    tag = _expression(emotion)["tag"] if emotion else None
+    return f"{tag} {line}" if tag else line
+
+
+def expressed(form: SpeechForm, emotion: str | None, tts_acts: bool = False) -> SpeechForm:
+    """The form of the one line that carries a Cue with this emotion; `None` leaves the form as it is.
+
+    `tts_acts` says the TTS was given `tts_text` and acts the emotion itself. The form then adds
+    only the pause, so the emotion is not rendered twice.
+    """
+    if emotion is None:
+        return form
+    values, sources = {}, dict(form.sources)
+    for key, change in _expression(emotion).items():
+        if key == "tag" or (tts_acts and key != "delay"):
+            continue
+        name = _FIELD[key]
+        own = getattr(form, name)
+        if key == "delay":
+            values[name] = (round(own[0] + change[0], 2), round(own[1] + change[1], 2))
+        elif key == "level_db":
+            values[name] = round(own + change, 2)
+        else:
+            values[name] = round(own * change, 3)
+        sources[name] = " + ".join(s for s in (form.sources.get(name), f"cue:{emotion}") if s)
+    return replace(form, **values, sources=sources)
+
+
+#: What covers a reply that is not ready when the Patient's own pause is over: seconds after the
+#: end of that pause, and the sound. Starting values.
+FILL: tuple[tuple[float, str], ...] = ((0.6, "breath"), (1.6, "hum"))
+
+
+@dataclass(frozen=True)
+class Wait:
+    speak_after_s: float
+    fill: tuple[tuple[float, str], ...]
+
+    def start_s(self, ready_s: float) -> float:
+        """When the Patient starts to speak, for a reply that is ready at `ready_s`."""
+        return max(self.speak_after_s, ready_s)
+
+
+def wait(form: SpeechForm, u: float = 0.5) -> Wait:
+    """The wait before a reply in this form. `u` in [0, 1] places the pause between the form's bounds.
+
+    All times count from the end of the Student's turn. A sound in `fill` is played only if the
+    reply is still not ready at its time.
+    """
+    if not 0.0 <= u <= 1.0:
+        raise ValueError(f"u must be in [0, 1], got {u}")
+    lo, hi = form.reply_delay_s
+    pause = round(lo + u * (hi - lo), 2)
+    return Wait(pause, tuple((round(pause + after, 2), sound) for after, sound in FILL))
 
 
 def reshape(audio: np.ndarray, sr: int, form: SpeechForm) -> np.ndarray:
