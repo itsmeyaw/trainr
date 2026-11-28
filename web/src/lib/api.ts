@@ -27,7 +27,6 @@ export type DoorNote = {
 };
 export type Case = {
   id: string;
-  title: string;
   identity: Identity;
   referral: Referral;
   door_note: DoorNote;
@@ -71,6 +70,24 @@ export type InterviewResult = {
 };
 
 export type CheckStatus = "present" | "partial" | "absent" | "not_observable" | "unverified";
+
+// out/report.json from `trainr score`. It holds each Criterion's Checks with the Evidence behind them (src/trainr/report.py).
+export type Evidence = { id: string; quote: string; t: number; speaker: "student" | "patient" | "event" };
+export type InterviewReport = {
+  criteria: {
+    id: string;
+    name: string;
+    domain: string;
+    state: "scored" | "not_applicable" | "insufficient_evidence";
+    level: number | null;
+    anchor: string | null;
+    beta: boolean;
+    safety_critical: boolean;
+    next_step: string | null;
+    checks: { id: string; unit: string; text: string; negative: boolean; status: CheckStatus; evidence: Evidence[]; note: string }[];
+  }[];
+  measures: Record<string, number | boolean | null>;
+};
 export type RecordResult = {
   grade: string | null;
   overall: number | null;
@@ -184,6 +201,11 @@ export const api = {
   putNote: (id: string, note: Note) => call(`${s(id)}/note`, "PUT", note),
   submit: (id: string) => call<SessionDetail>(`${s(id)}/submit`, "POST"),
   regrade: (id: string) => call<SessionDetail>(`${s(id)}/regrade`, "POST"),
+  interviewReport: (id: string) => call<InterviewReport>(`${s(id)}/files/out/report.json`),
+  timeline: (id: string) =>
+    call<{ utterances: { id: string; t_start: number }[]; events: { id: string; t_start: number }[] }>(
+      `${s(id)}/files/out/timeline.json`,
+    ),
 };
 
 // One MediaRecorder slice; the caller handles ordering, 409 resync and retries (lib/uploader.ts).
@@ -191,3 +213,4 @@ export const postRecording = (id: string, seq: number, slice: Blob) =>
   fetch(`${API}${s(id)}/recording?seq=${seq}`, { method: "POST", body: slice, signal: AbortSignal.timeout(60_000) });
 
 export const reportUrl = (id: string) => `${API}${s(id)}/files/out/report.html`;
+export const recordingUrl = (id: string) => `${API}${s(id)}/files/student.mp4`;

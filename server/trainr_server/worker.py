@@ -33,7 +33,10 @@ def patient_log(s: Session, turns: list[Turn]) -> dict:
     utts = [t for t in turns if t.speaker == "patient" and t.t_start is not None]
     return {"clock": "unix", "begin_received": s.begin_received, "utterances": [
         {"id": f"P{i:02d}", "text": t.text, "t_start": t.t_start, "t_end": t.t_end or t.t_start, "interrupted": t.interrupted,
-         "played_text": t.played_text or t.text, "cues": t.cues} for i, t in enumerate(utts, 1)]}
+         "played_text": t.played_text or t.text, "cues": t.cues,
+         # a breath or sigh opened the reply: the words began this long after the first sound
+         **({"onset_s": t.metrics["content_s"]} if (t.metrics or {}).get("content_s") else {})}
+        for i, t in enumerate(utts, 1)]}
 
 
 def trainr(*args, timeout: int) -> None:

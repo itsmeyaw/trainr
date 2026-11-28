@@ -2,7 +2,7 @@
 
 Scores a medical student's communication in a recorded mock video consultation with an AI-simulated patient, and explains every score with timestamped evidence. Research proof of concept, first aimed at psychiatric interviews.
 
-The hackathon brief it answers (Avelios, HackaTUM 2026) is summarised in [`docs/challenge.md`](docs/challenge.md). The design is in [`docs/design.md`](docs/design.md), the key decisions and why in [`docs/adr/`](docs/adr/) (the web app: ADR-0009), the project's terms in [`GLOSSARY.md`](GLOSSARY.md) and rejected ideas in [`.out-of-scope/`](.out-of-scope/); the research it rests on is in [`docs/research/`](docs/research/) (01–10, with a fact-check in 08); the rater guide generated from the rubric is [`docs/rubric.md`](docs/rubric.md).
+The hackathon brief it answers (Avelios, HackaTUM 2026) is summarised in [`docs/challenge.md`](docs/challenge.md). The design is in [`docs/design.md`](docs/design.md), the key decisions and why in [`docs/adr/`](docs/adr/) (the web app: ADR-0009), the project's terms in [`GLOSSARY.md`](GLOSSARY.md) and rejected ideas in [`.out-of-scope/`](.out-of-scope/); the research it rests on is in [`docs/research/`](docs/research/) (01–11, with a fact-check in 08); the rater guide generated from the rubric is [`docs/rubric.md`](docs/rubric.md).
 
 **Status** ([`docs/results.md`](docs/results.md)): on 13 scripted synthetic sessions every planted behaviour was found (F1 1.00, 7 types), 99% of labelled checks and 93% of levels matched the scripts, and five independent reruns agreed on 97% of levels (never a 2-level swing). On real speech (PriMock57) transcription error was 9% with fillers kept and reruns agreed on 93%. A blind audit found 96% of cited evidence supports its finding, and on expert-coded counselling transcripts (AnnoMI) the scores separate high- from low-quality sessions (AUC 0.93). **Not yet shown:** agreement with expert raters, which needs the rated pilot, and non-verbal accuracy on real student webcams.
 
@@ -46,7 +46,7 @@ The AWS key in `.env` only needs Claude on Bedrock, through the US inference pro
                "arn:aws:bedrock:*::foundation-model/anthropic.claude-sonnet-5-5"]}]}
 ```
 
-Several people sharing one LiveKit project each set their own `AGENT_NAME` in `.env`, or LiveKit may send one person's Interview to another's patient.
+Several people sharing one LiveKit project each set their own `AGENT_NAME` in `.env`, or LiveKit may send one person's Interview to another's patient. From Europe the patient answers about 0.1 s sooner through the EU profile: allow `arn:aws:bedrock:eu-central-1:<account>:inference-profile/eu.anthropic.claude-haiku-5-5` and set `PATIENT_MODEL=eu.anthropic.claude-haiku-5-5` and `BEDROCK_REGION=eu-central-1` (`docs/research/11-voice-latency.md`).
 
 Wear wired headphones (the patient's voice must not reach the microphone) and use Chrome or Edge. Recordings and session folders land in `data/app/`, so `uv run trainr score data/app/sessions/<id>` works on them too. For a public demo on one EC2 instance (x86, 8 vCPU, ports 80 and 443): `SITE_ADDRESS=<ip-with-dashes>.sslip.io docker compose -f compose.yaml -f compose.ec2.yaml up --build -d` gives HTTPS through Caddy. `scripts/agent_smoke.py` talks to a running patient with a synthetic voice and prints its response delays. Tests: `uv run pytest` in the repo root, `server/` and `agent/`.
 

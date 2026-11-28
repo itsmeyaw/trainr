@@ -51,3 +51,23 @@ def test_hard_facts_close_every_reply_prompt():
     g = controller.step(CASE, controller.State(), {"sleep": 0.9}, "How are you sleeping?", interrupted=False)
     tail = g.text.split("Hard facts again")[-1]
     assert "Jordan Hayes" in tail and "no regular medication" in tail and SECRET not in tail
+
+
+def test_a_sigh_opens_hard_disclosures_and_breaths_stay_rare():
+    state = controller.State()
+    onsets = [controller.step(CASE, state, {"mood": 0.9}, "How has your mood been?", interrupted=False).onset for _ in range(10)]
+    assert onsets == [None] * 4 + ["inhale", "sigh"] + [None] * 4  # a breath at most every fifth reply; the risk cue, a sigh
+    state = controller.State()
+    g = controller.step(CASE, state, {"suicidal_thoughts": 0.9}, "Any thoughts of ending your life?", interrupted=False)
+    assert g.onset == "sigh" and "start with words" in g.text
+    g = controller.step(CASE, state, {"suicide_plan_intent_means": 0.9}, "Have you made any plans?", interrupted=False)
+    assert g.onset is None  # denying a plan comes without a pause
+    late = controller.State(turn=10)
+    assert controller.step(CASE, late, {"identity_check": 0.9}, "Your date of birth?", interrupted=False).onset is None
+    assert controller.step(CASE, late, {"appetite_weight": 0.9}, "And your appetite?", interrupted=False).onset is None
+    assert controller.step(CASE, late, {"alcohol": 0.9}, "Do you drink at all?", interrupted=False).onset == "inhale"
+
+
+def test_fallback_catches_a_question_about_people_ending_their_life():
+    text = "Sometimes when people feel this low, they have thoughts of ending their life. Have you had any thoughts like that?"
+    assert controller.fallback_labels(text).get("suicidal_thoughts") == 1.0

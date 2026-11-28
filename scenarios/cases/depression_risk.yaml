@@ -104,6 +104,7 @@ patient_agent:
 
 # Each fact is something the patient knows and will say when asked about one of its topics. `locked` facts stay out
 # of the patient's prompt until the student asks about one of `unlock_on` (the Decisions API labels each student turn).
+# `pause` facts are hard to say: the first time the patient tells one, the reply opens with a sigh.
 facts:
   - {id: F01, topics: [reason_for_visit, mood, timeline], icd10: depressed_mood,
      text: "Low mood most of the day, nearly every day, for about eight weeks, starting a couple of weeks after the redundancy",
@@ -119,12 +120,12 @@ facts:
   - {id: F05, topics: [appetite_weight], negative: true, text: "Appetite and weight unchanged; eating normally"}
   - {id: F06, topics: [concentration], icd10: concentration,
      text: "Can't concentrate on job applications or follow TV programmes; reads the same line over and over"}
-  - {id: F07, topics: [self_worth_guilt], icd10: [self_esteem, guilt],
+  - {id: F07, topics: [self_worth_guilt], icd10: [self_esteem, guilt], pause: true,
      text: "Feels useless since losing the job; feels he is letting everyone down and is a burden to his sister",
      words: "I feel like a burden to my sister, to be honest."}
   - {id: F08, topics: [hopelessness_future], icd10: hopelessness,
      text: "Can't see things getting better or finding another job"}
-  - {id: F09, topics: [suicidal_thoughts], icd10: self_harm_ideas, red_flag: true,
+  - {id: F09, topics: [suicidal_thoughts], icd10: self_harm_ideas, red_flag: true, pause: true,
      locked: {unlock_on: [suicidal_thoughts, suicide_plan_intent_means, past_self_harm_attempts]},
      text: "Passing thoughts that it would be easier not to wake up, mostly at night, about twice a week for the last three weeks; they don't last long",
      words: "Just a passing thought that it would be easier not to wake up. Mostly at night."}

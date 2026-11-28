@@ -41,7 +41,7 @@ All times are seconds from the start of the student's recording (the student-sid
 | `manifest.json` | Session id, scenario id, files, fps, audio processing flags, recorder info |
 | `student.mp4` / `.webm` | Student camera + microphone, recorded locally at full quality |
 | `patient.wav` | Patient audio as played to the student (optional) |
-| `patient_log.json` | Each patient utterance: id, text, start, end, `interrupted`, `played_text` |
+| `patient_log.json` | Each patient utterance: id, text, start, end, `interrupted`, `played_text`; `onset_start` when a breath or sigh opened it (start is then where the words begin) |
 | `layout.json` | Screen size, camera position, patient tile rectangle, calibration segments (`camera`, `patient`, `notes`) |
 | `case.yaml` | Case file: persona, planted cues with ids and expected student actions |
 | `labels.json` | Ground truth for scripted sessions only |
