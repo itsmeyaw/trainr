@@ -53,6 +53,11 @@ MANNER = {
     "acknowledges_feelings": ("Does the student acknowledge or reflect back something the patient said about how they feel "
                               "(for example 'that sounds really hard')?"),
     "closing": "Is the student ending the consultation, for example summarising, explaining next steps or saying goodbye?",
+    # wording checked on 10 lines (2026-11-28): looser ones counted "your name and date of birth" as two questions
+    "stacked_questions": ("Does the student ask about two or more different subjects in this one turn, so the patient would "
+                          "have to give several separate answers (for example sleep, then appetite, then weight)? Asking for "
+                          "related details of one thing counts as one question: 'your name and date of birth', 'do you smoke "
+                          "or take any drugs?', 'how's your mood and how have you been feeling?'."),
 }
 OPENNESS = {
     0: "You feel guarded: answer in a few words and volunteer nothing.",
@@ -135,17 +140,22 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     hit = {k for k, p in labels.items() if p >= THRESHOLD}
     asked = hit & TOPICS.keys()
     state.asked |= asked
-    stacked = text.count("?") >= 2  # counted in code, as trainr counts stacked questions
+    # counted in code, as trainr counts stacked questions; speech-to-text often drops the "?", so the label counts too
+    # (from 0.8: "your name and date of birth" scored 0.26 and 0.61 in two calls, real stacked lines 0.98 to 1.0)
+    stacked = text.count("?") >= 2 or labels.get("stacked_questions", 0) >= 0.8
     state.interruptions += interrupted
     warmth = ("acknowledges_feelings" in hit) + ("open_question" in hit and not stacked) - interrupted - stacked
     repairing = prev and state.moment_turn == prev  # the patient snapped in the last reply
     amends = "acknowledges_feelings" in hit or bool(APOLOGY.search(text))
     change = (1 if amends else -1) if repairing else (warmth > 0) - (warmth < 0)
     state.openness = max(0, min(3, state.openness + change))
-    # the keyword fallback has no manner labels, so it cannot tell walking past a cue from taking it up
-    walked_past = prev and state.cue_turn == prev and "acknowledges_feelings" in labels and not hit & MANNER.keys()
+    # Walked past: the last reply carried a cue, he got to say it, and the student took up nothing of it. The keyword
+    # fallback has no manner labels, so it cannot tell walking past a cue from taking it up.
+    walked_past = (prev and state.cue_turn == prev and not interrupted and "acknowledges_feelings" in labels
+                   and not hit & {"acknowledges_feelings", "open_question"})
     slips = [s for s, on in (("interrupted", interrupted), ("stacked", stacked), ("walked_past", walked_past)) if on]
-    state.strain = max(0, state.strain + len(slips) - (warmth > 0 or amends))
+    soothed = warmth > 0 or (amends and not slips)  # "Sorry, and ..." while talking over him soothes nothing
+    state.strain = max(0, state.strain + len(slips) - soothed)
     newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])
              and set(f["locked"].get("after", [])) <= state.unlocked]  # `after`: unlocked in an earlier turn first
     state.unlocked |= {f["id"] for f in newly}

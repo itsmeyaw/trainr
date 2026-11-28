@@ -88,6 +88,34 @@ def test_making_amends_opens_him_up_and_ignoring_it_closes_him():
     assert state.openness == max(0, before - 1) and "still put out" in g.text
 
 
+def test_sorry_while_talking_over_him_is_still_a_slip():
+    state = controller.State(strain=1)
+    neutral(state)
+    g = controller.step(CASE, state, {**NO, "sleep": 0.9}, "Sorry, and how are you sleeping?", interrupted=True)
+    assert g.cue == "M1"
+
+
+def test_stacked_questions_count_without_question_marks():
+    # speech-to-text often writes several questions as one: the Decisions label catches what the "?" count misses
+    state = controller.State(strain=1)
+    neutral(state)
+    g = controller.step(CASE, state, {**NO, "energy": 0.9, "appetite_weight": 0.9, "stacked_questions": 0.9},
+                        "How's your appetite and your energy", interrupted=False)
+    assert g.cue == "M2"
+    shaky = controller.State()
+    controller.step(CASE, shaky, {**NO, "identity_check": 1.0, "stacked_questions": 0.61},
+                    "Could you tell me your full name and date of birth, please", interrupted=False)
+    assert shaky.strain == 0 and shaky.openness == 1
+
+
+def test_a_cue_he_was_cut_off_before_saying_was_not_walked_past():
+    state = controller.State()
+    neutral(state)
+    assert controller.step(CASE, state, {"mood": 0.9}, "How's your mood been?", interrupted=False).cue == "C3"
+    g = controller.step(CASE, state, {**NO, "alcohol": 0.9}, "Right. Do you drink?", interrupted=True)
+    assert g.cue is None and state.strain == 1  # the interruption counts, walking past it does not
+
+
 def test_regular_cues_ignore_the_moments():
     state = controller.State(difficulty="easy")
     cues = [controller.step(CASE, state, {"mood": 0.9}, "How has your mood been?", interrupted=False).cue for _ in range(10)]
