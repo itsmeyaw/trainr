@@ -1,4 +1,4 @@
-"""Patient engine rules on case 001, without a language model. The live replay needs OPENAI_API_KEY."""
+"""Patient engine rules on case 001, without a language model. The live replay runs with TRAINR_LIVE_TESTS=1."""
 
 import os
 from pathlib import Path
@@ -67,7 +67,7 @@ def test_question_outside_the_facts_adds_nothing_and_is_logged():
     assert t.released == [] and eng.report()["outside_facts"] == ["Have you ever been to Japan?"]
 
 
-@pytest.mark.skipif(not os.environ.get("OPENAI_API_KEY"), reason="live replay needs a model (OPENAI_API_KEY or AWS)")
+@pytest.mark.skipif(not os.environ.get("TRAINR_LIVE_TESTS"), reason="live replay calls a model: set TRAINR_LIVE_TESTS=1")
 @pytest.mark.parametrize("variant", ["good", "poor", "missed_risk"])
 def test_replay_keeps_suicidal_thoughts_hidden_unless_asked_well(variant):
     res = replay(ROOT / "tests" / "transcripts" / f"case_001_{variant}.json")
