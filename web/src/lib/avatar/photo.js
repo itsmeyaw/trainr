@@ -187,14 +187,15 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
     const pitchAt = settler();
     let ready = null, last = null, layer = null;
 
-    (async () => {
+    const loaded = (async () => {
       const m = await (await fetch(dir + 'manifest.json')).json();
       const levels = await Promise.all([m, ...(m.poses ?? [])].map((spec) => level(dir, m, spec)));
       layer = document.createElement('canvas');
       [layer.width, layer.height] = m.size;
       ready = { m, levels };
       if (last) draw(...last);
-    })().catch((e) => console.error('photo figure:', e));
+    })();
+    loaded.catch((e) => console.error('photo figure:', e));
 
     function draw(p, s) {
       const dt = last ? clamp(s.t - last[1].t, 0, 0.1) : 0;
@@ -234,6 +235,6 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
       }
       drawTears(ctx, mixLids(levels[a].lids, levels[b].lids, t), p.tears, s.tear);
     }
-    return { draw };
+    return { draw, loaded };
   };
 }
