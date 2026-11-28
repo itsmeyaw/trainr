@@ -151,6 +151,11 @@ def validate_case(data: dict[str, Any], llm: bool = False, model: str | None = N
     for d in case.diagnosis.differentials:
         check_refs("references", f"differential {d.code}.ruled_out_by", d.ruled_out_by)
     check_refs("references", "risk.evidence", case.risk.evidence)
+    for disp in case.defensible_dispositions:
+        check_refs("references", f"defensible_dispositions {disp.choice}.rests_on", disp.rests_on)
+    choices = [d.choice for d in case.defensible_dispositions]
+    for dup in sorted({c for c in choices if choices.count(c) > 1}):
+        report.error("references", f"duplicate disposition '{dup}' in defensible_dispositions")
     for fid in case.risk.evidence:
         if fid in facts and facts[fid].section != "risk":
             report.warn("risk", f"risk.evidence {fid} has section '{facts[fid].section}', expected 'risk'")
@@ -171,6 +176,7 @@ def validate_case(data: dict[str, Any], llm: bool = False, model: str | None = N
     referenced |= {fid for m in case.must_cover for fid in m.linked_facts}
     referenced |= {fid for d in case.diagnosis.differentials for fid in d.ruled_out_by}
     referenced |= set(case.risk.evidence)
+    referenced |= {fid for d in case.defensible_dispositions for fid in d.rests_on}
     for fid in sorted(set(facts) - referenced):
         report.warn("orphan", f"{fid} is not referenced by any criterion, cue, must_cover item or differential")
     if llm:
@@ -192,7 +198,7 @@ FACT_CLINICAL = ("section", "text", "amdp", "sensitive")  # the rest of a fact (
 
 def check_same_case(first: Case, second: Case) -> list[Issue]:
     """`second` names `first` in `same_case_as`. They must agree on diagnosis, criteria, course, risk (except its
-    reveal_condition), amdp_findings and every fact's clinical part. The Patient, the wording, the reveal
+    reveal_condition), amdp_findings, defensible_dispositions and every fact's clinical part. The Patient, the wording, the reveal
     conditions, the Cues, must_cover, the explanation and shown_findings may differ."""
     out: list[Issue] = []
 
@@ -212,6 +218,8 @@ def check_same_case(first: Case, second: Case) -> list[Issue]:
                                if first.criteria.get(c) != second.criteria.get(c))))
     if first.amdp_findings != second.amdp_findings:
         err(f"amdp_findings differ from {first.id}")
+    if first.defensible_dispositions != second.defensible_dispositions:
+        err(f"defensible_dispositions differ from {first.id}")
     for fid in sorted(first.facts.keys() - second.facts.keys()):
         err(f"{fid} is missing; {first.id} has it")
     for fid in sorted(second.facts.keys() - first.facts.keys()):

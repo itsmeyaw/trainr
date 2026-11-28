@@ -141,6 +141,10 @@ Rules compute: **F32.1** (course: {'duration_weeks': 9.0, 'past_manic_or_hypoman
 - F10 Alcohol dependence or harmful use: ask "How much do you drink in a week?; Have you ever had a drink first thing in the morning?" → ruled out by fact_alcohol
 - E03 Hypothyroidism: ask "Have you had blood tests recently?" → ruled out by fact_medical
 
+## Defensible dispositions
+- **discharge_with_safety_plan**: Passive death wishes only, no plan, intent, means or past attempts; sister nearby and the dog are protective. Outpatient care with a safety plan and early follow-up. Proposal, for a mentor. (rests on fact_passive_si, fact_no_plan, fact_protective)
+- **call_senior**: Any suicidal ideation in a first outpatient contact is discussed with the senior the same day, as the case's own next step says. Proposal, for a mentor. (rests on fact_passive_si)
+
 ## Closing explanation
 - **Patient thinks:** Thinks it might be depression, like a friend had after a divorce.
 - **Patient fears:** That he will be seen as weak; that needing help means failing.

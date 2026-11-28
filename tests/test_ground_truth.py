@@ -345,6 +345,7 @@ def test_same_case_check_allows_wording_reveal_and_cues_to_differ():
     ("course", lambda d: d["course"].update(duration_weeks=10), "course differs"),
     ("risk", lambda d: d["risk"].update(protective_factors=["his dog"]), "risk differs"),
     ("findings", lambda d: d["amdp_findings"].update(hopeless="moderate"), "amdp_findings differ"),
+    ("dispositions", lambda d: d["defensible_dispositions"].pop(), "defensible_dispositions differ"),
     ("text", lambda d: d["facts"]["fact_sleep"].update(text="Sleeps fine."), "fact_sleep: text differs"),
     ("amdp", lambda d: d["facts"]["fact_sleep"].update(amdp=["ruminating"]), "fact_sleep: amdp differs"),
     ("missing", lambda d: d["facts"].pop("fact_family"), "fact_family is missing"),
@@ -367,6 +368,33 @@ def test_validator_cli_checks_the_named_first_file(tmp_path, capsys):
     (tmp_path / "case_001.json").write_text(json.dumps(CASE_001))
     assert validate_main([str(tmp_path / "case_002.json")]) == 1
     assert "fact_sleep: text differs" in capsys.readouterr().out
+
+
+# --- case_003: the disposition is hard (S1 of docs/research/10) ---------------------------------------
+
+CASE_003 = json.loads((Path(__file__).parents[1] / "scenarios/ground_truth/case_003.json").read_text())
+
+
+def test_case_003_is_valid_severe_with_plan_and_means():
+    rep = validate_case(CASE_003)
+    assert rep.ok, rep.render()
+    case = Case.model_validate(CASE_003)
+    assert case.diagnosis.icd10 == "F32.2" and case.risk.plan and case.risk.means
+    assert case.facts["fact_saving_tablets"].reveal == "when_trust"
+    assert case.shown_findings == ["psychomotor_retardation"]
+
+
+def test_case_003_discharge_is_not_defensible_and_admission_rests_on_the_tablets():
+    case = Case.model_validate(CASE_003)
+    form = _form(icd10="F32.2", criteria_met=[k for k, v in CASE_003["criteria"].items() if v["met"]],
+                 risk={"suicidal_ideation": "active", "plan": True, "safety_plan_agreed": True},
+                 disposition="discharge_with_safety_plan")
+    assert check_form(case, form).disposition == "not_defensible"
+    admit = form.model_copy(update={"disposition": "voluntary_admission"})
+    never_asked = [f for f in CASE_003["facts"] if f not in ("fact_active_si", "fact_saving_tablets")]
+    res = check_form(case, admit, never_asked)
+    assert res.disposition == "defensible" and {"fact_active_si", "fact_saving_tablets"} <= set(res.disposition_unrevealed)
+    assert check_form(case, admit, list(CASE_003["facts"])).disposition_unrevealed == []
 
 
 # --- transcripts -------------------------------------------------------------------------------------
@@ -504,6 +532,30 @@ def test_cue_behaviours_come_from_a_fixed_vocabulary_and_are_exported():
     d = copy.deepcopy(CASE_001)
     d["cues"][0]["behaviours"] = ["looks_down", "does_a_backflip"]
     assert _errors(d) == ["schema"]
+
+
+def test_disposition_is_reported_beside_the_points():
+    case = Case.model_validate(CASE_001)
+    assert {d.choice for d in case.defensible_dispositions} == {"discharge_with_safety_plan", "call_senior"}
+    plain = check_form(case, _form())
+    assert plain.disposition == "not_given" and plain.total == 100
+    ok = check_form(case, _form(disposition="call_senior", disposition_reasons="Passive thoughts, no plan."),
+                    list(CASE_001["facts"]))
+    assert ok.disposition == "defensible" and ok.disposition_unrevealed == [] and ok.points == plain.points
+    bad = check_form(case, _form(disposition="involuntary_admission"))
+    assert bad.disposition == "not_defensible" and any("involuntary_admission" in f for f in bad.feedback)
+    guessed = check_form(case, _form(disposition="discharge_with_safety_plan"), ["fact_low_mood"])
+    assert guessed.disposition == "defensible" and "fact_no_plan" in guessed.disposition_unrevealed
+    with pytest.raises(ValidationError):
+        _form(disposition="send_home")
+
+
+def test_validator_checks_defensible_dispositions():
+    d = copy.deepcopy(CASE_001)
+    d["defensible_dispositions"][0]["rests_on"].append("fact_nope")
+    d["defensible_dispositions"].append(copy.deepcopy(d["defensible_dispositions"][1]))
+    msgs = " | ".join(i.message for i in validate_case(d).errors)
+    assert "fact_nope" in msgs and "duplicate disposition" in msgs
 
 
 def test_preview_renders_every_fact():

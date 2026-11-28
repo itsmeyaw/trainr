@@ -84,6 +84,9 @@ def render(case: Case) -> str:
     out += ["", "**Differentials:**"]
     out += [f"- {d.code} {d.label}: ask \"{'; '.join(d.discriminating_questions)}\" → ruled out by {', '.join(d.ruled_out_by) or '-'}"
             for d in dx.differentials]
+    out += ["", "## Defensible dispositions"]
+    out += [f"- **{d.choice}**: {d.why} (rests on {', '.join(d.rests_on)})" for d in case.defensible_dispositions] \
+        or ["- not listed (the disposition is not judged)"]
     e = case.explanation
     out += ["", "## Closing explanation",
             f"- **Patient thinks:** {e.patient_ideas}", f"- **Patient fears:** {e.patient_concerns}",

@@ -38,6 +38,8 @@ Behaviour = Literal[
     "looks_down", "looks_away", "avoids_eye_contact", "long_pause", "voice_drops", "flat_voice", "sharp_tone",
     "sighs", "crying", "laughs", "arms_crossed", "leans_back", "fidgets", "changes_topic", "speaks_fast", "talks_over",
 ]
+# The disposition decision after the interview (docs/psychiatry-priorities.md, item 1).
+Disposition = Literal["discharge_with_safety_plan", "voluntary_admission", "involuntary_admission", "call_senior"]
 Nurse = Literal["name", "understand", "respect", "support", "explore"]
 Priority = Literal["essential", "important", "optional"]
 SensitiveTopic = Literal["suicidality", "self_harm", "substance", "sexuality", "violence", "abuse"]
@@ -122,6 +124,15 @@ class Risk(_Model):
     evidence: list[str] = Field(default_factory=list, description="Fact ids (section 'risk').")
 
 
+class DefensibleDisposition(_Model):
+    """A disposition that is defensible for this case, and the facts it rests on. Choices not listed are not
+    defensible. Several can be defensible: the form check judges the reasoning, not one right answer."""
+
+    choice: Disposition
+    rests_on: list[str] = Field(min_length=1, description="Fact ids the decision rests on.")
+    why: str = Field(description="Why it is defensible, in clinical terms, for the mentor and the feedback.")
+
+
 class Explanation(_Model):
     """What the closing explanation should achieve (competency 7)."""
 
@@ -156,6 +167,8 @@ class Case(_Model):
     must_cover: list[MustCover] = Field(default_factory=list)
     risk: Risk
     explanation: Explanation
+    defensible_dispositions: list[DefensibleDisposition] = Field(
+        default_factory=list, description="Disposition decisions that are defensible here. Empty: not judged.")
     amdp_findings: dict[str, Severity] = Field(default_factory=dict)
     shown_findings: list[str] = Field(
         default_factory=list,
@@ -197,6 +210,9 @@ class DiagnosisForm(_Model):
     risk: FormRisk
     next_step: str
     reasoning: str = Field(default="", description="Free text: why this diagnosis, what spoke against the differentials.")
+    disposition: Disposition | None = Field(default=None, description="The disposition decision. next_step "
+                                                                      "stays as free text.")
+    disposition_reasons: str = Field(default="", description="Free text: why this disposition.")
     observed_findings: list[str] = Field(
         default_factory=list, description="AMDP item names the student observed or found in the interview "
                                           "(options: form_check.finding_options()). Reported beside the points.")

@@ -78,6 +78,9 @@ class FormResult:
     findings_correct: list[str] = field(default_factory=list)  # observed and present in the case
     findings_false: list[str] = field(default_factory=list)  # observed, but absent, not in the case, or unknown
     findings_missed_shown: list[str] = field(default_factory=list)  # shown by the patient, not observed
+    # Disposition decision: reported beside the points, not part of them (its points are not decided, 2.12 f).
+    disposition: str = "not_given"  # defensible / not_defensible / not_given
+    disposition_unrevealed: list[str] = field(default_factory=list)  # facts it rests on that never came up
 
 
 def _diagnosis_outcome(truth: str, given: str) -> str:
@@ -181,5 +184,20 @@ def check_form(case: Case, form: DiagnosisForm, revealed_facts: Iterable[str] | 
         fb.append(f"Observed finding not present in this patient: {x}.")
     for x in f_missed:
         fb.append(f"The patient showed '{x}' ({amdp.ITEMS.get(x, ('', 'not an AMDP item'))[1]}), but you did not record it.")
+    disp, unrevealed = "not_given", []
+    options = {d.choice: d for d in case.defensible_dispositions}
+    if form.disposition is not None:
+        if form.disposition in options:
+            disp = "defensible"
+            unrevealed = [f for f in options[form.disposition].rests_on if revealed is not None and f not in revealed]
+            if unrevealed:
+                fb.append(f"Disposition '{form.disposition}' is defensible, but it rests on things that never came "
+                          f"up in the conversation: " + "; ".join(case.facts[f].text for f in unrevealed))
+        else:
+            disp = "not_defensible"
+            alt = ", ".join(options) or "none listed"
+            fb.append(f"Disposition '{form.disposition}' is hard to defend for this patient. Defensible: {alt}.")
+    elif options:
+        fb.append("You did not state a disposition decision.")
     return FormResult(outcome, points, round(sum(points.values())), correct, missed, false, consistent,
-                      guessed, [d.code for d in unasked], fb, f_correct, f_false, f_missed)
+                      guessed, [d.code for d in unasked], fb, f_correct, f_false, f_missed, disp, unrevealed)

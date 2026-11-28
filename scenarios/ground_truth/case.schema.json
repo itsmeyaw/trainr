@@ -203,6 +203,43 @@
       "title": "Cue",
       "type": "object"
     },
+    "DefensibleDisposition": {
+      "additionalProperties": false,
+      "description": "A disposition that is defensible for this case, and the facts it rests on. Choices not listed are not\ndefensible. Several can be defensible: the form check judges the reasoning, not one right answer.",
+      "properties": {
+        "choice": {
+          "enum": [
+            "discharge_with_safety_plan",
+            "voluntary_admission",
+            "involuntary_admission",
+            "call_senior"
+          ],
+          "title": "Choice",
+          "type": "string"
+        },
+        "rests_on": {
+          "description": "Fact ids the decision rests on.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Rests On",
+          "type": "array"
+        },
+        "why": {
+          "description": "Why it is defensible, in clinical terms, for the mentor and the feedback.",
+          "title": "Why",
+          "type": "string"
+        }
+      },
+      "required": [
+        "choice",
+        "rests_on",
+        "why"
+      ],
+      "title": "DefensibleDisposition",
+      "type": "object"
+    },
     "Diagnosis": {
       "additionalProperties": false,
       "properties": {
@@ -703,6 +740,14 @@
     },
     "explanation": {
       "$ref": "#/$defs/Explanation"
+    },
+    "defensible_dispositions": {
+      "description": "Disposition decisions that are defensible here. Empty: not judged.",
+      "items": {
+        "$ref": "#/$defs/DefensibleDisposition"
+      },
+      "title": "Defensible Dispositions",
+      "type": "array"
     },
     "amdp_findings": {
       "additionalProperties": {

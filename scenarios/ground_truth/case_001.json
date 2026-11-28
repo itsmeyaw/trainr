@@ -807,6 +807,24 @@
       "Being told the drinking is the whole problem"
     ]
   },
+  "defensible_dispositions": [
+    {
+      "choice": "discharge_with_safety_plan",
+      "rests_on": [
+        "fact_passive_si",
+        "fact_no_plan",
+        "fact_protective"
+      ],
+      "why": "Passive death wishes only, no plan, intent, means or past attempts; sister nearby and the dog are protective. Outpatient care with a safety plan and early follow-up. Proposal, for a mentor."
+    },
+    {
+      "choice": "call_senior",
+      "rests_on": [
+        "fact_passive_si"
+      ],
+      "why": "Any suicidal ideation in a first outpatient contact is discussed with the senior the same day, as the case's own next step says. Proposal, for a mentor."
+    }
+  ],
   "amdp_findings": {
     "depressed": "moderate",
     "hopeless": "mild",
