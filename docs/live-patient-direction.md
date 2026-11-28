@@ -1,6 +1,6 @@
 # Live patient: what we researched and decided
 
-Status: notes and decisions from a working session on 2026-11-28. Revised twice the same day: after reading the `ground-truth` branch in full, and after the practice priorities were chosen in `docs/psychiatry-priorities.md` (2.11). No code was written for this. Nothing here changes an ADR; section 3 says where a point touches one.
+Status: notes and decisions from a working session on 2026-11-28. Revised three times the same day: after reading the `ground-truth` branch in full, after the practice priorities were chosen in `docs/psychiatry-priorities.md` (2.11), and after we settled that decisions about extending that branch are ours (decision 16). No code was written for this. Nothing here changes an ADR; section 3 says where a point touches one.
 
 Each point carries one of three labels:
 
@@ -24,7 +24,7 @@ Numbers in square brackets are the reference numbers of `docs/research/10-psychi
 - **Psychiatry, and technical depth.** We answer the Avelios brief with psychiatric interviews, and we compete on the part that cannot be produced by prompting alone. Both are decided.
 - **The judges score the conversation.** All four judging criteria are about talking to the Patient. trainr's Patient plays a Script line by line, so trainr as it stands has nothing the judges score.
 - **Proposed centre: direction 01, voice-first realism, as a full-duplex voice Patient.** Full duplex means the Patient listens while it speaks. The parts we build ourselves are the turn-taking controller and a speech form derived from the Case. The instruments trainr built to measure the Student are turned on the Patient, to build it and to test it.
-- **We build on the `ground-truth` branch.** Decided. That branch defines the case file, and it already names what a patient engine has to do: say only what the Case holds, and log which facts it revealed. The live Patient is that engine (2.7).
+- **We build on the `ground-truth` branch.** Decided. That branch defines the case file, and it already names what a patient engine has to do: say only what the Case holds, and log which facts it revealed. The live Patient is that engine (2.7). We work on the branch ourselves, so decisions about extending it are ours.
 - **Findings first.** Proposed. The branch fixes the diagnosis in code and has the story written to match. The voice should follow the same rule: code derives the speech form and the avatar's signals from the findings in the Case, so the Patient cannot show what the Case does not have (2.3).
 - **A small avatar is in.** Decided: no lip-sync, and it shows only the signals that clinical reasoning needs. Proposed: gaze, range of facial expression, amount of movement, and one momentary signal.
 - **A few disorders only.** Decided. Proposed: depression with suicide risk first, then mania, then alcohol use.
@@ -50,6 +50,7 @@ Numbers in square brackets are the reference numbers of `docs/research/10-psychi
 | 13 | The live Patient is the patient engine that branch expects | Proposed | Its form check already takes the engine's log of revealed facts (2.7) |
 | 14 | Findings first: speech form and avatar signals are derived in code from the Case's findings, not set by hand for each Case | Proposed | It mirrors the branch's "diagnosis first" rule, and it keeps the voice from contradicting the Case (2.3) |
 | 15 | What the Student practises, and in which order: the priorities in `docs/psychiatry-priorities.md` | Decided | Chosen in a separate working session on the same day, from the evidence in `docs/problem.md`. This note says only what each priority asks of the live Patient (2.11) |
+| 16 | We take the `ground-truth` branch as it is and work on it ourselves, so decisions about extending its case format and rules are ours | Decided | Stated in the session. It corrects earlier versions of this note, which left those decisions to the branch's owner (2.7, 5) |
 
 ## 1. What we found
 
@@ -354,7 +355,7 @@ This section chooses disorders by what the Patient can show. What the Student pr
 
 ### 2.7 Building on the `ground-truth` branch
 
-Decided: we build on that branch and extend it. The rest of this section is proposed, and changes to the branch are its owner's call.
+Decided: we build on that branch and extend it, and decisions about those extensions are ours (decision 16). The rest of this section is proposed until we settle it. Section 5 lists the open decisions, each with what we propose.
 
 **What we take from it as given**
 
@@ -575,22 +576,24 @@ For the team:
 
 - Is direction 01 the centre (decision 5)?
 - Who owns the turn-taking controller, the speech form, the case content and the avatar?
-- Is `ground-truth` merged into `main` before the live Patient starts?
+- Is `ground-truth` merged into `main` before the live Patient starts? **Proposed:** we do not wait for it. Our working branch is cut from `ground-truth`.
 - Which services do the event's tokens cover, and which credentials can each machine use?
 - When is the deadline?
 - English, German, or both? The Backchannel vocabulary, speech recognition and TTS depend on it. trainr is English only.
 - How many of the practice priorities fit the weekend? Our estimate was depression and mania in depth (2.6).
-- Which half of the score judges the disposition decision: the Report, through a new Expected action and Criterion, or the form check (2.11)?
+- Which half of the score judges the disposition decision: the Report, through a new Expected action and Criterion, or the form check (2.11)? **Proposed:** the form check. The form's `next_step` becomes a choice among the four dispositions with the reasons beside it, and the Case lists which choices are defensible and on which facts. The field exists, and the branch already puts diagnosis and reasoning on that side. The Report keeps the Safety gate.
 
-For the owner of the `ground-truth` branch:
+For us to decide about the case format and its rules (decision 16). Each question is followed by what we propose:
 
-- Where should a finding live that is shown and not told?
-- One Case with two personalities, or two case files that must agree on the clinical content?
-- Should the diagnosis form ask what the Student observed?
-- Should behaviours such as a sigh or a silence have ids like Cues, so that the scorer sees them?
-- Is "says no in role, adds no fact, logs the question" the right rule for a question outside the facts?
-- For priority 1, can there be a second depression Case with a plan and means, so that the disposition decision is a real choice?
-- Can a fact have a speaker other than the Patient, and can a finding have bounds within which its severity moves during a Session (2.11)?
+- Where should a finding live that is shown and not told? **Proposed:** in one optional list on the Case. The validator accepts a finding that is backed by a fact or is on that list, and it rejects an entry on the list that the Case's findings do not have.
+- One Case with two personalities, or two case files that must agree on the clinical content? **Proposed:** two case files. The second names the first, and the validator checks that the diagnosis, the criteria, the course, the risk, the findings and the clinical text of every fact are the same. The Patient's wording, the reveal conditions and the Cues may differ.
+- Should the diagnosis form ask what the Student observed? **Proposed:** yes, as an optional list. It is reported beside the form's points and does not change them until the weights are agreed.
+- Should behaviours such as a sigh or a silence have ids like Cues, so that the scorer sees them? **Proposed:** no ids of their own. A Cue gets a short list of behaviours from a fixed vocabulary, the free text stays as a description, and the export carries the list.
+- Is "says no in role, adds no fact, logs the question" the right rule for a question outside the facts? **Proposed:** yes. What the Patient said is also kept for the rest of the Session, so that a later reply cannot contradict it.
+- For priority 1, can there be a second depression Case with a plan and means, so that the disposition decision is a real choice? **Proposed:** yes, a second case file that starts from S1 in the research note. A mentor reviews it before it is used.
+- Can a fact have a speaker other than the Patient, and can a finding have bounds within which its severity moves during a Session (2.11)? **Proposed:** not yet. Both wait until priority 3a or 3b is started.
+
+The changes we would make first, all optional additions so that case 001 stays valid: the list of shown findings with its two checks, the AMDP items the priorities need (thought blocking, consciousness, orientation, lack of insight, and an entry for gaze), and the rule for a manic episode with its tests.
 
 For the mentors, in one sitting with the review the branch still needs (its thresholds, its lay questions and case 001):
 
@@ -612,3 +615,4 @@ For the mentors, in one sitting with the review the branch still needs (its thre
 - **Our own list of case data, then the branch's format.** The first version of this note listed the data a Patient needs as if it had to be written. Most of it exists on the `ground-truth` branch, so the list became a comparison with that branch (2.7).
 - **A voice set per Patient, then a voice computed from findings.** The first version gave each personality its own numbers. Read against the branch, that lets the voice show what the Case does not contain. The numbers now follow from the findings (2.3).
 - **A list of disorders, then what the Student practises.** We chose disorders by what the Patient can show. The practice priorities were then chosen by what students cannot practise elsewhere. That brought back two things we had left out, the confused patient with delirium or withdrawal and the guarded psychosis Case, and it took alcohol use as a Case of its own off the list (2.11).
+- **Questions for the branch's owner, then decisions of our own.** Earlier versions of this note left changes to the case format to the owner of the `ground-truth` branch. We work on that branch ourselves, so those questions are ours, and each now carries what we propose (5).
