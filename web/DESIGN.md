@@ -8,7 +8,7 @@ Follows the Avelios brand (avelios.com) as a compact, full-width clinical worksp
 
 ## Brand (do not change)
 
-- The lowercase `trainr` wordmark, text only, in Geist semibold at the top left of every page except the call (Agent inferred).
+- The lowercase `trainr` wordmark in Geist semibold at the top left of every page except the call, with Vippy (`public/vippy.svg`, 28px, still) to its left. Vippy appears nowhere else (User confirmed).
 
 ## Semantic roles
 
@@ -61,9 +61,10 @@ Variables are defined in `src/app/globals.css` (`:root` and `@theme inline`). Us
 
 - Do not use "pass" or "fail". Grades are formative, as `../GLOSSARY.md` says (Agent inferred).
 - Do not use words about the Student's feelings, intentions or attention. Describe behaviour, as `../docs/design.md` says (Agent inferred).
-- Do not add gradients or decorative illustration. Mint is for completion markers only, never text (Agent inferred).
+- Do not add gradients or decorative illustration. The Vippy mark beside the wordmark is the one exception. Mint is for completion markers only, never text (Agent inferred).
 - Do not show the door note's service, task, role, setting or on-arrival text; the Student meets the Patient on screen (User confirmed).
 
 ## Design lineage
 
 - The note form's horizontal step tabs and the Present / Absent / Not assessed mark on each ICD-10 symptom come from Xiaoxiao's prototype (`ui/form.html` on branch `ground-truth`, commit `923982b`), restyled to this system.
+- Vippy, the mascot beside the wordmark, is Xiaoxiao's design (`ui/vippy-logo.svg`, commit `69c20ad`), copied without its animation.

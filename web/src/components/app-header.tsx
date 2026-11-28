@@ -1,6 +1,7 @@
 "use client";
 
 import { CheckIcon } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
 import { Fragment } from "react";
 import type { Case } from "@/lib/api";
@@ -27,8 +28,9 @@ function Wordmark({ guard }: { guard?: string }) {
       onClick={(e) => {
         if (guard && !window.confirm(guard)) e.preventDefault();
       }}
-      className="shrink-0 font-heading text-base font-semibold tracking-tight"
+      className="flex shrink-0 items-center gap-2 font-heading text-base font-semibold tracking-tight"
     >
+      <Image src="/vippy.svg" alt="" width={28} height={28} priority />
       trainr
     </Link>
   );
