@@ -1,0 +1,125 @@
+# Live patient: where the build starts
+
+Status: written on 2026-11-28 at the end of the planning session, for whoever starts the code. No code has been written for any of this, and no working branch exists yet. The decisions are in [live-patient-direction.md](live-patient-direction.md). This note says only what to build first, where it goes in the code, and what the code already checks. Where the two notes differ, that one holds.
+
+Line numbers refer to the `ground-truth` branch at `bbcdd5a`.
+
+## Read first
+
+| What | Where |
+|---|---|
+| The decisions table, and sections 2.7, 2.9, 2.11 and 2.12 | `docs/live-patient-direction.md`, branch `docs/live-patient-direction` |
+| What the Student practises, and the evidence for it | `docs/psychiatry-priorities.md` and `docs/problem.md`, branch `docs/practice-gap` |
+| What each file of the case format does, and its commands | `src/ground_truth/README.md`, branch `ground-truth` |
+| Terms, and words to avoid | `GLOSSARY.md` and `docs/adr/`, branch `main` |
+
+## Where things stand
+
+- **Decided:** psychiatry; the direction that is hardest to reach by prompting alone; a few disorders; a small avatar without lip-sync; building on the `ground-truth` branch; decisions about extending that branch are ours; the practice priorities; the nine points on the case format (decisions 1–3, 7, 9, 12, 15–17).
+- **Proposed, and never confirmed in words:** direction 01, the voice Patient, as the centre (5); the live Patient as that branch's patient engine (13); findings first (14); the order of disorders (8); the avatar's signals (10).
+- **Open:** how many practice priorities fit the weekend; which services write the Patient's words and recognise speech; the deadline; who does what; English or German.
+
+The first task below depends only on what is decided. Before building the live Patient itself, confirm direction 01 with the team.
+
+## Rules for the work
+
+- **Cut the working branch from `ground-truth`** (decision 17, point i). Do not push to `ground-truth` itself unless the team says so.
+- **Do not switch branches in a checkout that others share.** Add a worktree for the new branch.
+- **New fields are optional, with defaults.** Every model forbids unknown fields (`extra="forbid"`), and `scenarios/ground_truth/case_001.json` has to stay valid as it is.
+- **After changing the schema, regenerate its JSON file:** `uv run python -m ground_truth.schema` writes `scenarios/ground_truth/case.schema.json`.
+- **Clinical content needs a mentor.** Item names, thresholds and lay questions are starting values, as on the branch. Say so in the rule's `notes`, as the existing rules do.
+- **Text in git is English and follows `GLOSSARY.md`.** In the direction note "finding" means a mental-status finding, as in `amdp_findings`. The glossary's **Finding** is something else.
+
+**Baseline, measured on 2026-11-28 at `bbcdd5a`:** `uv run pytest tests/test_ground_truth.py` gives 59 passed, and `uv run pytest` gives 71 passed. Neither needs cloud credentials. The generator without `--dry-run` and the validator's `--llm` check need AWS Bedrock.
+
+## First task: three optional additions to the case format
+
+### 1. Findings that are shown, not told
+
+Why: slowed speech, a narrow range of expression and little eye contact are observed, not said. Today a finding counts only if a fact the Patient tells supports it. The voice and the avatar will be computed from this list, and the Student's observations will be compared with it (direction note 2.3, 2.7 and 2.11).
+
+- **Schema:** add one optional list of item names to `Case` (`src/ground_truth/schema.py`, lines 130–149). A name such as `shown_findings` would do.
+- **Validator:** `src/ground_truth/validate.py`, the block `# 4. AMDP` (lines 117–133). Two changes:
+  - A finding that is not `absent` is accepted if a fact supports it or if it is on the list. Today only a fact counts (lines 131–133).
+  - Every entry on the list must be a known item, must be in `amdp_findings`, and must not be `absent` there. This is the check that stops the Patient from showing what the Case does not have.
+- **Tests:** next to `test_validator_catches_amdp_inconsistency` (`tests/test_ground_truth.py`, line 219). A finding that is only shown passes. An entry that the findings do not have fails, so does one marked `absent`, and so does an unknown name. `test_case_001_is_valid` still passes.
+- **Also:** show the list in `preview.py`, so that a mentor sees it.
+- **Leave case 001 without shown findings for now.** Whether Jordan is slowed or only quiet and hesitant is for a mentor to decide (direction note 2.7).
+
+### 2. The items the practice priorities need
+
+`src/ground_truth/amdp.py`, the `ITEMS` table: name, domain, and a one-line definition in our own words. The manual is copyrighted, so no text is copied from it. The names below are from memory of the AMDP list and are UNVERIFIED; a mentor checks them.
+
+| For | Suggested items | Domain |
+|---|---|---|
+| Priority 2, whose own example is thought blocking | `blocking` | `formal_thought` (exists) |
+| Priority 3b, the confused patient | `lowered_vigilance`, `clouded_consciousness` | `consciousness` (new) |
+| Priority 3b | `disoriented_time`, `disoriented_place`, `disoriented_situation`, `disoriented_person` | `orientation` (new) |
+| Priority 4, the patient who lacks insight | `lack_of_insight`, `lack_of_feeling_ill` | a new domain for the remaining AMDP items |
+| The avatar's first signal | `reduced_eye_contact` | a new domain outside AMDP, as `substance` already is |
+
+`DOMAINS` is derived from `ITEMS`, so new domains need no other change.
+
+### 3. A rule for a manic episode
+
+`src/ground_truth/icd10_rules.py`: one `DisorderRule`, added to `RULES` (line 537). `DEPRESSIVE_EPISODE` (lines 183–271) is the pattern to follow.
+
+The criteria below are from memory of the ICD-10 research criteria and are UNVERIFIED. A mentor has to confirm them, as for the branch's other rules.
+
+- **Mood:** elevated or expansive, or irritable, and clearly abnormal for the person, for at least one week.
+- **At least three of nine signs, or four if the mood is only irritable:** more activity or restlessness; more talkative, or pressure to keep talking; flight of ideas or racing thoughts; loss of normal social inhibitions; less need for sleep; inflated self-esteem or grandiosity; distractibility, or constantly changing plans; reckless behaviour, such as spending sprees; marked sexual energy.
+- **Codes:** F30.1 without psychotic symptoms and F30.2 with them. With an earlier affective episode it is bipolar: F31.1 and F31.2.
+- **Not encoded, to be said in `notes`:** hypomania (F30.0, four days), which would need a rule of its own because the minimum duration is one value per rule; and the exception for a shorter episode that leads to admission.
+
+What the existing tests require of a new rule:
+
+- **Criterion ids are unique across all rules,** and every criterion has at least one lay question with a source (`test_rule_registry_is_consistent`, line 66).
+- **A lay question must not contain its own criterion's jargon.** The test matches substrings, without regard to case (line 80).
+- **Every code of the rule must be reachable by the sampler** (`test_sampler_always_yields_the_requested_code`, line 280). The sampler randomises only the `Course` fields named in the rule's `course_questions`, plus the duration (`generate._random_course`). If the coding looks at earlier episodes, those fields must be keys of `course_questions`, or F31.1 and F31.2 are never sampled.
+- **Every code needs a label** in `form_check.CODE_LABELS` (line 28), or `test_form_options_cover_every_encoded_code_without_revealing_the_case` fails (line 341).
+- **The codes must differ** from those of the depressive rule, which already owns F31.3 and F31.4.
+
+"Three signs, or four if only irritable" fits the existing building blocks: two mood criteria, and a level that holds for either `AllOf` of the elevated mood with `AtLeast(3, …)` or `AllOf` of the irritable mood with `AtLeast(4, …)`, joined by `AnyOf`.
+
+### Done when
+
+- The new tests and the old ones pass.
+- `uv run python -m ground_truth.validate scenarios/ground_truth/case_001.json` reports no errors, with the case file unchanged.
+- `case.schema.json` is regenerated.
+- The work is pushed on a branch of our own.
+
+## After the first task
+
+All decided in the direction note, 2.12. Letters are the points of its table.
+
+| Point | Change | Where |
+|---|---|---|
+| b | A second case file names the first. A check across the two files requires the same diagnosis, criteria, course, risk, findings and clinical text of every fact; the Patient's wording, the reveal conditions and the Cues may differ | A new optional field on `Case`; a new function in `validate.py` |
+| c | An optional list of observed findings in the diagnosis form, reported beside the points | `DiagnosisForm` in `schema.py` (line 172); `check_form` in `form_check.py` (line 83). `POINTS` stays as it is, so the expected points in `tests/transcripts/` stay valid |
+| d | A short list of behaviours on a Cue, from a fixed vocabulary. The free text stays | `Cue` in `schema.py` (line 83); `to_trainr_case` in `export.py` (the Cues, line 39), which drops the behaviour today |
+| e | A question outside the facts: the Patient says no, or "not that I know of", adds no fact, and stays consistent for the rest of the Session. The question is logged | The patient engine. No change to the schema |
+| f | The disposition decision is judged in the form check | Keep `next_step` as free text, so that existing forms stay valid. Add an optional choice among the four dispositions, and on the Case the choices that are defensible with the facts they rest on. Its points are not decided, so report it beside the points |
+| g | A second depression Case with a plan and means | A new case file, starting from S1 in `docs/research/10-psychiatric-interviews.md`. Written by hand or with a model, then validated. A mentor reviews it before use |
+| h | A speaker other than the Patient, and a severity that moves during a Session | Not yet. Both wait for priority 3a or 3b |
+
+## Then: the live Patient
+
+Sections 2.1, 2.2 and 2.9 of the direction note describe it. What a builder needs to know before starting:
+
+- **`kit/patient.py` is the base.** It plays a Script line by line. Audio goes out in 10 ms frames. The Student's turn ends after 0.9 s of quiet (`TurnDetector.wait_turn_end`), and playback stops once the Student has talked over it for 0.4 s. The Patient log keeps what was heard (`played_text`, `interrupted`). The page receives `speaking` and `done` on the `trainr` data topic.
+- **What the engine reads from a Case and writes to the log** is listed in 2.7. The form check takes the ids of revealed facts: `check_form(case, form, revealed_facts=...)`.
+- **Three parts need no cloud service,** so they can start before the services are settled:
+  - The reveal logic, tested by replaying `tests/transcripts/case_001_*.json`. Each transcript lists the facts the Patient should have revealed.
+  - The turn-taking benchmark on recorded audio (2.8).
+  - The findings-to-voice table with Praat (1.7 has measurements from a prototype).
+- **The LiveKit Agents framework cannot share the kit's environment as it is** (1.7). Build on the kit's own loop, or give the framework its own environment.
+- **Use headphones.** The kit turns echo cancellation off, so over loudspeakers the Patient hears itself (section 4).
+
+## Still to settle with the team
+
+- Is direction 01 the centre?
+- How many practice priorities for the weekend? The estimate in the direction note is depression and mania in depth.
+- Which service writes the Patient's words, and which recognises speech?
+- The deadline, and who does what.
+- English, German, or both?
+- How many of the form's points the disposition decision gets.
