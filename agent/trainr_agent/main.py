@@ -8,6 +8,8 @@ For speed (docs/research/11-voice-latency.md) the reply starts when the student 
 far, and before the controller's labels for them arrive; it is released only if the final words and labels give the
 same plan, so a locked fact still never reaches the reply model early. Some replies open with a cached breath or sigh.
 With PATIENT_PREGEN=1 a reply made in advance for exactly the final plan is spoken instead (trainr_agent/pregen.py).
+With PATIENT_FILLERS=1 a case's own recorded breaths and words fill the wait instead of the onset clips
+(trainr_agent/fillers.py).
 
 Run: python -m livekit.agents start trainr_agent/main.py
 """
@@ -38,7 +40,7 @@ from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, silero, simli
 from openai import AsyncOpenAI, DefaultAsyncHttpx2Client
 
-from trainr_agent import controller, pregen, voice
+from trainr_agent import controller, fillers, pregen, voice
 from trainr_agent.timing import Preflight, first_sound, words
 
 log = logging.getLogger("trainr.agent")
@@ -132,6 +134,7 @@ class _Ahead:
 
 class Patient(Agent):
     voice_plan: voice.Plan | None = None  # the findings' voice tags (trainr_agent/voice.py); None keeps today's voice
+    sounds: fillers.Fillers | None = None  # a breath or "well..." when a turn is confirmed (fillers.py), set by entrypoint
     replies = 0
 
     def __init__(self, case: dict, post) -> None:
@@ -215,6 +218,8 @@ class Patient(Agent):
         if not self.begun.is_set():
             raise StopResponse()  # calibration is still running: the interview has not begun
         text = new_message.text_content or ""
+        if self.sounds:  # before anything waits: the sound fills the gap until the reply
+            self.sounds.turn_confirmed(self.case, self.state, self.committed, self.labels(text), text)
         plan = self.plan(text)
         self._turn, self.interrupted, self.cut = (new_message.id, plan), False, None
         self._plans.clear()
@@ -340,8 +345,14 @@ class Patient(Agent):
 
         if first is not None:
             shaped = voice.shape_stream(rest(), self.voice_plan, self.replies, cue=self._take_reply_tag)
+            if self.sounds:  # after a filler clip, no second sigh and no second "well"
+                shaped = self.sounds.after_clip(shaped)
             self.replies += 1
+            heard = False
             async for frame in Agent.default.tts_node(self, shaped, model_settings):
+                if self.sounds and not heard:
+                    heard = True
+                    self.sounds.reply_audio()
                 yield frame
 
 
@@ -412,6 +423,7 @@ async def entrypoint(ctx: JobContext) -> None:
         t.add_done_callback(pending.discard)
 
     patient = Patient(case, post)
+    patient.sounds = sounds = fillers.load(meta["case_id"])  # None unless PATIENT_FILLERS=1 and the case has clips
     bedrock = _OneClient(REGION)
     pg = pregen.of(patient, lambda: _llm(bedrock))  # None unless PATIENT_PREGEN=1
     voice_id = case["patient_agent"]["voice_id"]
@@ -435,6 +447,8 @@ async def entrypoint(ctx: JobContext) -> None:
                        "preemptive_generation": {"enabled": True, "max_retries": 5, "max_speech_duration": 30.0}},
         user_away_timeout=None,
     )
+    if sounds:
+        sounds.attach(session, patient.begun.is_set)
     last_user_stop: list[float | None] = [None]
     early = {"words": 0, "at": 0.0}
     starts: list[float] = []  # playback starts: the second one in a reply is where an onset clip gives way to words
@@ -522,9 +536,12 @@ async def entrypoint(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(_close)
     await ctx.connect()
+    if sounds:
+        await sounds.start(ctx.room)
     tts.prewarm()
     warm = [asyncio.create_task(_warm_voice(http, voice_id)), patient.labels("Hello."), asyncio.create_task(_warm_llm(bedrock))]
-    clips = asyncio.create_task(_clips(tts))
+    # with fillers the case's clips fill the gap, so no onset clip is made: a reply never opens with a second sound
+    clips = asyncio.create_task(_clips(tts) if not sounds else asyncio.sleep(0, {}))
     face = os.environ.get("SIMLI_FACE_ID") or case["patient_agent"].get("avatar_face_id")
     if os.environ.get("SIMLI_API_KEY") and face:
         try:

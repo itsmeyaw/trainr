@@ -227,12 +227,16 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
 
     call.current = { end, teardown };
 
-    room.on(RoomEvent.TrackSubscribed, (track) => {
+    room.on(RoomEvent.TrackSubscribed, (track, publication) => {
       patient = true;
       if (track.kind === Track.Kind.Audio) {
         // Plays the Patient; Chrome also needs the element for WebAudio to receive remote audio.
         players.push(document.body.appendChild(track.attach()));
-        if (!tapped) {
+        if (publication.trackName === "patient_filler") {
+          // the Patient's breaths and "um"s while a reply is prepared (agent/trainr_agent/fillers.py): heard, so
+          // recorded too, in the right channel, where Web Audio sums them with the voice
+          tap(track.mediaStreamTrack, 1);
+        } else if (!tapped) {
           tap(track.mediaStreamTrack, 1); // right channel = the Patient as heard
           patientAudio = track;
           tapped = true;
