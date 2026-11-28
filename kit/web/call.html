@@ -1,0 +1,389 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>trainr — consultation</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #1a1d23; --panel-2: #23272f; --line: #2e333c;
+    --text: #e9ecf1; --muted: #9aa3b0; --accent: #3a7bd5; --ok: #34c77b; --danger: #e5484d;
+    --postit: #fff2a8; --postit-ink: #3b3320; --postit-line: #e9d97a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--text);
+         height: 100vh; display: grid; grid-template-rows: auto 1fr; }
+  button { font: inherit; border: 0; border-radius: 8px; padding: 7px 12px; background: var(--panel-2); color: var(--text); cursor: pointer; }
+  button:hover { filter: brightness(1.15); }
+  button:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  header { display: flex; align-items: center; gap: 14px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: var(--panel-2); color: var(--muted); font-size: 13px; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .live .dot { background: var(--danger); animation: blink 1.2s infinite; }
+  .live { color: var(--text); }
+  #timer { font-variant-numeric: tabular-nums; }
+  header .spacer { flex: 1; }
+
+  main { display: grid; grid-template-columns: 300px 1fr 340px; gap: 16px; padding: 16px; min-height: 0; }
+
+  /* Post-it: patient history */
+  .postit { background: var(--postit); color: var(--postit-ink); border-radius: 2px 2px 14px 2px; padding: 22px 18px 18px;
+            box-shadow: 0 10px 24px rgba(0,0,0,.45); transform: rotate(-1.2deg); position: relative; overflow: auto; align-self: start; max-height: 100%;
+            background-image: repeating-linear-gradient(transparent 0 27px, var(--postit-line) 27px 28px); background-position: 0 50px; }
+  .postit::before { content: ""; position: absolute; top: -10px; left: 50%; width: 90px; height: 24px; transform: translateX(-50%) rotate(2deg);
+                    background: rgba(255,255,255,.45); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+  .postit h2 { font: 700 20px/1.2 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; margin: 0 0 2px; }
+  .postit .sub { font-size: 13px; opacity: .75; margin-bottom: 10px; }
+  .postit dl { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 14px; }
+  .postit dt { font-weight: 700; }
+  .postit dd { margin: 0; }
+  .postit h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin: 14px 0 4px; opacity: .7; }
+  .postit p { margin: 0; font-size: 14px; }
+  .postit .cc { font: 600 16px/1.35 "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive; }
+  .postit .crit { font-size: 13px; margin: 6px 0; }
+  .postit .crit ul { list-style: none; margin: 2px 0 0; padding: 0; }
+  .postit .crit li.off { opacity: .45; }
+  .postit .dx { margin-top: 10px; font-size: 13px; background: rgba(0,0,0,.06); border-radius: 6px; padding: 6px 8px; }
+  .postit .dx summary { cursor: pointer; font-weight: 600; }
+  .postit button { background: rgba(0,0,0,.08); color: var(--postit-ink); font-size: 13px; margin-top: 14px; }
+
+  /* Call */
+  .call { display: grid; grid-template-rows: 1fr auto; gap: 12px; min-height: 0; }
+  .stage { position: relative; background: var(--panel-2); border-radius: 16px; display: grid; place-items: center; min-height: 320px; overflow: hidden; }
+  .avatar { width: 150px; height: 150px; border-radius: 50%; display: grid; place-items: center; font-size: 54px; font-weight: 600;
+            background: linear-gradient(135deg, #4b5d7a, #6b5b7a); transition: box-shadow .2s; }
+  .speaking .avatar { box-shadow: 0 0 0 6px rgba(52,199,123,.85), 0 0 0 14px rgba(52,199,123,.2); }
+  .stage .name { position: absolute; left: 14px; bottom: 12px; background: rgba(0,0,0,.45); padding: 4px 10px; border-radius: 6px; font-size: 14px; }
+  .stage .idle { position: absolute; top: 14px; left: 14px; color: var(--muted); font-size: 13px; }
+  .self { position: absolute; right: 14px; bottom: 14px; width: 220px; aspect-ratio: 16/10; border-radius: 10px; background: #111; overflow: hidden;
+          border: 2px solid var(--line); display: grid; place-items: center; color: var(--muted); font-size: 13px; }
+  .self video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: none; }
+  .self.on video { display: block; }
+  .self.on span { display: none; }
+  .controls { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .controls button { min-width: 48px; height: 48px; border-radius: 24px; padding: 0 18px; }
+  .controls .off { background: var(--danger); }
+  #callBtn { background: var(--ok); color: #06210f; font-weight: 600; }
+  #callBtn.end { background: var(--danger); color: #fff; }
+  #msg { text-align: center; color: var(--muted); font-size: 13px; min-height: 18px; }
+
+  /* Notes */
+  .notes { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; display: grid; grid-template-rows: auto auto 1fr auto; min-height: 0; }
+  .notes header { all: unset; display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; border-bottom: 1px solid var(--line); }
+  .notes h2 { margin: 0; font-size: 15px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 10px 14px 0; }
+  .chips button { font-size: 12px; padding: 4px 9px; border-radius: 999px; }
+  textarea { resize: none; margin: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text);
+             padding: 12px; font: 14px/1.55 ui-monospace, "Cascadia Mono", Consolas, monospace; min-height: 200px; }
+  .notes footer { display: flex; gap: 8px; align-items: center; padding: 0 14px 12px; font-size: 12px; color: var(--muted); }
+  .notes footer .spacer { flex: 1; }
+  .notes footer button { font-size: 12px; padding: 5px 10px; }
+
+  @keyframes blink { 50% { opacity: .3; } }
+
+  @media (max-width: 1050px) {
+    body { height: auto; }
+    main { grid-template-columns: 1fr; padding: 16px; }
+    .postit { transform: none; max-height: none; }
+    .call { order: -1; }
+    .self { width: 140px; }
+  }
+</style>
+
+<header>
+  <h1>trainr · consultation</h1>
+  <span class="pill" id="state"><span class="dot"></span><span id="stateText">Not connected</span></span>
+  <span class="pill" id="timer">00:00</span>
+  <span class="spacer"></span>
+  <button id="newPatient" title="Generate a new random patient">New patient</button>
+</header>
+
+<main>
+  <aside class="postit" id="postit" aria-label="Patient history"></aside>
+
+  <section class="call">
+    <div class="stage" id="stage">
+      <span class="idle" id="idle">Press “Start call” to connect</span>
+      <div class="avatar" id="avatar">?</div>
+      <div class="name" id="tileName">Patient</div>
+      <div class="self" id="self"><video id="cam" muted playsinline></video><span>Camera off</span></div>
+    </div>
+    <div>
+      <div class="controls">
+        <button id="micBtn" title="Mute / unmute microphone">🎙 Mic</button>
+        <button id="camBtn" title="Camera on / off">📷 Camera</button>
+        <button id="callBtn">Start call</button>
+      </div>
+      <div id="msg"></div>
+    </div>
+  </section>
+
+  <aside class="notes" aria-label="Notes">
+    <header><h2>Notes</h2><span id="saved">Saved</span></header>
+    <div class="chips" id="chips"></div>
+    <textarea id="notes" placeholder="Write your notes here… (saved automatically)"></textarea>
+    <footer>
+      <button id="stampBtn" title="Insert call time">⏱ Timestamp</button>
+      <span class="spacer"></span>
+      <span id="count">0 words</span>
+      <button id="dlBtn">Download</button>
+      <button id="clearBtn">Clear</button>
+    </footer>
+  </aside>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const rand = (lo, hi) => lo + Math.floor(Math.random() * (hi - lo + 1));
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch { /* storage unavailable: notes stay in the page */ } },
+};
+
+// ---------- Random patient ----------
+const FIRST = { f: ['Anna', 'Julia', 'Sabine', 'Lena', 'Maria', 'Petra', 'Sophie', 'Elif', 'Katharina', 'Monika'],
+                m: ['Thomas', 'Lukas', 'Michael', 'Jonas', 'Stefan', 'Mehmet', 'Peter', 'Felix', 'Andreas', 'David'] };
+const LAST = ['Müller', 'Schmidt', 'Schneider', 'Fischer', 'Weber', 'Becker', 'Wagner', 'Hoffmann', 'Koch', 'Yilmaz', 'Richter', 'Wolf'];
+const JOBS = ['teacher', 'nurse', 'IT consultant', 'retired', 'student', 'bus driver', 'accountant', 'unemployed', 'electrician', 'shop assistant', 'architect'];
+const LIVING = ['lives alone', 'lives with partner', 'married, two children', 'lives with parents', 'divorced, lives alone', 'shared flat'];
+const ALLERGY = ['none known', 'none known', 'penicillin (rash)', 'pollen', 'ibuprofen'];
+const sample = (a, n) => [...a].sort(() => Math.random() - 0.5).slice(0, n);
+const mark = (all, present) => all.map((t) => ({ t, on: present.includes(t) }));
+
+// Each case draws a random symptom set from the ICD-10 diagnostic criteria (WHO ICD-10, Chapter V "Clinical descriptions and
+// diagnostic guidelines" / DCR; neurology: ICHD-3 and MDS criteria behind the ICD-10 code) and derives the code the set meets.
+const CASES = [
+  { age: [19, 70], gen() {
+    const core = ['Depressed mood', 'Loss of interest and enjoyment', 'Reduced energy, increased fatigue'];
+    const add = ['Reduced concentration', 'Reduced self-esteem', 'Guilt, worthlessness', 'Bleak, pessimistic view of the future',
+                 'Ideas of self-harm or suicide', 'Disturbed sleep', 'Diminished appetite'];
+    const c = sample(core, rand(2, 3)), a = sample(add, rand(2, 6)), d = pick(['3 weeks', '2 months', '4 months']);
+    const dx = c.length === 3 && a.length >= 4 ? ['F32.2', 'Severe depressive episode without psychotic symptoms']
+             : a.length >= 3 ? ['F32.1', 'Moderate depressive episode'] : ['F32.0', 'Mild depressive episode'];
+    return { cc: 'Low mood, “nothing is fun any more”', duration: `${d} (≥ 2 weeks)`, dx,
+      hpi: `Feels low most of the day, nearly every day, for ${d}. ${a.includes('Ideas of self-harm or suicide') ? 'Says “sometimes I think it would be easier not to wake up”. ' : ''}No earlier manic or hypomanic episodes.`,
+      groups: [{ title: 'Core symptoms (≥ 2 of 3)', items: mark(core, c) }, { title: 'Additional symptoms', items: mark(add, a) }],
+      pmh: pick(['Hypothyroidism', 'none']), meds: pick(['L-thyroxine 50 µg', 'none']) };
+  } },
+  { age: [19, 55], gen() {
+    const auto = ['Palpitations, racing heart', 'Sweating', 'Trembling or shaking', 'Dry mouth'];
+    const other = ['Difficulty breathing', 'Feeling of choking', 'Chest pain or discomfort', 'Nausea, abdominal distress', 'Dizziness, light-headedness',
+                   'Derealisation / depersonalisation', 'Fear of losing control or going crazy', 'Fear of dying', 'Hot flushes or cold chills', 'Numbness or tingling'];
+    const a = sample(auto, rand(1, 3)), o = sample(other, rand(3, 6)), agora = Math.random() < 0.5;
+    const dx = agora ? ['F40.01', 'Agoraphobia with panic disorder'] : ['F41.0', 'Panic disorder (episodic paroxysmal anxiety)'];
+    return { cc: 'Sudden attacks of fear and racing heart', duration: `${rand(3, 8)} attacks in the last month`, dx,
+      hpi: `Attacks come out of the blue, peak within minutes and last about ${rand(10, 30)} min. Cardiology work-up normal. ${agora ? 'Now avoids crowds, public transport and leaving home alone.' : 'Worries about the next attack but goes out as usual.'}`,
+      groups: [{ title: 'Autonomic symptoms (≥ 1)', items: mark(auto, a) }, { title: 'Other symptoms (≥ 4 in total)', items: mark(other, o) },
+               { title: 'Agoraphobic avoidance', items: [{ t: 'Crowds, public places, travelling alone', on: agora }] }],
+      pmh: pick(['Asthma (childhood)', 'none']), meds: pick(['Salbutamol as needed', 'none']) };
+  } },
+  { age: [25, 70], alcohol: () => `${rand(4, 10)} beers/day`, gen() {
+    const crit = ['Strong desire or compulsion to drink (craving)', 'Loss of control over start, end or amount', 'Physical withdrawal (tremor, sweating) when stopping',
+                  'Tolerance: needs more for the same effect', 'Neglect of other interests, much time spent drinking', 'Continued drinking despite clear harm'];
+    const c = sample(crit, rand(1, 5));
+    const dx = c.length >= 3 ? ['F10.2', 'Mental and behavioural disorders due to alcohol: dependence syndrome']
+                             : ['F10.1', 'Mental and behavioural disorders due to alcohol: harmful use'];
+    return { cc: 'Referred by GP: raised liver enzymes', duration: 'last 12 months', dx,
+      hpi: 'GP found raised GGT and MCV. Admits to “a few beers” after work, more since job stress. Partner is worried.',
+      groups: [{ title: 'Dependence criteria (≥ 3 in 12 months)', items: mark(crit, c) },
+               { title: 'Harm', items: [{ t: 'Physical damage (raised liver enzymes)', on: true }] }],
+      pmh: pick(['Hypertension', 'Gastritis']), meds: pick(['Ramipril 5 mg', 'Pantoprazole 20 mg']) };
+  } },
+  { age: [18, 45], gen() {
+    const first = ['Thought echo, insertion, withdrawal or broadcasting', 'Delusions of control or passivity', 'Voices commenting on or discussing the patient',
+                   'Persistent culturally inappropriate (bizarre) delusions'];
+    const second = ['Persistent hallucinations in any modality', 'Thought disorder (breaks, incoherence)', 'Catatonic behaviour',
+                    'Negative symptoms (apathy, flat affect, withdrawal)'];
+    const nf = rand(0, 2), f = sample(first, nf), s = sample(second, nf ? rand(0, 2) : rand(2, 3));
+    const long = Math.random() < 0.7, d = long ? pick(['2 months', '5 months']) : pick(['10 days', '3 weeks']);
+    const dx = long ? ['F20.0', 'Paranoid schizophrenia'] : ['F23.2', 'Acute schizophrenia-like psychotic disorder'];
+    return { cc: 'Feels watched and talked about by neighbours', duration: `${d} (schizophrenia needs ≥ 1 month)`, dx,
+      hpi: `For ${d} believes the neighbours are spying on them through the walls. Sleeps little, stopped going to work. No drug use in the last year.`,
+      groups: [{ title: 'Group a–d (≥ 1 clear symptom)', items: mark(first, f) }, { title: 'Group e–h (or ≥ 2 of these)', items: mark(second, s) },
+               { title: 'Other', items: [{ t: 'Persecutory delusion (neighbours spying)', on: true }] }],
+      pmh: pick(['none', 'Cannabis use (stopped a year ago)']), meds: 'none' };
+  } },
+  { age: [66, 88], gen() {
+    const cog = ['Decline in memory (new information)', 'Decline in judgement and thinking', 'Decline in planning and organising', 'Decline in general processing of information'];
+    const emo = ['Emotional lability', 'Irritability', 'Apathy', 'Coarsening of social behaviour'];
+    const c = ['Decline in memory (new information)', ...sample(cog.slice(1), rand(1, 3))], e = sample(emo, rand(1, 2));
+    const d = pick(['8 months', 'about a year', '2 years']);
+    return { cc: 'Forgetfulness (brought by daughter)', duration: `${d}, gradual onset (≥ 6 months)`, dx: ['F00.1', 'Dementia in Alzheimer’s disease, late onset (G30.1)'],
+      hpi: 'Daughter reports repeated questions and missed appointments. Got lost driving to a familiar place. Fully alert, no sudden worsening, no focal signs.',
+      groups: [{ title: 'G1 Cognitive decline', items: mark(cog, c) }, { title: 'G2 Clear consciousness', items: [{ t: 'No delirium', on: true }] },
+               { title: 'G3 Emotional / social change (≥ 1)', items: mark(emo, e) }],
+      pmh: pick(['Type 2 diabetes', 'Atrial fibrillation']), meds: pick(['Metformin 1000 mg', 'Apixaban 5 mg']) };
+  } },
+  { age: [18, 50], gen() {
+    const feat = ['Unilateral', 'Pulsating', 'Moderate or severe intensity', 'Worse with routine physical activity'];
+    const acc = ['Nausea and/or vomiting', 'Photophobia and phonophobia'];
+    const f = sample(feat, rand(2, 4)), a = sample(acc, rand(1, 2)), aura = Math.random() < 0.35;
+    const dx = aura ? ['G43.1', 'Migraine with aura'] : ['G43.0', 'Migraine without aura'];
+    return { cc: 'Recurring headaches', duration: `${rand(6, 30)} attacks, each ${rand(4, 48)} h (4–72 h)`, dx,
+      hpi: `Attacks about ${rand(1, 4)}× a month for ${pick(['a year', '3 years', 'since puberty'])}. ${aura ? 'Before the pain, sees flickering zigzag lines for about 20 minutes.' : 'No visual or sensory symptoms before the pain.'}`,
+      groups: [{ title: 'Pain characteristics (≥ 2)', items: mark(feat, f) }, { title: 'Accompanying (≥ 1)', items: mark(acc, a) },
+               { title: 'Aura', items: [{ t: 'Fully reversible visual symptoms', on: aura }] }],
+      pmh: pick(['none', 'Migraine in mother']), meds: 'Ibuprofen as needed' };
+  } },
+  { age: [55, 82], gen() {
+    const sup = ['Rigidity', 'Resting tremor (4–6 Hz)', 'Postural instability'];
+    const s = sample(sup, rand(1, 3));
+    return { cc: 'Hand shaking, everything takes longer', duration: `${pick(['8 months', 'a year', '2 years'])}, one side first`, dx: ['G20', 'Parkinson’s disease'],
+      hpi: 'Partner noticed the right hand shaking at rest. Handwriting has become smaller, slower getting dressed. No medication tried yet.',
+      groups: [{ title: 'Bradykinesia (required)', items: [{ t: 'Slowness of movement with decrement', on: true }] },
+               { title: 'Plus ≥ 1 of', items: mark(sup, s) }],
+      pmh: 'Hypertension', meds: 'Amlodipine 5 mg' };
+  } },
+];
+
+function newPatient() {
+  const sex = pick(['f', 'm']), c = pick(CASES), age = rand(...c.age);
+  return {
+    id: Date.now().toString(36),
+    name: `${pick(FIRST[sex])} ${pick(LAST)}`,
+    age, sex: sex === 'f' ? 'female' : 'male',
+    job: age >= 66 ? 'retired' : pick(JOBS.filter((j) => j !== 'retired' && (age < 30 || j !== 'student'))),
+    living: pick(LIVING), allergies: pick(ALLERGY),
+    smoking: pick(['never', 'ex-smoker', `${rand(5, 20)} cigarettes/day`]),
+    alcohol: c.alcohol ? c.alcohol() : pick(['occasionally', 'rarely', 'weekends']),
+    bp: `${rand(110, 150)}/${rand(70, 95)}`, hr: rand(60, 98),
+    ...c.gen(),
+  };
+}
+
+function renderPatient(p) {
+  $('postit').innerHTML = `
+    <h2>${esc(p.name)}</h2>
+    <div class="sub">${p.age} y · ${esc(p.sex)} · ${esc(p.job)}</div>
+    <h3>Reason for visit</h3><p class="cc">${esc(p.cc)}</p>
+    <h3>History</h3><p>${esc(p.hpi)}</p>
+    <h3>Duration</h3><p>${esc(p.duration)}</p>
+    <h3>Findings · ICD-10 criteria</h3>
+    ${p.groups.map((g) => `<div class="crit"><b>${esc(g.title)}</b><ul>${g.items.map((i) =>
+      `<li class="${i.on ? 'on' : 'off'}">${i.on ? '✓' : '✗'} ${esc(i.t)}</li>`).join('')}</ul></div>`).join('')}
+    <details class="dx"><summary>ICD-10 diagnosis (reveal after the interview)</summary><b>${esc(p.dx[0])}</b> ${esc(p.dx[1])}</details>
+    <h3>Background</h3>
+    <dl>
+      <dt>PMH</dt><dd>${esc(p.pmh)}</dd>
+      <dt>Meds</dt><dd>${esc(p.meds)}</dd>
+      <dt>Allergies</dt><dd>${esc(p.allergies)}</dd>
+      <dt>Social</dt><dd>${esc(p.living)}</dd>
+      <dt>Smoking</dt><dd>${esc(p.smoking)}</dd>
+      <dt>Alcohol</dt><dd>${esc(p.alcohol)}</dd>
+      <dt>Vitals</dt><dd>BP ${p.bp} · HR ${p.hr}</dd>
+    </dl>
+    <button id="regen">↻ Another patient</button>`;
+  $('regen').onclick = loadNewPatient;
+  const initials = p.name.split(' ').map((w) => w[0]).join('');
+  $('avatar').textContent = initials;
+  $('tileName').textContent = `${p.name}, ${p.age}`;
+}
+
+let patient;
+function loadNewPatient() {
+  if (inCall) endCall();
+  patient = newPatient();
+  store.set('trainr.patient', JSON.stringify(patient));
+  renderPatient(patient);
+  loadNotes();
+}
+
+// ---------- Call ----------
+let inCall = false, t0 = 0, tick = null, speakTimer = null, stream = null, micOn = true, camOn = true;
+const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+const elapsed = () => (inCall ? Math.floor((Date.now() - t0) / 1000) : 0);
+const msg = (s) => { $('msg').textContent = s; };
+
+async function startCall() {
+  inCall = true; t0 = Date.now();
+  $('callBtn').textContent = 'End call'; $('callBtn').classList.add('end');
+  $('state').classList.add('live'); $('stateText').textContent = 'In call';
+  $('idle').style.display = 'none';
+  tick = setInterval(() => { $('timer').textContent = fmt(elapsed()); }, 500);
+  simulateSpeaking();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true });
+    $('cam').srcObject = stream; await $('cam').play();
+    applyTracks(); msg('');
+  } catch (e) {
+    msg(`Camera/microphone not available (${e.name}). The call continues without them.`);
+  }
+}
+
+function endCall() {
+  inCall = false;
+  clearInterval(tick); clearTimeout(speakTimer);
+  stream?.getTracks().forEach((t) => t.stop()); stream = null;
+  $('self').classList.remove('on'); $('stage').classList.remove('speaking');
+  $('callBtn').textContent = 'Start call'; $('callBtn').classList.remove('end');
+  $('state').classList.remove('live'); $('stateText').textContent = `Call ended · ${$('timer').textContent}`;
+  $('idle').style.display = '';
+}
+
+// Placeholder for the AI patient: pulses the speaking ring at random intervals.
+function simulateSpeaking() {
+  if (!inCall) return;
+  const speaking = !$('stage').classList.contains('speaking');
+  $('stage').classList.toggle('speaking', speaking);
+  speakTimer = setTimeout(simulateSpeaking, speaking ? rand(2000, 5000) : rand(3000, 7000));
+}
+
+function applyTracks() {
+  stream?.getAudioTracks().forEach((t) => (t.enabled = micOn));
+  stream?.getVideoTracks().forEach((t) => (t.enabled = camOn));
+  $('self').classList.toggle('on', !!stream && camOn);
+  $('micBtn').classList.toggle('off', !micOn); $('micBtn').textContent = micOn ? '🎙 Mic' : '🔇 Muted';
+  $('camBtn').classList.toggle('off', !camOn); $('camBtn').textContent = camOn ? '📷 Camera' : '🚫 Camera';
+}
+
+$('callBtn').onclick = () => (inCall ? endCall() : startCall());
+$('micBtn').onclick = () => { micOn = !micOn; applyTracks(); };
+$('camBtn').onclick = () => { camOn = !camOn; applyTracks(); };
+$('newPatient').onclick = loadNewPatient;
+
+// ---------- Notes ----------
+const notes = $('notes');
+const notesKey = () => `trainr.notes.${patient.id}`;
+let saveTimer;
+
+function loadNotes() { notes.value = store.get(notesKey()) || ''; updateCount(); $('saved').textContent = 'Saved'; }
+function updateCount() { const n = notes.value.trim().split(/\s+/).filter(Boolean).length; $('count').textContent = `${n} word${n === 1 ? '' : 's'}`; }
+function save() { store.set(notesKey(), notes.value); $('saved').textContent = 'Saved'; }
+function insert(text) {
+  const { selectionStart: a, selectionEnd: b, value: v } = notes;
+  const pre = a > 0 && v[a - 1] !== '\n' ? '\n' : '';
+  notes.value = v.slice(0, a) + pre + text + v.slice(b);
+  notes.selectionStart = notes.selectionEnd = a + pre.length + text.length;
+  notes.focus(); updateCount(); save();
+}
+
+notes.addEventListener('input', () => {
+  updateCount(); $('saved').textContent = 'Saving…';
+  clearTimeout(saveTimer); saveTimer = setTimeout(save, 400);
+});
+
+const CHIPS = ['Chief complaint', 'Onset / course', 'Risk / suicidality', 'Medication', 'Substance use', 'Social', 'Family history', 'Plan / follow-up'];
+$('chips').innerHTML = CHIPS.map((c) => `<button data-c="${esc(c)}">+ ${esc(c)}</button>`).join('');
+$('chips').onclick = (e) => { const c = e.target.closest('button')?.dataset.c; if (c) insert(`${c}: `); };
+$('stampBtn').onclick = () => insert(`[${fmt(elapsed())}] `);
+$('clearBtn').onclick = () => { if (notes.value && confirm('Delete all notes for this patient?')) { notes.value = ''; updateCount(); save(); } };
+$('dlBtn').onclick = () => {
+  const head = `Patient: ${patient.name}, ${patient.age} y, ${patient.sex}\nReason: ${patient.cc}\nDate: ${new Date().toLocaleString()}\n\n`;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([head + notes.value], { type: 'text/plain' }));
+  a.download = `notes-${patient.name.replace(/\s+/g, '_')}.txt`;
+  a.click(); URL.revokeObjectURL(a.href);
+};
+
+// ---------- Init: keep the last patient across reloads ----------
+try { patient = JSON.parse(store.get('trainr.patient')); } catch { patient = null; }
+if (!patient?.id || !patient.groups) { patient = newPatient(); store.set('trainr.patient', JSON.stringify(patient)); }
+renderPatient(patient);
+loadNotes();
+applyTracks();
+</script>
+</html>
