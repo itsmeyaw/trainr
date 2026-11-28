@@ -14,4 +14,5 @@ INTERNAL_TOKEN = os.environ.get("INTERNAL_TOKEN", "")  # shared with the agent, 
 LIVEKIT_URL = os.environ.get("LIVEKIT_URL", "")
 LIVEKIT_API_KEY = os.environ.get("LIVEKIT_API_KEY", "")
 LIVEKIT_API_SECRET = os.environ.get("LIVEKIT_API_SECRET", "")
+EARLY_INTERVIEW = os.environ.get("EARLY_INTERVIEW") == "1"  # grade the Interview while the Student writes the Record
 AGENT_NAME = os.environ.get("AGENT_NAME", "trainr-patient")

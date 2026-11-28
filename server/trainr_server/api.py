@@ -20,6 +20,7 @@ from .db import Session, Turn, now
 
 MAX_CHUNK = 64 << 20  # one MediaRecorder slice is a few MB
 MAX_LOG = 5 << 20
+REPORT_FILES = ("out/report.html", "student.mp4")
 
 
 @asynccontextmanager
@@ -53,17 +54,30 @@ def raw_dir(sid: str):
     return config.DATA / "raw" / sid
 
 
+def _shown(s: Session) -> dict:
+    """Session.result as the Student may see it: finished parts only, and the Interview's only once the Record is
+    submitted. The Interview may be graded while the Record is written, and its result would tell them what to write."""
+    return {p: r for p, r in (s.result or {}).items()
+            if not store.pending(r) and (p != "interview" or s.submitted_at is not None)}
+
+
 def _summary(s: Session) -> dict:
-    res = s.result or {}
+    res = _shown(s)
     return {"id": s.id, "case_id": s.case_id, "status": s.status, "created_at": s.created_at,
             "interview_grade": (res.get("interview") or {}).get("grade"), "record_grade": (res.get("record") or {}).get("grade")}
 
 
 def _detail(s: Session) -> dict:
-    return {**_summary(s), "case": cases.public(cases.load(s.case_id)), "note": s.note or {}, "result": s.result or {},
+    return {**_summary(s), "case": cases.public(cases.load(s.case_id)), "note": s.note or {}, "result": _shown(s),
             "error": s.error, "interview_started_at": s.interview_started_at, "interview_ended_at": s.interview_ended_at,
             "submitted_at": s.submitted_at, "graded_at": s.graded_at,
-            "has_report": (config.DATA / "sessions" / s.id / "out" / "report.html").is_file()}
+            "has_report": _report_ready(s) and (config.DATA / "sessions" / s.id / "out" / "report.html").is_file()}
+
+
+def _report_ready(s: Session) -> bool:
+    """The Interview Report on disk belongs to the shown result: a run still going or thrown away may have left one."""
+    r = _shown(s).get("interview")
+    return r is not None and not store.failed(r)
 
 
 @app.get("/api/health")
@@ -231,22 +245,29 @@ def submit(sid: str, db=Depends(get_db)):
 
 
 @app.post("/api/sessions/{sid}/regrade")
-def regrade(sid: str, db=Depends(get_db)):
-    s = _get(db, sid)
-    _need(s, "done", "failed")
-    s.status, s.error = "submitted", None
-    db.commit()
-    return _detail(s)
+def regrade(sid: str):
+    """Grade the failed parts again, or both parts when none failed; the other part's result stays."""
+    def requeue(s: Session | None) -> Session:
+        if s is None:
+            raise HTTPException(404, "no such session")
+        _need(s, "done", "failed")
+        res = s.result or {}
+        again = [p for p in store.PARTS if store.failed(res.get(p))] or list(store.PARTS)
+        s.result = {p: r for p, r in res.items() if p not in again}
+        s.status, s.error, s.graded_at = "submitted", None, None
+        return s
+    return _detail(store.patch(sid, requeue))
 
 
 @app.get("/api/sessions/{sid}/files/{path:path}")
 def files(sid: str, path: str, db=Depends(get_db)):
-    """The trainr session folder: out/report.html and the student.mp4 it plays (range requests let the video seek)."""
-    root = (config.DATA / "sessions" / _get(db, sid).id).resolve()
-    p = (root / path).resolve()
-    if not p.is_relative_to(root) or not p.is_file():
+    """The Interview Report and the student.mp4 it plays (range requests let the video seek), once the Record is
+    submitted. Nothing else in the session folder: its case.yaml copy holds every fact of the Case."""
+    s = _get(db, sid)
+    p = config.DATA / "sessions" / s.id / path
+    if not _report_ready(s) or path not in REPORT_FILES or not p.is_file():
         raise HTTPException(404, "no such file")
-    return FileResponse(p)
+    return FileResponse(p, headers={"Cache-Control": "no-cache"})  # a regrade rewrites the Report
 
 
 # ---------------------------------------------------------------- patient agent → API
