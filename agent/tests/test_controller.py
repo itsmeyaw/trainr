@@ -72,3 +72,23 @@ def test_the_fallback_catches_a_normalising_question_about_ending_their_life():
     state = controller.State()
     g = controller.step(CASE, state, controller.fallback_labels(text), text, interrupted=False)
     assert "F09" in state.unlocked and SECRET in g.text
+
+
+def test_a_reply_counts_as_cut_short_only_when_interrupted_before_its_last_word():
+    planned = "[sighs] Yeah, a bit. Just a passing thought."
+    assert controller.cut_short(planned, "[sighs] Yeah, a bit.", interrupted=True)
+    assert not controller.cut_short(planned, planned, interrupted=True)  # talked over at the very end: all of it was heard
+    assert not controller.cut_short(planned, "Yeah, a bit.", interrupted=False)
+    assert not controller.cut_short("", "Yeah, a bit.", interrupted=True)  # plan unknown
+
+
+def test_after_a_cut_off_the_patient_is_told_what_was_heard_and_what_it_told_stays_told():
+    state = controller.State()
+    controller.step(CASE, state, {"suicidal_thoughts": 0.9}, "Have you had thoughts of ending your life?", interrupted=False)
+    told = set(state.revealed)
+    g = controller.step(CASE, state, {"suicide_plan_intent_means": 0.9}, "Have you made any plans?", interrupted=True,
+                        cut="Yeah, a bit. Just a")
+    assert 'cut off after "Yeah, a bit. Just a"' in g.text and "did not hear the rest" in g.text and "already said" in g.text
+    assert "talked over you" in g.text and state.interruptions == 1 and told <= state.revealed
+    assert "cut off" not in controller.step(CASE, state, {}, "How often do they come?", interrupted=False).text
+    assert "cut off before the first word" in controller.step(CASE, controller.State(), {}, "Go on.", interrupted=True, cut="").text

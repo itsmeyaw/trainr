@@ -56,6 +56,8 @@ class Patient(Agent):
         self.state = controller.State()
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
+        self.cut: str | None = None  # what they heard of it, when they cut it short (controller.cut_short)
+        self.planned = ""  # the reply being spoken, whole
         self.last_patient = ""
         self.committed: tuple[str, controller.Guidance, dict] | None = None
         self._decisions = AsyncOpenAI()
@@ -89,7 +91,7 @@ class Patient(Agent):
         if key not in self._plans:
             got = await self.labels(text)
             st = copy.deepcopy(self.state)
-            self._plans[key] = (st, controller.step(self.case, st, got["labels"], text, self.interrupted), got)
+            self._plans[key] = (st, controller.step(self.case, st, got["labels"], text, self.interrupted, self.cut), got)
         return self._plans[key]
 
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
@@ -97,7 +99,7 @@ class Patient(Agent):
             raise StopResponse()  # calibration is still running: the interview has not begun
         text = new_message.text_content or ""
         st, guidance, got = await self.plan(text)
-        self.state, self.committed, self.interrupted = st, (text, guidance, got), False
+        self.state, self.committed, self.interrupted, self.cut = st, (text, guidance, got), False, None
         self._plans.clear()
         self._labels.clear()
         m = new_message.metrics or {}
@@ -124,6 +126,13 @@ class Patient(Agent):
         self.replies += 1
         async for frame in Agent.default.tts_node(self, shaped, model_settings):
             yield frame
+
+    async def transcription_node(self, text, model_settings):
+        """Runs for the reply being played. Keeps it whole: the item added when a reply is cut off holds only what was heard."""
+        self.planned = ""
+        async for delta in Agent.default.transcription_node(self, text, model_settings):
+            self.planned += delta
+            yield delta
 
 
 def _llm() -> aws.LLM:
@@ -201,6 +210,8 @@ async def entrypoint(ctx: JobContext) -> None:
         guidance = patient.committed[1] if patient.committed else None
         if item.interrupted:
             patient.interrupted = True
+        if controller.cut_short(patient.planned, text, bool(item.interrupted)):
+            patient.cut = text
         if m.get("started_speaking_at") and last_user_stop[0]:
             m["response_delay_s"] = round(m["started_speaking_at"] - last_user_stop[0], 3)
         patient.last_patient = text

@@ -112,8 +112,9 @@ def _visible(case: dict, state: State) -> list[dict]:
     return [f for f in case["facts"] if not f.get("locked") or f["id"] in state.unlocked]
 
 
-def step(case: dict, state: State, labels: dict[str, float], text: str, interrupted: bool) -> Guidance:
-    """One student turn: update the state and say what this reply may reveal and how open it is."""
+def step(case: dict, state: State, labels: dict[str, float], text: str, interrupted: bool, cut: str | None = None) -> Guidance:
+    """One student turn: update the state and say what this reply may reveal and how open it is. `cut` is what the
+    student heard of the last reply when they cut it short."""
     state.turn += 1
     hit = {k for k, p in labels.items() if p >= THRESHOLD}
     asked = hit & TOPICS.keys()
@@ -140,6 +141,9 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     lines = [OPENNESS[state.openness]]
     if interrupted:
         lines.append("The student just talked over you; you go a little quieter.")
+    if cut is not None:
+        where = f'after "{cut}"' if cut else "before the first word"
+        lines.append(f"Your last answer was cut off {where}. The student did not hear the rest, so do not refer to it as already said.")
     if stacked:
         lines.append("The student asked several things at once; answer only the last one, briefly.")
     if newly:
@@ -154,6 +158,13 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     lines.append("Keep this reply to three short spoken sentences or fewer.")
     lines += ["", *_hard_facts(case, state)]  # the guidance is the last turn the model reads, so the hard facts end it
     return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant])
+
+
+def cut_short(planned: str, spoken: str, interrupted: bool) -> bool:
+    """Whether the student cut a reply off before its last word (voice tags are not words). What it was to reveal stays
+    told, as the opening of an answer usually carries it; the next turn's guidance says where it stopped."""
+    said, whole = (len(re.sub(r"\[[^\]]*\]", " ", t).split()) for t in (spoken, planned))
+    return interrupted and said < whole
 
 
 def _hard_facts(case: dict, state: State) -> list[str]:
