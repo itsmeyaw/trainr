@@ -158,10 +158,11 @@ class TemplateWriter:
 
 
 # ------------------------------------------------------------------------------------------------ models
-# The service for the live path is still open (handoff note). Claude on Bedrock is the default when AWS credentials
-# are present, as for the judge; OpenAI is the fallback. TRAINR_ENGINE_PROVIDER=bedrock|openai and
-# TRAINR_ENGINE_MODEL override the choice.
+# The team chose the Claude API for the live path (2026-11-28). It is used whenever an Anthropic credential is set;
+# Claude on Bedrock (as for the judge) and OpenAI remain fallbacks. TRAINR_ENGINE_PROVIDER=anthropic|bedrock|openai
+# and TRAINR_ENGINE_MODEL override the choice.
 
+ANTHROPIC_DEFAULT = "claude-opus-5-5"
 BEDROCK_DEFAULT = "us.anthropic.claude-haiku-5-5"
 OPENAI_DEFAULT = "gpt-4o-mini"
 
@@ -170,6 +171,8 @@ def provider() -> str:
     p = os.environ.get("TRAINR_ENGINE_PROVIDER")
     if p:
         return p
+    if os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN"):
+        return "anthropic"
     try:
         import boto3
 
@@ -183,10 +186,33 @@ def provider() -> str:
 def _complete(system: str, user: str, schema: dict | None = None, model: str | None = None,
               temperature: float = 0.0) -> str:
     model = model or os.environ.get("TRAINR_ENGINE_MODEL")
+    if provider() == "anthropic":
+        return _anthropic(system, user, schema, model or ANTHROPIC_DEFAULT)
     if provider() == "bedrock":
         return _bedrock(system, user, schema, model or BEDROCK_DEFAULT, temperature)
     return _openai([{"role": "system", "content": system}, {"role": "user", "content": user}], schema,
                    model or OPENAI_DEFAULT, temperature)
+
+
+_client = None
+
+
+def _anthropic(system: str, user: str, schema: dict | None, model: str) -> str:
+    """Claude API. Low effort: both calls are short and sit in the reply path. No sampling parameters (current
+    models reject them). Server-side fallbacks re-run a declined request (suicide content can trip classifiers)."""
+    global _client
+    import anthropic
+
+    _client = _client or anthropic.Anthropic()
+    output_config: dict = {"effort": "low"}
+    if schema:
+        output_config["format"] = {"type": "json_schema", "schema": schema}
+    r = _client.beta.messages.create(
+        model=model, max_tokens=2000, system=system, messages=[{"role": "user", "content": user}],
+        output_config=output_config, betas=["server-side-fallback-2026-07-01"], fallbacks="default")
+    if r.stop_reason == "refusal":
+        raise RuntimeError(f"model declined ({getattr(r.stop_details, 'category', None)})")
+    return next(b.text for b in r.content if b.type == "text")
 
 
 def _bedrock(system: str, user: str, schema: dict | None, model: str, temperature: float) -> str:

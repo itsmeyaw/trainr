@@ -12,6 +12,7 @@ dependencies = [
     "praat-parselmouth>=0.4.5",
     "silero-vad>=6",
     "pydantic>=2.9",
+    "anthropic>=1",
 ]
 
 [project.scripts]
