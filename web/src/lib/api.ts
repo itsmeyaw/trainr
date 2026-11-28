@@ -32,7 +32,10 @@ export type Case = {
   referral: Referral;
   door_note: DoorNote;
   portrait: string | null; // image path relative to the API base, e.g. /api/cases/<id>/portrait
+  avatar: CaseAvatar | null; // the photo figure, shown instead of the portrait when there is no avatar video
 };
+// frames: a folder of web/public (manifest.json, base.jpg, atlases); signals: keys of SIGNALS in lib/avatar/avatar.js.
+export type CaseAvatar = { frames: string; signals: Record<string, number> };
 
 export type Note = {
   scratchpad?: string;

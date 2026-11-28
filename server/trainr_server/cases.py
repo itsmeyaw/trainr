@@ -30,6 +30,10 @@ def public(case: dict) -> dict:
     """Door note and chart header: no facts, cues or hidden concerns."""
     out = {k: case.get(k) for k in ("id", "title", "identity", "referral", "door_note")}
     out["portrait"] = f"/api/cases/{case['id']}/portrait" if portrait(case) else None
+    agent = case.get("patient_agent") or {}
+    # The photo figure: frames served by the web app, and the signal values that move it (numbers, not findings).
+    out["avatar"] = ({"frames": f"/avatar/{agent['avatar_frames']}/", "signals": agent.get("avatar_signals") or {}}
+                     if agent.get("avatar_frames") else None)
     return out
 
 

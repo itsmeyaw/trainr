@@ -8,6 +8,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Countdown, useCountdown } from "@/components/countdown";
+import { PatientFigure } from "@/components/patient-figure";
 import { Setup } from "@/components/setup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -52,6 +53,8 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const [patientVideo, setPatientVideo] = useState<Track | null>(null);
   const [selfVideo, setSelfVideo] = useState<Track | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [agent, setAgent] = useState("listening"); // lk.agent.state of the Patient
+  const [patientAudio, setPatientAudio] = useState<MediaStreamTrack | null>(null);
   const [lines, setLines] = useState({ patient: "", student: "" });
   const [captions, setCaptions] = useState(false); // off by default, as in a real consultation
   const [target, setTarget] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -196,14 +199,18 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
         if (!tapped) {
           tap(track.mediaStreamTrack, 1); // right channel = the Patient as heard
           tapped = true;
+          setPatientAudio(track.mediaStreamTrack); // its loudness opens the photo figure's mouth
         }
       } else if (track.kind === Track.Kind.Video) {
         setPatientVideo((v) => v ?? track); // the talking avatar
       }
     });
     room.on(RoomEvent.TrackUnsubscribed, (track) => setPatientVideo((v) => (v === track ? null : v)));
-    const agentState = () =>
-      setSpeaking([...room.remoteParticipants.values()].some((p) => p.attributes["lk.agent.state"] === "speaking"));
+    const agentState = () => {
+      const states = [...room.remoteParticipants.values()].map((p) => p.attributes["lk.agent.state"]);
+      setSpeaking(states.includes("speaking"));
+      setAgent(states.find(Boolean) ?? "listening");
+    };
     room.on(RoomEvent.ParticipantAttributesChanged, agentState);
     room.on(RoomEvent.ParticipantDisconnected, agentState);
     room.registerTextStreamHandler("lk.transcription", async (reader, { identity }) => {
@@ -337,6 +344,13 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
         >
           {patientVideo ? (
             <TrackVideo track={patientVideo} className="size-full object-contain" />
+          ) : c.avatar ? (
+            <>
+              <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} />
+              <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-sm text-white">
+                {c.identity.name}
+              </span>
+            </>
           ) : c.portrait ? (
             <>
               <Image src={API + c.portrait} alt={`Photo of ${c.identity.name}`} fill unoptimized className="object-cover" />
