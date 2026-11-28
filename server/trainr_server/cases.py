@@ -32,7 +32,8 @@ def public(case: dict) -> dict:
     out["portrait"] = f"/api/cases/{case['id']}/portrait" if portrait(case) else None
     agent = case.get("patient_agent") or {}
     # The photo figure: frames served by the web app, and the signal values that move it (numbers, not findings).
-    out["avatar"] = ({"frames": f"/avatar/{agent['avatar_frames']}/", "signals": agent.get("avatar_signals") or {}}
+    out["avatar"] = ({"frames": f"/avatar/{agent['avatar_frames']}/", "signals": agent.get("avatar_signals") or {},
+                      "habits": agent.get("avatar_habits") or {}}
                      if agent.get("avatar_frames") else None)
     return out
 

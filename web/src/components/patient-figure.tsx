@@ -28,7 +28,7 @@ export function PatientFigure({
   const box = useRef<HTMLDivElement>(null);
   const figure = useRef<ReturnType<typeof createAvatar> | null>(null);
   const level = useRef(0);
-  const { frames, signals } = avatar;
+  const { frames, signals, habits } = avatar;
 
   useEffect(() => {
     if (!box.current) return;
@@ -44,7 +44,8 @@ export function PatientFigure({
   // Separate from the effect above, so that a new but equal signals object does not restart the figure.
   useEffect(() => {
     figure.current?.set(signals);
-  }, [frames, signals]);
+    figure.current?.habits(habits ?? {});
+  }, [frames, signals, habits]);
 
   useEffect(() => {
     figure.current?.turn(TURN[state] ?? "listening");

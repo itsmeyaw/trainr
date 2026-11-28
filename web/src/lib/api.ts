@@ -34,8 +34,9 @@ export type Case = {
   portrait: string | null; // image path relative to the API base, e.g. /api/cases/<id>/portrait
   avatar: CaseAvatar | null; // the photo figure, shown instead of the portrait when there is no avatar video
 };
-// frames: a folder of web/public (manifest.json, base.jpg, atlases); signals: keys of SIGNALS in lib/avatar/avatar.js.
-export type CaseAvatar = { frames: string; signals: Record<string, number> };
+// frames: a folder of web/public (manifest.json, base photos, atlases); signals: keys of SIGNALS in lib/avatar/avatar.js;
+// habits: behaviour id -> times a minute it comes by itself.
+export type CaseAvatar = { frames: string; signals: Record<string, number>; habits?: Record<string, number> };
 
 export type Note = {
   scratchpad?: string;

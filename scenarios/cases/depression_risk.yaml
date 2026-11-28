@@ -88,6 +88,8 @@ patient_agent:
   avatar_frames: jordan_hayes
   avatar_signals: { gaze_contact: 0.35, gaze_down: 0.85, face_brow: 0.45, face_mouth: -0.4, face_lids: 0.92,
                     move_amount: 0.6, move_speed: 0.75, move_slump: 0.35 }
+  # Behaviours that come by themselves, times a minute (ids of BEHAVIOURS in avatar.js): low mood with shame.
+  avatar_habits: { sigh: 1, head_bow: 0.5, eyes_close: 0.3, holds_back_tears: 0.15 }
   speech: >
     You speak quietly and slowly, in plain words with a Yorkshire flavour, never medical jargon. At first you give
     short answers and volunteer little. You pause before hard answers and sometimes sigh. You open up when the doctor

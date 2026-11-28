@@ -38,8 +38,9 @@ export const TURN_SHARE = { listening: 1, speaking: 0.7, waiting: 0.35 };
 
 // Momentary behaviours: id -> segments. A segment eases in over `in` s, holds for `hold` s and eases out
 // over `out` s, starting `at` s into the behaviour. `gaze` [x, y] replaces the fixation (x to the side,
-// y down, each -1..1); the other channels add to the continuous signal. brow, mouth and lids are
-// expression, so they scale with face_range. `still` stops blinks and posture shifts.
+// y down, each -1..1); the other channels add to the continuous signal. brow, mouth, lids and press (lips
+// pressed together) are expression, so they scale with face_range; shut (0..1) closes the eyes whatever the range.
+// `still` stops blinks and posture shifts.
 export const BEHAVIOURS = {
   look_down: { label: 'Looks down', seg: [{ hold: 2.6, gaze: [0.05, 0.9] }] },
   look_away: { label: 'Looks away to the side', either: true, seg: [{ hold: 2.2, gaze: [0.85, 0.05] }] },
@@ -53,12 +54,21 @@ export const BEHAVIOURS = {
   blank_stare: { label: 'Stops, gaze unfocused', seg: [{ in: 0.1, hold: 2.5, out: 0.3, gaze: [0.12, 0.12], still: true }] },
   glance_aside_hold: { label: 'Gaze drawn to one spot, holds still', seg: [{ in: 0.1, hold: 1.8, out: 0.3, gaze: [-0.9, -0.3], still: true }] },
   scan: { label: 'Looks around', seg: [{ hold: 0.55, gaze: [0.9, -0.15] }, { at: 0.75, hold: 0.5, gaze: [-0.8, -0.2] }] },
+  head_bow: { label: 'Lowers the head', seg: [{ in: 0.8, hold: 3.5, out: 1, gaze: [0.05, 0.8], pitch: 1 }] },
+  eyes_close: { label: 'Closes the eyes for a moment', seg: [{ in: 0.3, hold: 1.1, out: 0.4, shut: 1, still: true }] },
+  sigh: { label: 'Sighs', seg: [{ in: 0.7, hold: 0.2, out: 0.3, slump: -0.3, brow: 0.3, shut: 0.3 },
+    { at: 1.2, in: 0.3, hold: 0.5, out: 1, slump: 0.45, shut: 0.55, gaze: [0.05, 0.6] }] },
+  lips_press: { label: 'Presses the lips together', seg: [{ in: 0.25, hold: 1.6, out: 0.5, press: 1, mouth: -0.2 }] },
+  holds_back_tears: { label: 'Fights tears: lips pressed, looks down', seg: [{ in: 0.5, hold: 3, out: 1, press: 1, brow: 0.6, tears: 0.6, gaze: [0.1, 0.75] }] },
+  eye_roll: { label: 'Rolls the eyes', seg: [{ in: 0.12, hold: 0.3, out: 0.2, gaze: [0.45, -0.9], brow: 0.15, shut: 0.15 },
+    { at: 0.55, in: 0.1, hold: 0.35, out: 0.25, gaze: [-0.6, 0.15] }] },
+  hard_stare: { label: 'Holds a hard stare', seg: [{ in: 0.2, hold: 2.5, out: 0.6, gaze: [0, 0], brow: -0.6, lids: -0.12, press: 0.5, still: true }] },
 };
 
-const EXPRESSION = new Set(['brow', 'mouth', 'lids']);
+const EXPRESSION = new Set(['brow', 'mouth', 'lids', 'press']);
 // Seconds to get most of the way to a target. FAST is fixed; SLOW is divided by move_speed.
-const FAST = { gx: 0.05, gy: 0.05, lid: 0.07, rest: 0.07, tears: 0.2 };
-const SLOW = { brow: 0.3, raise: 0.3, mouth: 0.3, yaw: 0.4, pitch: 0.4, roll: 0.9, sway: 0.9, lean: 0.6, slump: 0.8 };
+const FAST = { gx: 0.05, gy: 0.05, lid: 0.07, rest: 0.07, shut: 0.1, tears: 0.2 };
+const SLOW = { brow: 0.3, raise: 0.3, mouth: 0.3, press: 0.2, yaw: 0.4, pitch: 0.4, roll: 0.9, sway: 0.9, lean: 0.6, slump: 0.8 };
 
 const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const smooth = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
@@ -117,17 +127,18 @@ const FIGURE = (id) => `
 
 // `figure(container)` returns { draw(pose, { t, eyelids, tear }) }. pose: gx, gy (gaze, -1..1, x to the
 // viewer's right, y down), lid (eyelids with the droop of a lowered gaze), rest (eyelids without it),
-// brow, raise, mouth, open, yaw, pitch, roll, sway, lean, slump, tears. eyelids: 1 open, 0 shut in a blink.
+// brow, raise, mouth, press, open, yaw, pitch, roll, sway, lean, slump, tears. eyelids: 1 open, 0 shut (a blink, or shut).
 export function createAvatar(container, { seed = Date.now(), onEvent, now, figure = drawnFigure } = {}) {
   const fig = figure(container);
   const rand = mulberry32(seed);
   const sig = Object.fromEntries(Object.entries(SIGNALS).map(([k, v]) => [k, v[2]]));
-  const pose = { gx: 0, gy: 0, lid: 1, rest: 1, brow: 0, raise: 0, mouth: 0, yaw: 0, pitch: 0, roll: 0, sway: 0, lean: 0, slump: 0, tears: 0, open: 0 };
+  const pose = { gx: 0, gy: 0, lid: 1, rest: 1, brow: 0, raise: 0, mouth: 0, press: 0, shut: 0, yaw: 0, pitch: 0, roll: 0, sway: 0, lean: 0, slump: 0, tears: 0, open: 0 };
   let t = 0, turn = 'listening', loud = 0, voice = 0, active = [], raf = 0;
   let fix = { contact: true, x: 0, y: 0, until: 0.5 + rand() };          // the current fixation
   let blink = 1, nextBlink = 1 + 3 * rand(), eyelids = 1;                 // seconds since the last blink began
   let shift = { sway: 0, roll: 0, lean: 0 }, nextShift = 3 + 6 * rand();  // the current posture
   let tear = -1;                                                          // seconds since a tear began to fall
+  let habits = {};                                                        // behaviour id -> times a minute
   let seen = { time: 0, contact: 0 };                                     // what was drawn since the last change
   const emit = (e) => onEvent?.({ t: f(now ? now() : t), ...e });
 
@@ -136,7 +147,7 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     const speed = sig.move_speed, range = sig.face_range;
 
     // Momentary behaviours: what they add on top of the continuous signals.
-    const add = { brow: 0, mouth: 0, lids: 0, lean: 0, slump: 0, pitch: 0, tears: 0 };
+    const add = { brow: 0, mouth: 0, lids: 0, press: 0, shut: 0, lean: 0, slump: 0, pitch: 0, tears: 0 };
     let look = null, still = false;
     active = active.filter((b) => {
       const x = t - b.t0;
@@ -167,6 +178,13 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     }
     const [gx, gy] = look ?? [fix.x, fix.y];
 
+    // Habits: behaviours that come by themselves at a rate, never on top of another one.
+    if (!active.length) {
+      for (const [id, perMinute] of Object.entries(habits)) {
+        if (rand() < (perMinute * speed * dt) / 60) { api.play(id); break; }
+      }
+    }
+
     if (!still) {
       if (t >= nextBlink) { blink = 0; nextBlink = t + (2.5 + 3.5 * rand()) / (1 + pose.tears); }
       if (t >= nextShift) {
@@ -183,6 +201,7 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
 
     const goal = {
       gx, gy, lid: (sig.face_lids + add.lids) * (1 - 0.38 * Math.max(0, pose.gy)), rest: sig.face_lids + add.lids, tears: add.tears,
+      press: clamp(add.press, 0, 1), shut: clamp(add.shut, 0, 1),
       brow: sig.face_brow + add.brow, raise: 0.35 * range * voice, mouth: sig.face_mouth + add.mouth,
       yaw: 0.5 * gx, pitch: (gy > 0 ? 0.6 : 0.3) * gy + 0.3 * sig.move_slump + add.pitch - 0.05 * range * voice,
       roll: shift.roll, sway: shift.sway, lean: sig.move_lean + add.lean + shift.lean, slump: sig.move_slump + add.slump,
@@ -196,11 +215,11 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     if (Math.hypot(pose.gx, pose.gy) < 0.3) seen.contact += dt;
   }
 
-  const draw = () => fig.draw(pose, { t, eyelids, tear });
+  const draw = () => fig.draw(pose, { t, eyelids: eyelids * (1 - pose.shut), tear });
 
   const changed = () => { fix.until = Math.min(fix.until, t + 0.2); seen = { time: 0, contact: 0 }; };
   draw();
-  return {
+  const api = {
     /** Set continuous signals (any subset of SIGNALS); values are clamped to their range. */
     set(values) {
       const out = {};
@@ -211,6 +230,9 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
       }
       if (Object.keys(out).length) { changed(); emit({ type: 'signals', signals: out }); }
     },
+    /** Behaviours that come by themselves: { id: times a minute }, replacing the previous ones. */
+    habits(rates) { habits = Object.fromEntries(Object.entries(rates ?? {}).filter(([id, r]) => BEHAVIOURS[id] && r > 0)); },
+    get habitRates() { return { ...habits }; },
     /** Start a momentary behaviour from BEHAVIOURS. Returns false for an unknown id. */
     play(id) {
       const def = BEHAVIOURS[id];
@@ -250,6 +272,7 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     /** What was actually drawn since the signals or the turn last changed. */
     get measured() { return { seconds: f(seen.time), eye_contact: seen.time ? f(seen.contact / seen.time) : null }; },
   };
+  return api;
 }
 
 // The drawn figure: head and shoulders in SVG.
