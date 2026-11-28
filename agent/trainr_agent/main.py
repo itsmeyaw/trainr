@@ -7,6 +7,7 @@ Simli avatar when the case names a face. Every turn is posted to the API so the 
 For speed (docs/research/11-voice-latency.md) the reply starts when the student stops speaking, on the words heard so
 far, and before the controller's labels for them arrive; it is released only if the final words and labels give the
 same plan, so a locked fact still never reaches the reply model early. Some replies open with a cached breath or sigh.
+With PATIENT_PREGEN=1 a reply made in advance for exactly the final plan is spoken instead (trainr_agent/pregen.py).
 
 Run: python -m livekit.agents start trainr_agent/main.py
 """
@@ -37,7 +38,7 @@ from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, silero, simli
 from openai import AsyncOpenAI, DefaultAsyncHttpx2Client
 
-from trainr_agent import controller, voice
+from trainr_agent import controller, pregen, voice
 from trainr_agent.timing import Preflight, first_sound, words
 
 log = logging.getLogger("trainr.agent")
@@ -281,18 +282,25 @@ class Patient(Agent):
         trace = {"at": time.time(), "guess": "kept" if guess else "none"}  # how this reply was started (step 0)
         self.traces = [*self.traces[-9:], trace]
         try:
-            st, guidance, _ = await final
+            st, guidance, got = await final
             trace["plan"] = time.time()
             self.reply_tag = self.cue_tags.get(guidance.cue)  # read by tts_node at the reply's words (voice.py)
-            if early and (guess[1].text, controller.instructions(self.case, guess[0])) != (
-                    guidance.text, controller.instructions(self.case, st)):
+            prompt = controller.instructions(self.case, st)
+            made = (p := getattr(self, "_pregen", None)) and p.match(prompt, guidance.text, chat_ctx, got["labels"], text)
+            if made and early:  # made in advance for exactly this plan and history: no need for the one started now
+                await early.cancel()
+                early = None
+            if made:
+                trace["guess"] = "pregen"
+            elif early and (guess[1].text, controller.instructions(self.case, guess[0])) != (guidance.text, prompt):
                 await early.cancel()  # the final words or labels changed the plan: start again on it
                 early = None
                 trace["guess"] = "redone"
             if guidance.onset and (tag := ONSETS[guidance.onset]) in self.clips:
                 yield tag + " "
                 yield FlushSentinel()  # its own segment, so the clip plays at once (tts_node)
-            async for chunk in early or self._reply(chat_ctx, st, guidance, tools, model_settings):
+            async for chunk in _chunks(made.chunks) if made else early or self._reply(chat_ctx, st, guidance, tools,
+                                                                                     model_settings):
                 trace.setdefault("token", time.time())
                 yield chunk
         finally:
@@ -335,6 +343,11 @@ class Patient(Agent):
             self.replies += 1
             async for frame in Agent.default.tts_node(self, shaped, model_settings):
                 yield frame
+
+
+async def _chunks(chunks: list[str]):
+    for c in chunks:
+        yield c
 
 
 def _llm(session: AioSession) -> aws.LLM:
@@ -399,9 +412,10 @@ async def entrypoint(ctx: JobContext) -> None:
         t.add_done_callback(pending.discard)
 
     patient = Patient(case, post)
+    bedrock = _OneClient(REGION)
+    pg = pregen.of(patient, lambda: _llm(bedrock))  # None unless PATIENT_PREGEN=1
     voice_id = case["patient_agent"]["voice_id"]
     patient.voice_plan = voice.plan(case)
-    bedrock = _OneClient(REGION)
     tts = elevenlabs.TTS(voice_id=voice_id, model=TTS_MODEL, api_key=os.environ["ELEVENLABS_API_KEY"],
                          encoding="pcm_24000")  # MP3 decoding put ~60 ms before the first audible sound
     session = AgentSession(
@@ -477,11 +491,15 @@ async def entrypoint(ctx: JobContext) -> None:
                 m["reply"] = {"guess": tr["guess"], **{f"{k}_s": round(tr[k] - last_user_stop[0], 3)
                                                        for k in ("at", "plan", "token") if k in tr}}
         patient.last_patient = text
+        m["pregen"] = (pg.outcome or "miss") if pg else "off"
         # a reply cut off during its onset clip said nothing: kept for the record, but not as an Utterance
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": start if said else None,
                        "t_end": stop, "interrupted": bool(item.interrupted),
                        "cues": [guidance.cue] if guidance and guidance.cue else [],
                        "revealed": guidance.revealed if guidance else [], "metrics": m})
+        if pg:  # candidates for the next turn, made on this state and history
+            pg.outcome = None
+            pg.after_reply(patient.state, patient.chat_ctx, interrupted=bool(item.interrupted))
 
     @ctx.room.on("data_received")
     def _data(pkt: rtc.DataPacket) -> None:
