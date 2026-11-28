@@ -428,10 +428,10 @@ async def entrypoint(ctx: JobContext) -> None:
         # min_delay outlasts the pause between two sentences of one turn (0.46-0.56 s in the smoke test's voice): the
         # final now comes ~0.55 s after speech, so a shorter floor ended turns mid-way at the first full stop
         turn_handling={"turn_detection": inference.TurnDetector(version="v1", local_fallback=False),
-                       # interruption needs 3 transcribed words over 1 s: with echo cancellation off, room noise and
+                       # interruption needs 3 transcribed words over 1.5 s: with echo cancellation off, room noise and
                        # breathing cut the patient mid-reply, and adaptive detection falls back to plain VAD on error
                        "endpointing": {"min_delay": 0.7, "max_delay": 3.0},
-                       "interruption": {"mode": "adaptive", "min_duration": 1.0, "min_words": 3},
+                       "interruption": {"mode": "adaptive", "min_duration": 1.5, "min_words": 3},
                        "preemptive_generation": {"enabled": True, "max_retries": 5, "max_speech_duration": 30.0}},
         user_away_timeout=None,
     )
