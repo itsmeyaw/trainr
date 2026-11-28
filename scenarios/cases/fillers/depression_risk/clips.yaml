@@ -1,0 +1,26 @@
+# Sounds Jordan makes the moment a student's turn ends, before his reply (agent/trainr_agent/fillers.py; on with
+# PATIENT_FILLERS=1). The case says he "pauses before hard answers and sometimes sighs", so most clips come before a
+# hard question and none before identity checks or goodbyes. A case without a clips.yaml gets no sounds.
+#
+# Made with scripts/filler_clips.py: the case's voice, eleven_v4_turbo, the voice's default settings, take 1 (seed 1)
+# of each sound, trimmed. hmm and um sit at the level the live voice reaches the student (-16.4 dB RMS, measured);
+# breaths and sighs keep their level relative to the voice, so they stay quieter than speech. To swap a take, copy
+# another out/fillers/depression_risk/<id>-<take>.wav over the file.
+#
+# Per turn the first clip, in this order, whose `when` matches, that was not the last one played, and whose roll
+# under `p` succeeds is played; when no roll succeeds the turn gets no sound.
+#   hard: the student's turn asks about one of hard_topics (true) or none of them (false)
+#   after_disclosure: the patient's last reply revealed a red-flag fact or delivered a cue
+#   openness: [lowest, highest] patient openness (0 guarded … 3 open) before this turn
+voice_id: av1BMOR1GPgThz9p4fLo
+model: eleven_v4_turbo
+sample_rate: 24000
+hard_topics: [mood, self_worth_guilt, hopelessness_future, suicidal_thoughts, suicide_plan_intent_means,
+              past_self_harm_attempts, work_finances, interest_enjoyment, risk_vague]
+never_on: [identity_check, closing]
+clips:
+  - {id: exhale, file: exhale.wav, text: "[exhales]...", p: 0.5, when: {after_disclosure: true}}
+  - {id: sigh, file: sigh.wav, text: "[sighs]...", p: 0.45, when: {hard: true}}
+  - {id: breath_in, file: breath_in.wav, text: "[inhales]...", p: 0.4, when: {hard: true}}
+  - {id: hmm, file: hmm.wav, text: "Hmm.", p: 0.25, when: {hard: false, openness: [0, 1]}}
+  - {id: um, file: um.wav, text: "Um...", p: 0.2, when: {hard: false}}

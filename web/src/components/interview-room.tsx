@@ -17,6 +17,7 @@ import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { SAVE_LABEL, useAutosave } from "@/hooks/use-autosave";
 import { API, api, postRecording, type ClientLog, type SessionDetail } from "@/lib/api";
+import { createRecordingMix } from "@/lib/recording-mix";
 import { createUploader, type UploadState } from "@/lib/uploader";
 import { cn } from "@/lib/utils";
 
@@ -105,11 +106,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const now = () => (performance.now() - (t0 ?? 0)) / 1000; // seconds on the Recording's clock
     const ev = (type: string, data = {}) => log.events.push({ t: t0 === null ? null : now(), type, ...data });
 
-    const merger = ac.createChannelMerger(2);
-    const dest = ac.createMediaStreamDestination();
-    merger.connect(dest);
-    const tap = (track: MediaStreamTrack, ch: number) =>
-      ac.createMediaStreamSource(new MediaStream([track])).connect(merger, 0, ch);
+    const mix = createRecordingMix(ac);
 
     const room = new Room({
       adaptiveStream: false,
@@ -128,7 +125,6 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const players: HTMLMediaElement[] = [];
     let rec: MediaRecorder | null = null;
     let patient = false;
-    let tapped = false;
     let ending = false;
     let dead = false;
 
@@ -193,10 +189,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       if (track.kind === Track.Kind.Audio) {
         // Plays the Patient; Chrome also needs the element for WebAudio to receive remote audio.
         players.push(document.body.appendChild(track.attach()));
-        if (!tapped) {
-          tap(track.mediaStreamTrack, 1); // right channel = the Patient as heard
-          tapped = true;
-        }
+        mix.patient(track.mediaStreamTrack); // right channel = the Patient as heard: its voice and filler sounds
       } else if (track.kind === Track.Kind.Video) {
         setPatientVideo((v) => v ?? track); // the talking avatar
       }
@@ -242,7 +235,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const micTrack = mic.track.mediaStreamTrack;
     const camTrack = cam.track.mediaStreamTrack;
     setSelfVideo(cam.track);
-    tap(micTrack, 0); // left channel = the Student's microphone, raw
+    mix.student(micTrack); // left channel = the Student's microphone, raw
     log.mic_settings = micTrack.getSettings();
     log.camera_settings = camTrack.getSettings();
     log.audio_context = { sampleRate: ac.sampleRate, baseLatency: ac.baseLatency, outputLatency: ac.outputLatency };
@@ -253,7 +246,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       if (dead || ending) return;
     }
 
-    const stream = new MediaStream([camTrack, dest.stream.getAudioTracks()[0]]);
+    const stream = new MediaStream([camTrack, mix.stream.getAudioTracks()[0]]);
     const mime = MIMES.find((m) => MediaRecorder.isTypeSupported(m));
     const r = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2_500_000, audioBitsPerSecond: 256_000 });
     rec = r;

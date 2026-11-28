@@ -28,7 +28,7 @@ from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, silero, simli
 from openai import AsyncOpenAI
 
-from trainr_agent import controller
+from trainr_agent import controller, fillers
 
 log = logging.getLogger("trainr.agent")
 CASES = Path(__file__).resolve().parents[2] / "scenarios" / "cases"
@@ -50,6 +50,8 @@ server = AgentServer(setup_fnc=setup, num_idle_processes=1)  # each warm process
 
 
 class Patient(Agent):
+    sounds: fillers.Fillers | None = None  # a breath or "hmm" when a turn is confirmed (fillers.py), set by entrypoint
+
     def __init__(self, case: dict, post) -> None:
         self.case, self.post = case, post
         self.state = controller.State()
@@ -128,6 +130,8 @@ class Patient(Agent):
         if not self.begun.is_set():
             raise StopResponse()  # calibration is still running: the interview has not begun
         text = new_message.text_content or ""
+        if self.sounds:  # before the plan's wait: the sound fills the gap until the reply
+            self.sounds.turn_confirmed(self.case, self.state, self.committed, self.labels(text), text)
         st, guidance, got = await self.plan(text)
         self.state, self.committed, self.interrupted = st, (text, guidance, got), False
         self._plans.clear()
@@ -229,6 +233,7 @@ async def entrypoint(ctx: JobContext) -> None:
         t.add_done_callback(pending.discard)
 
     patient = Patient(case, post)
+    patient.sounds = sounds = fillers.load(meta["case_id"])
     voice = case["patient_agent"]["voice_id"]
     tts = elevenlabs.TTS(voice_id=voice, model=TTS_MODEL, api_key=os.environ["ELEVENLABS_API_KEY"])
     session = AgentSession(
@@ -239,7 +244,10 @@ async def entrypoint(ctx: JobContext) -> None:
         turn_handling={"turn_detection": inference.TurnDetector(version="v1"), "endpointing": {"min_delay": 0.4, "max_delay": 3.0},
                        "interruption": {"mode": "adaptive"}, "preemptive_generation": {"enabled": True}},
         user_away_timeout=None,
+        **({"tts_text_transforms": sounds.tts_text_transforms()} if sounds else {}),
     )
+    if sounds:
+        sounds.attach(session)
     last_user_stop: list[float | None] = [None]
     early = {"words": 0, "at": 0.0}
 
@@ -294,6 +302,8 @@ async def entrypoint(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(_close)
     await ctx.connect()
+    if sounds:
+        await sounds.start(ctx.room)
     tts.prewarm()
     warm = [asyncio.create_task(_warm_voice(http, voice)), asyncio.create_task(_warm_llm()), patient.labels("Hello.")]
     face = os.environ.get("SIMLI_FACE_ID") or case["patient_agent"].get("avatar_face_id")
