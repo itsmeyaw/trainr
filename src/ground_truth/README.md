@@ -9,9 +9,10 @@ engine only says what is true for the case and the scoring can check the student
 | File | Purpose |
 |---|---|
 | `icd10_rules.py` | ICD-10 rules as data + `evaluate()`. Encoded: F32/F33/F31.3–4, F10.1/F10.2, F41.0, F41.1, F43.1, F43.2, F20.0/F20.9. Each criterion has lay-language questions (with source) and jargon to avoid. |
-| `schema.py` | `Case` (case file), `DiagnosisForm` (what the student fills in after the interview), `ScoringTranscript` (test transcripts). JSON Schema: `scenarios/ground_truth/case.schema.json`. |
+| `schema.py` | `Case` (case file), `DiagnosisForm` (what the student fills in after the interview, laid out like a psychiatric admission note: history sections, psychopathological findings in the usual section order with leading syndrome, risk at the end, ICD-10-GM diagnoses with certainty G/V/A/Z, assessment, plan; plus the M3 report items of ÄApprO §30: prognosis, epicrisis), `ScoringTranscript` (test transcripts). JSON Schema: `scenarios/ground_truth/case.schema.json`. |
 | `validate.py` | Checks a case: schema, evidence, diagnosis = rules, AMDP, references, risk; warnings for gaps. Exit 1 on errors. |
-| `form_check.py` | Student's form vs ground truth: diagnosis, criteria, differentials, risk and **reasoning** (are the answers grounded in facts that came up in the conversation?). Weights are a proposal. |
+| `form_check.py` | Student's form vs ground truth: psychopathology (AMDP), diagnosis, criteria, differentials, risk (NVL levels), further diagnostics, treatment plan, and **reasoning** (are the answers grounded in facts that came up in the conversation?). Weights are a proposal. |
+| `guidelines.py` | Guideline ground truth for diagnostics, treatment and setting, from NVL Unipolare Depression 3.2 (recommendation numbers in `sources`). Depressive episodes only so far. |
 | `interview.py` | Must-cover items for every first interview + items derived from a rule. |
 | `amdp.py` | AMDP item names with our own definitions. |
 | `generate.py` | Generator: sample criteria → LLM writes the case → validate → retry (Bedrock). |

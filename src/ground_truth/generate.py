@@ -118,6 +118,13 @@ def _force_ground_truth(data: dict, s: Sample, case_id: str) -> dict:
     data["reviewed_by_mentor"] = False
     data["course"] = s.course.model_dump()
     data.setdefault("diagnosis", {})["icd10"] = s.code
+    from ground_truth.guidelines import management_for, suicidality_level
+
+    risk = data.get("risk") or {}
+    if risk.get("suicidal_ideation") in {"none", "passive", "active"}:
+        m = management_for(s.code, suicidality_level(risk["suicidal_ideation"], bool(risk.get("plan"))))
+        if m is not None:
+            data["management"] = m.model_dump()  # guideline ground truth comes from code, not from the LLM
     crit = data.get("criteria") or {}
     data["criteria"] = {cid: {"met": cid in s.met, "evidence": (crit.get(cid) or {}).get("evidence", [])}
                         for cid in s.rule.criterion_ids}

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" viewBox="0 0 240 240" role="img" aria-label="Vippy, the VIP mascot">
+  <path d="M40 110 Q40 40 120 40 Q200 40 200 110 Q200 175 125 178 L100 205 L104 176 Q40 170 40 110 Z" fill="#AFA9EC"/>
+  <path d="M60 95 Q66 62 100 54" stroke="#EEEDFE" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <ellipse cx="95" cy="105" rx="11" ry="13" fill="#26215C"/>
+  <ellipse cx="145" cy="105" rx="11" ry="13" fill="#26215C"/>
+  <circle cx="99" cy="100" r="4" fill="#fff"/>
+  <circle cx="149" cy="100" r="4" fill="#fff"/>
+  <ellipse cx="78" cy="128" rx="10" ry="6" fill="#ED93B1" opacity="0.7"/>
+  <ellipse cx="162" cy="128" rx="10" ry="6" fill="#ED93B1" opacity="0.7"/>
+  <path d="M108 128 Q120 140 132 128" stroke="#26215C" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <path d="M88 150 Q120 178 152 150" stroke="#534AB7" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <circle cx="120" cy="168" r="9" fill="#5DCAA5" stroke="#0F6E56" stroke-width="3"/>
+  <path d="M198 120 Q222 104 214 84" stroke="#AFA9EC" stroke-width="14" fill="none" stroke-linecap="round"/>
+</svg>

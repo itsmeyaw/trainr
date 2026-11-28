@@ -315,10 +315,21 @@ def test_sampler_leaves_unrelated_course_fields_neutral():
 # --- diagnosis form ----------------------------------------------------------------------------------
 
 
-def _form(**over):
-    base = {"icd10": "F32.1", "label": "x", "criteria_met": [k for k, v in CASE_001["criteria"].items() if v["met"]],
+def _form(icd10="F32.1", **over):
+    from ground_truth import amdp
+
+    findings = {k: v for k, v in CASE_001["amdp_findings"].items() if v != "absent"}
+    abnormal = {amdp.section_of(i) for i in findings}
+    base = {"diagnoses": [{"icd10": icd10, "certainty": "G"}],
+            "criteria_met": [k for k, v in CASE_001["criteria"].items() if v["met"]],
             "differentials_excluded": ["F43.2", "F31", "F33", "F10", "E03"],
-            "risk": {"suicidal_ideation": "passive", "plan": False, "safety_plan_agreed": True}, "next_step": "x"}
+            "risk": {"suicidality": "passive_death_wish", "plan": False, "credibly_distanced": True,
+                     "able_to_make_agreements": True, "safety_plan_agreed": True},
+            "psychopathology": {"findings": findings, "leading_syndrome": "depressive",
+                                "sections_normal": [s for s in amdp.SECTIONS if s not in abnormal and s != "substance"]},
+            "further_diagnostics": ["standardized_questionnaire", "medication_review"],
+            "treatment": ["psychoeducation", "psychotherapy", "emergency_plan", "intensified_contact"],
+            "setting": "outpatient", "shared_decision": True}
     return DiagnosisForm.model_validate({**base, **over})
 
 
@@ -361,3 +372,56 @@ def test_right_answer_without_asking_scores_lower_than_grounded_reasoning():
     assert guessed.diagnosis == "correct" and guessed.total <= grounded.total - 20
     assert "F32_add_self_harm" in guessed.criteria_guessed and "F31" in guessed.differentials_unasked
     assert any("never came up in the conversation" in f for f in guessed.feedback)
+
+
+# --- guidelines (NVL) -------------------------------------------------------------------------------
+
+from ground_truth.guidelines import management_for, suicidality_level
+
+
+def test_nvl_treatment_by_severity():
+    assert management_for("F32.0").treatment_one_of == ["low_intensity_intervention", "internet_based_intervention"]
+    assert "antidepressant" in management_for("F32.0").treatment_not_recommended  # NVL 5-4
+    assert set(management_for("F32.1").treatment_one_of) == {"psychotherapy", "antidepressant"}  # NVL 5-8
+    assert management_for("F32.2").treatment_one_of == ["combination_therapy"]  # NVL 5-13
+    assert management_for("F33.1") is not None and management_for("F31.3") is None and management_for("F41.0") is None
+
+
+def test_nvl_suicidality_levels_drive_setting():
+    assert suicidality_level("passive", False) == "passive_death_wish"
+    assert suicidality_level("active", True) == "plans_or_preparation"
+    m = management_for("F32.1", "passive_death_wish")
+    assert m.setting == "outpatient" and "emergency_plan" in m.treatment_required
+    m = management_for("F32.1", "plans_or_preparation")
+    assert m.setting == "inpatient" and "inpatient_admission" in m.treatment_required  # NVL 12-5
+
+
+def test_form_penalises_non_guideline_treatment_and_overdiagnostics():
+    case = Case.model_validate(CASE_001)
+    good = check_form(case, _form())
+    bad = check_form(case, _form(treatment=["benzodiazepine", "watchful_waiting"], further_diagnostics=["cranial_imaging"],
+                                 setting="inpatient", shared_decision=False))
+    assert good.points["treatment"] == 10 and bad.points["treatment"] == 0 and bad.points["diagnostics"] == 0
+    assert any("not indicated without red flags" in f for f in bad.feedback)
+
+
+def test_parts_without_ground_truth_are_left_out_and_total_is_scaled():
+    d = copy.deepcopy(CASE_001)
+    d["management"] = None
+    res = check_form(Case.model_validate(d), _form())
+    assert "treatment" not in res.points and res.total == 100
+
+
+def test_realistic_form_details():
+    case = Case.model_validate(CASE_001)
+    # a differential coded with certainty A (ausgeschlossen) counts as ruled out
+    a_coded = _form(differentials_excluded=[], diagnoses=[{"icd10": "F32.1", "certainty": "G"}, {"icd10": "F31", "certainty": "A"}])
+    assert "F31" not in " ".join(f for f in check_form(case, a_coded).feedback if f.startswith("Differential not ruled out"))
+    # the main diagnosis is the first G/V entry
+    assert a_coded.icd10 == "F32.1"
+    # marking a section unremarkable although it has findings is reported
+    from ground_truth import amdp
+    wrong = _form(psychopathology={"findings": {"depressed": "moderate"}, "sections_normal": ["danger"], "leading_syndrome": "depressive"})
+    fb = check_form(case, wrong).feedback
+    assert any("marked unremarkable" in f and "suicidal_tendencies" in f for f in fb)
+    assert any("leading syndrome" in f for f in check_form(case, _form(psychopathology={"findings": {}})).feedback)

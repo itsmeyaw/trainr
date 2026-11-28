@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trainr · Admission note</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* Same look as call.html: dark after Spline / Discord (Mobbin "Trainer"), light after the Uiverse switch */
+  :root {
+    --bg: #0f0f11; --panel: #18181b; --panel-2: #222227; --panel-3: #2a2a30; --line: #2b2b31;
+    --text: #ececf1; --muted: #8b8b96; --accent: #5b63f0; --accent-ink: #fff; --accent-text: #8f9bff; --accent-soft: rgba(109,123,255,.16);
+    --danger: #d0383d; --ok: #3dd68c; --warn: #f5a524; --card-shadow: none; --radius: 18px;
+    --mark: rgba(150,130,255,.45); --paper: #232329; --paper-line: #2f2f37; --paper-ink: #e6e6ee; --paper-margin: rgba(150,130,255,.35);
+  }
+  :root.light {
+    --bg: #e8e8e8; --panel: #f6f6f6; --panel-2: #ececec; --panel-3: #e2e2e2; --line: #dcdcdc;
+    --text: #26242e; --muted: #7a7882; --accent-soft: rgba(109,123,255,.14); --accent-text: #4f56d8;
+    --card-shadow: 0 4px 35px rgba(0,0,0,.08);
+    --mark: rgba(140,120,255,.28); --paper: #fff; --paper-line: #eceaf6; --paper-ink: #26242e; --paper-margin: rgba(140,120,255,.4);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.45 "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text); display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+    transition: background .4s, color .4s;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  /* top bar */
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 20px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 34px; height: 34px; flex: none; background: url("vippy-logo.svg") center / contain no-repeat; }
+  .brand b { font-weight: 600; }
+  .brand span { color: var(--muted); white-space: nowrap; }
+  .crumb { color: var(--muted); }
+  .page-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+  .top-right { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+  .saved { font-size: 12px; color: var(--muted); }
+  .primary {
+    background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 600;
+  }
+  .primary:hover { filter: brightness(1.1); }
+  .ghost {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px;
+  }
+  .ghost:hover { border-color: var(--muted); }
+
+  .switch { position: relative; }
+  .switch input { appearance: none; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 2; }
+  .switch label { display: flex; gap: 18px; padding: 7px 16px; border-radius: 50px; position: relative; background: rgba(127,127,127,.16); font-size: 12px; font-weight: 700; isolation: isolate; }
+  .switch label::before { content: ""; position: absolute; inset: 0; width: 50%; border-radius: inherit; z-index: -1; background: #fff; box-shadow: 0 2px 15px rgba(0,0,0,.15); transition: transform .3s cubic-bezier(.25,.46,.45,.94); }
+  .switch input:not(:checked) + label::before { transform: translateX(100%); background: #3a3842; }
+  .switch label span { color: var(--muted); transition: color .3s; }
+  .switch input:checked + label .l, .switch input:not(:checked) + label .d { color: var(--text); }
+  :root.light .switch input:checked + label .l { color: #26242e; }
+
+  /* layout: tab sidebar (Spline-style nav) + content card */
+  .wrap { display: grid; grid-template-columns: 1fr var(--nw, 330px); grid-template-rows: auto 1fr; gap: 14px; padding: 0 14px 14px; min-height: 0; transition: grid-template-columns .3s ease, gap .3s; }
+  .tabs { grid-column: 1; grid-row: 1; }
+  .content { grid-column: 1; grid-row: 2; }
+  .notes { grid-column: 2; grid-row: 1 / span 2; }
+  /* notes on the left: chosen with the ⇄ button or a long press on "Notes" */
+  .wrap.notes-left { grid-template-columns: var(--nw, 330px) 1fr; }
+  .wrap.notes-left .notes { grid-column: 1; }
+  .wrap.notes-left .tabs, .wrap.notes-left .content { grid-column: 2; }
+  .notes .head .acts { display: flex; gap: 2px; }
+  .x svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .x.swap:hover { color: var(--text); }
+  .wrap.no-notes { --nw: 0px; gap: 0 14px; }
+  .wrap.no-notes .notes { opacity: 0; pointer-events: none; }
+  .brand a { display: contents; color: inherit; text-decoration: none; }
+  .ghost.on { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* interview notes (read from call.html, same localStorage key) */
+  .notes { display: flex; flex-direction: column; overflow: hidden; min-width: 0; transition: opacity .2s; }
+  .notes .head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 10px; gap: 8px; }
+  .notes h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .paper { flex: 1; margin: 0 14px 14px; border-radius: 14px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 2px 12px rgba(0,0,0,.12); position: relative; overflow: auto; min-height: 0; transition: background .4s; }
+  .paper::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 1px; background: var(--paper-margin); }
+  #notes { min-height: 100%; padding: 4px 14px 14px 40px; font: 14px/26px "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif; white-space: pre-wrap; word-wrap: break-word;
+    background-image: linear-gradient(to bottom, transparent 25px, var(--paper-line) 25px); background-size: 100% 26px; }
+  #notes > div { border-radius: 6px; cursor: copy; }
+  #notes > div:hover { background: var(--accent-soft); }
+  #notes mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 1px 2px; }
+  #notes .stamp { color: var(--accent-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #notes .empty { color: var(--muted); cursor: default; }
+  #notes .empty:hover { background: none; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--card-shadow); min-height: 0; transition: background .4s, border-color .4s; }
+
+  .tabs { padding: 6px; display: flex; align-items: center; gap: 2px; overflow-x: auto; }
+  .tab {
+    display: flex; align-items: center; gap: 8px; flex: none; text-align: left; white-space: nowrap;
+    padding: 10px 12px; border-radius: 12px; border: 0; background: transparent; color: var(--muted);
+  }
+  .tab:hover { background: var(--panel-2); color: var(--text); }
+  .tab.active { background: var(--panel-3); color: var(--text); }
+  .tab .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--panel-2); border: 1px solid var(--line); flex: none; }
+  .tab.active .n { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+  .tab .t { flex: 1; }
+  .tab .t small { display: none; }
+  .tab .done { width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: none; }
+  .tab .done.part { background: var(--warn); }
+  .tab .done.full { background: var(--ok); }
+  .steps { display: flex; gap: 8px; }
+  .progress { padding: 0; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .bar { width: 110px; height: 6px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--bar-a, #4f8cff), var(--bar-b, #a26bff)); width: 0; transition: width .3s; }
+
+  .content { display: flex; flex-direction: column; overflow: hidden; }
+  .pane { flex: 1; overflow-y: auto; padding: 26px 30px 30px; display: none; }
+  .pane.active { display: block; }
+  .pane > h1 { margin: 0 0 2px; font-size: 22px; letter-spacing: -.01em; }
+  .pane > .sub { color: var(--muted); margin: 0 0 22px; }
+  .footer { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--line); }
+
+  /* blocks + fields */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .block { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .block h3 { margin: 0 0 4px; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .block h3 small { font-weight: 400; color: var(--muted); }
+  .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+  label.f { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 6px; font-weight: 600; }
+  label.f:first-child { margin-top: 0; }
+  textarea, input[type=text], input[type=number], select {
+    width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; outline: none;
+  }
+  textarea { resize: vertical; min-height: 74px; line-height: 1.5; }
+  textarea:focus, input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  /* segmented control */
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 999px; font-size: 12px; color: var(--muted); }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); }
+  .seg.sev button.on[data-v=mild] { background: #c7a43a; }
+  .seg.sev button.on[data-v=moderate] { background: #d9822b; }
+  .seg.sev button.on[data-v=severe] { background: var(--danger); }
+  .seg.tri button.on[data-v=met] { background: var(--ok); color: #0b2a1b; }
+  .seg.tri button.on[data-v=absent] { background: var(--panel-3); color: var(--text); }
+
+  /* toggle chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .chip:hover { color: var(--text); border-color: var(--muted); }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+
+  /* rows */
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row .lbl { min-width: 0; }
+  .row .lbl b { font-weight: 500; }
+  .row .lbl small { display: block; color: var(--muted); font-size: 12px; }
+
+  /* AMDP sections */
+  .sec { border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; background: var(--panel-2); overflow: hidden; }
+  .sec > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+  .sec > summary::-webkit-details-marker { display: none; }
+  .sec > summary .nm { flex: 1; font-weight: 600; }
+  .sec > summary .nm small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+  .sec > summary .count { font-size: 12px; color: var(--muted); }
+  .sec > summary .chev { transition: transform .2s; color: var(--muted); }
+  .sec[open] > summary .chev { transform: rotate(90deg); }
+  .sec .items { padding: 0 16px 8px; }
+  .sec.normal .items { opacity: .35; pointer-events: none; }
+  .pill-ok { font-size: 12px; border-radius: 999px; padding: 4px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--muted); }
+  .pill-ok.on { background: rgba(61,214,140,.15); border-color: var(--ok); color: var(--ok); }
+
+  /* diagnosis rows */
+  .dx { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .dx .main { font-size: 11px; font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: .05em; }
+  .x { border: 0; background: transparent; color: var(--muted); width: 30px; height: 30px; border-radius: 50%; }
+  .x:hover { background: var(--panel-3); color: var(--danger); }
+  .add { border: 1px dashed var(--line); background: transparent; color: var(--muted); border-radius: 10px; padding: 8px 12px; }
+  .add:hover { color: var(--text); border-color: var(--muted); }
+  .group-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 2px; font-weight: 700; }
+
+  .list-item { display: flex; gap: 8px; margin-bottom: 8px; }
+  .list-item input { flex: 1; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); transition: transform .3s;
+    background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.3); border-radius: 14px; padding: 12px 16px; max-width: 520px;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast code { background: var(--panel-2); padding: 1px 5px; border-radius: 5px; }
+  .toast ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+  svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- narrower screens: notes become a drawer, tabs a strip ---------- */
+  .top-right button { white-space: nowrap; }
+  @media (max-width: 1200px) {
+    .wrap { grid-template-columns: 1fr var(--nw, 290px); }
+    .wrap.notes-left { grid-template-columns: var(--nw, 290px) 1fr; }
+    .tab .done { display: none; }
+  }
+  @media (max-width: 760px) {
+    body { grid-template-rows: auto 1fr; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 14px; }
+    .crumb, .page-title, .saved { display: none; }
+    .top-right { gap: 6px; }
+    .top-right .switch { display: none; }
+    .top-right .ghost, .top-right .primary { padding: 7px 12px; }
+    .wrap, .wrap.no-notes { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .progress .bar { width: 60px; }
+    .tab { padding: 8px 12px; }
+    .pane { padding: 20px 18px 24px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .dx { grid-template-columns: 1fr auto; }
+    .dx select { grid-column: 1 / -1; }
+    .row { flex-wrap: wrap; }
+    .notes { position: fixed; z-index: 20; left: 14px; right: 14px; bottom: 14px; height: 70vh; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><a href="index.html" title="Home"><div class="logo"></div><b>trainr</b></a><span class="crumb">/</span><h1 class="page-title">Admission note</h1></div>
+  <div class="top-right">
+    <span class="saved" id="saved">Saved</span>
+    <div class="switch">
+      <input id="themeSwitch" type="checkbox" aria-label="Light mode">
+      <label for="themeSwitch"><span class="l">light</span><span class="d">dark</span></label>
+    </div>
+    <button class="ghost on" id="notesBtn" title="Show your interview notes">Notes</button>
+    <button class="ghost" id="exampleBtn" title="Fill in example answers for this case">Fill example</button>
+    <button class="primary" id="submitTop">Submit</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="card tabs" id="tabs"></nav>
+  <section class="card content">
+    <div id="panes" style="display:contents"></div>
+    <div class="footer">
+      <div class="progress">Completed <span id="pct"></span><div class="bar"><i id="barFill"></i></div></div>
+      <div class="steps"><button class="ghost" id="prev">← Back</button><button class="primary" id="next">Next →</button></div>
+    </div>
+  </section>
+  <aside class="card notes">
+    <div class="head"><h2>Interview notes</h2><div class="acts">
+      <button class="x swap" id="notesSwap" title="Move notes to the other side"><svg viewBox="0 0 24 24"><path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/></svg></button>
+      <button class="x" id="notesClose" title="Hide notes">✕</button></div></div>
+    <div class="paper"><div id="notes"></div></div>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="form_data.js"></script>
+<script src="form_example.js"></script>
+<script>
+const D = window.FORM_DATA;
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const human = (id) => id.replace(/^F\d+_/, "").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+const LABELS = {
+  suicidality: { none: "None", passive_death_wish: "Passive death wish", active_thoughts_no_plan: "Active thoughts, no plan", plans_or_preparation: "Plans or preparation", suicidal_act: "Suicidal act" },
+  certainty: { G: "G · confirmed", V: "V · suspected", A: "A · excluded", Z: "Z · status post" },
+  diagnostics: { standardized_questionnaire: "Questionnaire (e.g. PHQ-9)", tsh: "TSH", ecg: "ECG", eeg: "EEG", cranial_imaging: "Cranial imaging (CT/MRI)" },
+};
+const lab = (group, id) => LABELS[group]?.[id] ?? human(id);
+
+/* ---------------- state (shape = schema.DiagnosisForm) ---------------- */
+const KEY = "trainr-form-case_001";
+const blank = () => ({
+  referral_reason: "", history_present: "", psychiatric_history: "", somatic_history_medication: "",
+  substance_history: "", family_history: "", social_history: "",
+  psychopathology: { sections_normal: [], findings: {}, quotes: [""], leading_syndrome: null, insight: null, willing_for_treatment: null, text: "" },
+  risk: { suicidality: null, plan: null, credibly_distanced: null, able_to_make_agreements: null, protective_factors: [""], harm_to_others: null, safety_plan_agreed: false },
+  psychometrics: [{ name: "PHQ-9", score: "" }],
+  diagnoses: [{ icd10: "", certainty: "G" }],
+  criteria: {},  // id -> "met" | "absent"
+  course: { duration_weeks: "", past_depressive_episodes: "", past_manic_or_hypomanic_episode: null, weeks_from_stressor_to_onset: "" },
+  differentials_excluded: [], other_differentials: [""], assessment: "",
+  further_diagnostics: [], treatment: [], setting: null, shared_decision: false, next_step: "", prognosis: "", epicrisis: "",
+});
+let S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}"));
+let saveT;
+function save() {
+  $("#saved").textContent = "Saving…"; clearTimeout(saveT);
+  saveT = setTimeout(() => { localStorage.setItem(KEY, JSON.stringify(S)); $("#saved").textContent = "Saved"; }, 300);
+  updateProgress();
+}
+const get = (path) => path.split(".").reduce((o, k) => o?.[k], S);
+const set = (path, v) => { const ks = path.split("."); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; save(); };
+
+/* ---------------- small builders ---------------- */
+const ta = (path, label, ph = "", rows = 3) =>
+  `<label class="f">${label}</label><textarea data-path="${path}" rows="${rows}" placeholder="${esc(ph)}">${esc(get(path))}</textarea>`;
+const seg = (path, opts, cls = "") =>
+  `<div class="seg ${cls}" data-seg="${path}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(get(path)) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
+const yn = (path) => seg(path, [["true", "Yes"], ["false", "No"], ["null", "Not assessed"]]);
+const chips = (path, ids, group) =>
+  `<div class="chips" data-chips="${path}">${ids.map((id) => `<button type="button" class="chip ${get(path).includes(id) ? "on" : ""}" data-v="${id}">${lab(group, id)}</button>`).join("")}</div>`;
+const list = (path, ph) => `<div data-list="${path}">${get(path).map((v, i) =>
+  `<div class="list-item"><input type="text" data-li="${i}" value="${esc(v)}" placeholder="${esc(ph)}"><button class="x" data-del="${i}" title="Remove">✕</button></div>`).join("")}
+  <button class="add" data-addto="${path}">+ Add</button></div>`;
+const row = (label, sub, control) => `<div class="row"><div class="lbl"><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</div>${control}</div>`;
+
+/* ---------------- tabs ---------------- */
+const TABS = [
+  { id: "history", name: "History", de: "Anamnese", render: () => `
+    <h1>History</h1><p class="sub">Anamnese, in the usual order of an admission note.</p>
+    <div class="block">${ta("referral_reason", "Reason for referral", "Who referred, why now?", 2)}</div>
+    <div class="block">${ta("history_present", "Current illness", "Symptoms, onset, course, triggers…", 5)}</div>
+    <div class="grid2">
+      <div class="block">${ta("psychiatric_history", "Psychiatric history", "Earlier episodes, treatment, hypomania?")}</div>
+      <div class="block">${ta("somatic_history_medication", "Physical health & medication", "Illnesses, tests, current medication")}</div>
+      <div class="block">${ta("substance_history", "Alcohol & drugs", "Amount, frequency, nicotine, drugs")}</div>
+      <div class="block">${ta("family_history", "Family history", "Mental illness or suicide in the family")}</div>
+    </div>
+    <div class="block">${ta("social_history", "Social history", "Living situation, work, relationships, finances, biography")}</div>`,
+    filled: () => ["referral_reason", "history_present", "psychiatric_history", "somatic_history_medication", "substance_history", "family_history", "social_history"].map((k) => !!S[k].trim()) },
+
+  { id: "mse", name: "Mental status", de: "Psychopathologischer Befund", render: () => `
+    <h1>Mental status</h1><p class="sub">Psychopathologischer Befund (AMDP). Mark a section as unremarkable, or rate the findings.</p>
+    ${D.amdp_sections.map((s) => {
+      const items = D.amdp_items.filter((i) => i.section === s.key);
+      const normal = S.psychopathology.sections_normal.includes(s.key);
+      const n = items.filter((i) => S.psychopathology.findings[i.id]).length;
+      return `<details class="sec ${normal ? "normal" : ""}" data-sec="${s.key}">
+        <summary><svg class="i chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
+          <span class="nm">${s.en}<small>${s.de}</small></span>
+          <span class="count">${n ? `${n} finding${n > 1 ? "s" : ""}` : ""}</span>
+          <button type="button" class="pill-ok ${normal ? "on" : ""}" data-normal="${s.key}">Unremarkable</button>
+        </summary>
+        <div class="items">${items.map((i) => row(human(i.id), i.definition,
+          `<div class="seg sev" data-find="${i.id}">${["absent", "mild", "moderate", "severe"].map((v) =>
+            `<button type="button" data-v="${v}" class="${(S.psychopathology.findings[i.id] || "absent") === v ? "on" : ""}">${v === "absent" ? "–" : v}</button>`).join("")}</div>`)).join("")}</div>
+      </details>`;
+    }).join("")}
+    <div class="grid2" style="margin-top:14px">
+      <div class="block">
+        <label class="f">Leading syndrome</label>
+        <select data-path="psychopathology.leading_syndrome"><option value="">Choose…</option>${D.syndromes.map((s) => `<option value="${s}" ${S.psychopathology.leading_syndrome === s ? "selected" : ""}>${human(s)}</option>`).join("")}</select>
+        <label class="f">Insight into illness</label>${yn("psychopathology.insight")}
+        <label class="f">Willing to be treated</label>${yn("psychopathology.willing_for_treatment")}
+      </div>
+      <div class="block"><label class="f">Patient quotes</label><p class="hint">Short quotes that show the key findings.</p>${list("psychopathology.quotes", "“…”")}</div>
+    </div>
+    <div class="block">${ta("psychopathology.text", "Findings as prose", "Awake, fully oriented. Contact…", 6)}</div>`,
+    filled: () => [S.psychopathology.sections_normal.length + Object.keys(S.psychopathology.findings).length >= D.amdp_sections.length - 1, !!S.psychopathology.leading_syndrome, !!S.psychopathology.text.trim()] },
+
+  { id: "risk", name: "Risk", de: "Selbst- / Fremdgefährdung", render: () => `
+    <h1>Risk</h1><p class="sub">Danger to self and others (NVL Tabelle 41).</p>
+    <div class="block"><h3>Suicidality</h3><p class="hint">Highest level the patient described.</p>
+      ${seg("risk.suicidality", [...D.suicidality.map((s) => [s, lab("suicidality", s)]), ["not_assessed", "Not assessed"]])}</div>
+    <div class="block">
+      ${row("Concrete plan", "Method, time, preparations", yn("risk.plan"))}
+      ${row("Credibly distanced", "„glaubhaft distanziert“", yn("risk.credibly_distanced"))}
+      ${row("Able to make agreements", "Absprachefähig", yn("risk.able_to_make_agreements"))}
+      ${row("Danger to others", "", yn("risk.harm_to_others"))}
+      ${row("Safety plan agreed", "Notfallplan with the patient (NVL 12-10)", seg("risk.safety_plan_agreed", [["true", "Yes"], ["false", "No"]]))}
+    </div>
+    <div class="block"><h3>Protective factors</h3><p class="hint">What keeps the patient going.</p>${list("risk.protective_factors", "e.g. family, pet, plans")}</div>`,
+    filled: () => [!!S.risk.suicidality, S.risk.plan !== null, S.risk.credibly_distanced !== null, S.risk.able_to_make_agreements !== null, S.risk.protective_factors.some((p) => p.trim())] },
+
+  { id: "dx", name: "Diagnosis", de: "Diagnosen & Kriterien", render: () => {
+    const main = S.diagnoses.find((d) => ["G", "V"].includes(d.certainty) && d.icd10) || S.diagnoses[0];
+    const opt = D.codes.find((o) => o.code === main?.icd10);
+    const groups = opt ? [...new Set(opt.criteria.map((c) => c.group))] : [];
+    return `
+    <h1>Diagnosis</h1><p class="sub">ICD-10-GM with certainty. The first G or V entry is the main diagnosis.</p>
+    <div class="block"><h3>Diagnoses</h3>
+      ${S.diagnoses.map((d, i) => `<div class="dx">
+        <select data-dx="${i}"><option value="">Choose a code…</option>${D.codes.map((o) => `<option value="${o.code}" ${d.icd10 === o.code ? "selected" : ""}>${o.code} · ${esc(o.label)}</option>`).join("")}</select>
+        <div class="seg" data-cert="${i}">${D.certainty.map((c) => `<button type="button" data-v="${c}" class="${d.certainty === c ? "on" : ""}" title="${lab("certainty", c)}">${c}</button>`).join("")}</div>
+        <button class="x" data-dxdel="${i}" title="Remove" ${S.diagnoses.length < 2 ? "disabled" : ""}>✕</button>
+      </div>`).join("")}
+      <button class="add" id="dxAdd">+ Add diagnosis</button>
+    </div>
+    <div class="block"><h3>Criteria <small>${opt ? `for ${opt.code}` : "choose a main diagnosis first"}</small></h3>
+      ${groups.map((g) => `<div class="group-title">${human(g)}</div>` + opt.criteria.filter((c) => c.group === g).map((c) =>
+        row(c.label, "", `<div class="seg tri" data-crit="${c.id}">${[["met", "Present"], ["absent", "Absent"], ["", "Not asked"]].map(([v, l]) =>
+          `<button type="button" data-v="${v}" class="${(S.criteria[c.id] || "") === v ? "on" : ""}">${l}</button>`).join("")}</div>`)).join("")).join("")}
+    </div>
+    <div class="grid2">
+      <div class="block"><h3>Course</h3>
+        <label class="f">Duration of current episode (weeks)</label><input type="number" min="0" step="0.5" data-path="course.duration_weeks" value="${esc(S.course.duration_weeks)}">
+        <label class="f">Earlier depressive episodes</label><input type="number" min="0" data-path="course.past_depressive_episodes" value="${esc(S.course.past_depressive_episodes)}">
+        <label class="f">Weeks from stressor to onset</label><input type="number" min="0" step="0.5" data-path="course.weeks_from_stressor_to_onset" value="${esc(S.course.weeks_from_stressor_to_onset)}">
+        <label class="f">Ever (hypo)manic?</label>${yn("course.past_manic_or_hypomanic_episode")}
+      </div>
+      <div class="block"><h3>Questionnaires</h3><p class="hint">Psychometrie, if you used one.</p>
+        ${S.psychometrics.map((p, i) => `<div class="list-item"><input type="text" data-pm="${i}" data-k="name" value="${esc(p.name)}" placeholder="Name"><input type="number" style="max-width:90px" data-pm="${i}" data-k="score" value="${esc(p.score)}" placeholder="Score"><button class="x" data-pmdel="${i}">✕</button></div>`).join("")}
+        <button class="add" id="pmAdd">+ Add</button>
+      </div>
+    </div>`;
+  }, filled: () => [S.diagnoses.some((d) => d.icd10), Object.keys(S.criteria).length >= 3, S.course.duration_weeks !== ""] },
+
+  { id: "assess", name: "Assessment", de: "Beurteilung", render: () => `
+    <h1>Assessment</h1><p class="sub">From syndrome to diagnosis, and why not the alternatives.</p>
+    <div class="block"><h3>Differentials ruled out</h3><p class="hint">Tick what you actively excluded in the interview.</p>
+      <div class="chips" data-chips="differentials_excluded">${D.differentials.map((c) => `<button type="button" class="chip ${S.differentials_excluded.includes(c) ? "on" : ""}" data-v="${c}">${c} · ${esc(differentialLabel(c))}</button>`).join("")}</div>
+      <label class="f" style="margin-top:14px">Other codes ruled out</label><p class="hint">e.g. a physical cause, as ICD-10 code (E03, F06…)</p>
+      ${list("other_differentials", "ICD-10 code")}
+    </div>
+    <div class="block">${ta("assessment", "Summary assessment", "Leading syndrome, which criteria are met, why this diagnosis…", 8)}</div>`,
+    filled: () => [S.differentials_excluded.length > 0 || S.other_differentials.some((c) => c.trim()), !!S.assessment.trim()] },
+
+  { id: "plan", name: "Plan", de: "Procedere & Epikrise", render: () => `
+    <h1>Plan</h1><p class="sub">Further diagnostics, treatment and what you agreed with the patient.</p>
+    <div class="block"><h3>Further diagnostics</h3>${chips("further_diagnostics", D.diagnostics, "diagnostics")}</div>
+    <div class="block"><h3>Treatment</h3>${chips("treatment", D.treatments, "treatments")}</div>
+    <div class="block">
+      ${row("Setting", "", seg("setting", D.settings.map((s) => [s, human(s)])))}
+      ${row("Shared decision", "Options explained and decided together", seg("shared_decision", [["true", "Yes"], ["false", "No"]]))}
+    </div>
+    <div class="block">${ta("next_step", "Next step", "What happens now, follow-up", 2)}</div>
+    <div class="grid2">
+      <div class="block">${ta("prognosis", "Prognosis", "", 4)}</div>
+      <div class="block">${ta("epicrisis", "Epicrisis", "Short summary like in a discharge letter", 4)}</div>
+    </div>`,
+    filled: () => [S.further_diagnostics.length > 0, S.treatment.length > 0, !!S.setting, !!S.next_step.trim()] },
+];
+function differentialLabel(c) {
+  const hit = D.codes.find((o) => o.code.startsWith(c));
+  return ({ F10: "Alcohol use", F20: "Schizophrenia", F31: "Bipolar disorder", F32: "Depressive episode", F33: "Recurrent depression", F41: "Anxiety disorder", F43: "Stress / adjustment" })[c] || hit?.label || "";
+}
+
+let current = 0;
+function renderTabs() {
+  $("#tabs").innerHTML = TABS.map((t, i) => {
+    const f = t.filled(), k = f.filter(Boolean).length;
+    return `<button class="tab ${i === current ? "active" : ""}" data-tab="${i}" title="${t.de}"><span class="n">${i + 1}</span>
+      <span class="t">${t.name}<small>${t.de}</small></span><span class="done ${k === f.length ? "full" : k ? "part" : ""}"></span></button>`;
+  }).join("");
+  updateProgress();
+}
+function updateProgress() {
+  const all = TABS.flatMap((t) => t.filled());
+  const pct = Math.round(100 * all.filter(Boolean).length / all.length);
+  if ($("#pct")) { $("#pct").textContent = `${pct}%`; $("#barFill").style.width = `${pct}%`; }
+  document.querySelectorAll(".tab").forEach((el, i) => {
+    const f = TABS[i].filled(), k = f.filter(Boolean).length;
+    el.querySelector(".done").className = `done ${k === f.length ? "full" : k ? "part" : ""}`;
+  });
+}
+function renderPane() {
+  const open = [...document.querySelectorAll("details.sec[open]")].map((d) => d.dataset.sec);
+  const y = $(".pane")?.scrollTop || 0;
+  $("#panes").innerHTML = `<div class="pane active" id="pane">${TABS[current].render()}</div>`;
+  open.forEach((k) => $(`details[data-sec="${k}"]`)?.setAttribute("open", ""));
+  $(".pane").scrollTop = y;
+  $("#prev").hidden = !current;
+  $("#next").textContent = current === TABS.length - 1 ? "Submit" : "Next →";
+}
+function go(i) { current = i; renderTabs(); renderPane(); $(".pane").scrollTop = 0; }
+
+/* ---------------- events (delegated) ---------------- */
+const parse = (v) => v === "true" ? true : v === "false" ? false : v === "null" ? null : v;
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (el.dataset.path) set(el.dataset.path, el.value === "" && el.tagName === "SELECT" ? null : el.value);
+  else if (el.dataset.li !== undefined) { get(el.closest("[data-list]").dataset.list)[+el.dataset.li] = el.value; save(); }
+  else if (el.dataset.pm !== undefined) { S.psychometrics[+el.dataset.pm][el.dataset.k] = el.value; save(); }
+});
+document.addEventListener("change", (e) => {
+  const el = e.target;
+  if (el.dataset.dx !== undefined) { S.diagnoses[+el.dataset.dx].icd10 = el.value; save(); renderPane(); }
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const p = b.parentElement;
+  if (b.dataset.tab) return go(+b.dataset.tab);
+  if (b.dataset.normal) {
+    e.preventDefault();
+    const arr = S.psychopathology.sections_normal, k = b.dataset.normal;
+    arr.includes(k) ? arr.splice(arr.indexOf(k), 1) : arr.push(k);
+    save(); return renderPane();
+  }
+  if (p.dataset.seg) { set(p.dataset.seg, parse(b.dataset.v)); return renderPane(); }
+  if (p.dataset.find) {
+    const f = S.psychopathology.findings;
+    b.dataset.v === "absent" ? delete f[p.dataset.find] : f[p.dataset.find] = b.dataset.v;
+    save(); return renderPane();
+  }
+  if (p.dataset.crit) { b.dataset.v ? S.criteria[p.dataset.crit] = b.dataset.v : delete S.criteria[p.dataset.crit]; save(); return renderPane(); }
+  if (p.dataset.cert) { S.diagnoses[+p.dataset.cert].certainty = b.dataset.v; save(); return renderPane(); }
+  if (p.dataset.chips) { const a = get(p.dataset.chips), v = b.dataset.v; a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); save(); return b.classList.toggle("on"); }
+  if (b.dataset.addto) { get(b.dataset.addto).push(""); save(); return renderPane(); }
+  if (b.dataset.del) { const a = get(b.closest("[data-list]").dataset.list); a.splice(+b.dataset.del, 1); if (!a.length) a.push(""); save(); return renderPane(); }
+  if (b.id === "dxAdd") { S.diagnoses.push({ icd10: "", certainty: "V" }); save(); return renderPane(); }
+  if (b.dataset.dxdel) { S.diagnoses.splice(+b.dataset.dxdel, 1); save(); return renderPane(); }
+  if (b.id === "pmAdd") { S.psychometrics.push({ name: "", score: "" }); save(); return renderPane(); }
+  if (b.dataset.pmdel) { S.psychometrics.splice(+b.dataset.pmdel, 1); save(); return renderPane(); }
+});
+$("#prev").onclick = () => current && go(current - 1);
+$("#next").onclick = () => current < TABS.length - 1 ? go(current + 1) : submit();
+$("#submitTop").onclick = submit;
+$("#exampleBtn").onclick = () => {
+  const empty = JSON.stringify(S) === JSON.stringify(blank());
+  if (!empty && !confirm("Replace your answers with the example?")) return;
+  S = Object.assign(blank(), structuredClone(window.FORM_EXAMPLE));
+  save(); renderTabs(); renderPane();
+};
+
+/* ---------------- submit: build schema.DiagnosisForm JSON ---------------- */
+const num = (v) => v === "" || v == null ? null : Number(v);
+function toDiagnosisForm() {
+  const crit = Object.entries(S.criteria);
+  const course = S.course.duration_weeks === "" ? null : {
+    duration_weeks: num(S.course.duration_weeks),
+    past_depressive_episodes: num(S.course.past_depressive_episodes) ?? 0,
+    past_manic_or_hypomanic_episode: S.course.past_manic_or_hypomanic_episode === true,
+    weeks_from_stressor_to_onset: num(S.course.weeks_from_stressor_to_onset),
+  };
+  return {
+    referral_reason: S.referral_reason, history_present: S.history_present, psychiatric_history: S.psychiatric_history,
+    somatic_history_medication: S.somatic_history_medication, substance_history: S.substance_history,
+    family_history: S.family_history, social_history: S.social_history,
+    psychopathology: { ...S.psychopathology, quotes: S.psychopathology.quotes.filter((q) => q.trim()) },
+    risk: { ...S.risk, protective_factors: S.risk.protective_factors.filter((p) => p.trim()) },
+    psychometrics: Object.fromEntries(S.psychometrics.filter((p) => p.name && p.score !== "").map((p) => [p.name, Number(p.score)])),
+    diagnoses: S.diagnoses.filter((d) => d.icd10).map((d) => ({ icd10: d.icd10, certainty: d.certainty, label: D.code_labels[d.icd10] || "" })),
+    criteria_met: crit.filter(([, v]) => v === "met").map(([k]) => k),
+    criteria_absent: crit.filter(([, v]) => v === "absent").map(([k]) => k),
+    course,
+    differentials_excluded: [...S.differentials_excluded, ...S.other_differentials.map((c) => c.trim().toUpperCase()).filter(Boolean)], assessment: S.assessment,
+    further_diagnostics: S.further_diagnostics, treatment: S.treatment, setting: S.setting,
+    shared_decision: S.shared_decision, next_step: S.next_step, prognosis: S.prognosis, epicrisis: S.epicrisis,
+  };
+}
+async function submit() {
+  const missing = [];
+  if (!S.diagnoses.some((d) => d.icd10)) missing.push("Diagnosis: at least one ICD-10 code");
+  if (!S.risk.suicidality) missing.push("Risk: suicidality (or “Not assessed”)");
+  if (missing.length) return toast(`<b>Still missing</b><ul>${missing.map((m) => `<li>${m}</li>`).join("")}</ul>`);
+  const form = toDiagnosisForm();
+  localStorage.setItem("trainr-submitted-case_001", JSON.stringify(form));
+  try {
+    const res = await fetch("/api/score?case=case_001", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
+    const data = await res.json();
+    if (!res.ok) return toast(`<b>Could not score the form</b><div class="hint" style="margin:4px 0 0">${esc(data.error || res.status)}</div>`);
+    localStorage.setItem("trainr-review-case_001", JSON.stringify(data));
+    location.href = "review.html";
+  } catch {
+    // no scoring server: the note is saved, the review page scores it as soon as the server runs
+    localStorage.removeItem("trainr-review-case_001");
+    location.href = "review.html";
+  }
+}
+function toast(html) {
+  const t = $("#toast"); t.innerHTML = html; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 5000);
+}
+
+/* ---------------- theme (shared with call.html) ---------------- */
+const sw = $("#themeSwitch");
+const applyTheme = (light) => { document.documentElement.classList.toggle("light", light); localStorage.setItem("trainr-theme", light ? "light" : "dark"); };
+sw.checked = localStorage.getItem("trainr-theme") === "light"; applyTheme(sw.checked);
+sw.onchange = () => applyTheme(sw.checked);
+
+/* ---------------- interview notes (written in call.html) ---------------- */
+const notesEl = $("#notes");
+function loadNotes() {
+  const html = localStorage.getItem("trainr-notes-case_001") || "";
+  const tmp = document.createElement("div"); tmp.innerHTML = html;
+  // the call notes are contenteditable: text before the first <div> is a bare line, wrap it too
+  const lines = []; let loose = document.createElement("div");
+  [...tmp.childNodes].forEach((n) => {
+    if (n.nodeName === "DIV") { if (loose.textContent.trim()) lines.push(loose); loose = document.createElement("div"); lines.push(n); }
+    else loose.appendChild(n);
+  });
+  if (loose.textContent.trim()) lines.push(loose);
+  notesEl.replaceChildren(...lines.filter((l) => l.textContent.trim()));
+}
+loadNotes();
+addEventListener("storage", (e) => e.key === "trainr-notes-case_001" && loadNotes());
+let lastField = null;
+document.addEventListener("focusin", (e) => { if (e.target.matches("textarea, input[type=text]")) lastField = e.target; });
+notesEl.addEventListener("click", (e) => {
+  const line = e.target.closest("#notes > div"); if (!line || line.classList.contains("empty")) return;
+  if (!lastField || !document.contains(lastField)) return toast("Click into a text field first, then on a note line.");
+  const text = line.textContent.replace(/^\[\d+:\d{2}(:\d{2})?\]\s*/, "").replace(/\u00a0/g, " ").trim();
+  const v = lastField.value, a = lastField.selectionStart ?? v.length, b = lastField.selectionEnd ?? v.length;
+  const pre = v.slice(0, a), glue = pre && !/\s$/.test(pre) ? (lastField.tagName === "TEXTAREA" ? "\n" : " ") : "";
+  lastField.value = pre + glue + text + v.slice(b);
+  lastField.focus(); lastField.selectionStart = lastField.selectionEnd = (pre + glue + text).length;
+  lastField.dispatchEvent(new Event("input", { bubbles: true }));
+});
+const showNotes = (on) => {
+  document.querySelector(".wrap").classList.toggle("no-notes", !on);
+  $("#notesBtn").classList.toggle("on", on);
+};
+// open whenever you arrive; only on phones it is a sheet over the form, so it starts closed there
+showNotes(!matchMedia("(max-width: 760px)").matches);
+/* which side the notes sit on: ⇄ button in the panel, or press and hold "Notes" */
+const setSide = (left) => {
+  document.querySelector(".wrap").classList.toggle("notes-left", left);
+  localStorage.setItem("trainr-notes-side", left ? "left" : "right");
+};
+setSide(localStorage.getItem("trainr-notes-side") === "left");
+const swapSide = () => { setSide(!document.querySelector(".wrap").classList.contains("notes-left")); showNotes(true); };
+$("#notesSwap").onclick = swapSide;
+let holdT = 0, held = false;
+$("#notesBtn").addEventListener("pointerdown", () => { held = false; holdT = setTimeout(() => { held = true; swapSide(); }, 550); });
+["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("#notesBtn").addEventListener(ev, () => clearTimeout(holdT)));
+$("#notesBtn").title = "Show your interview notes · hold to move them to the other side";
+$("#notesBtn").onclick = () => { if (held) { held = false; return; } showNotes(document.querySelector(".wrap").classList.contains("no-notes")); };
+$("#notesClose").onclick = () => showNotes(false);
+
+go(Math.max(0, TABS.findIndex((t) => `#${t.id}` === location.hash)));
+</script>
+</body>
+</html>

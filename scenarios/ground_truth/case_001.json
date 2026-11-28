@@ -814,5 +814,56 @@
     "sertraline",
     "redundancy",
     "insomnia"
-  ]
+  ],
+  "management": {
+    "diagnostics_recommended": [
+      "standardized_questionnaire",
+      "medication_review"
+    ],
+    "diagnostics_optional": [
+      "collateral_history",
+      "physical_exam",
+      "blood_count",
+      "tsh",
+      "ecg"
+    ],
+    "diagnostics_not_indicated": [
+      "cranial_imaging",
+      "eeg"
+    ],
+    "treatment_required": [
+      "psychoeducation",
+      "emergency_plan",
+      "intensified_contact"
+    ],
+    "treatment_one_of": [
+      "psychotherapy",
+      "antidepressant"
+    ],
+    "treatment_optional": [
+      "internet_based_intervention",
+      "combination_therapy",
+      "involve_relatives",
+      "alcohol_counselling"
+    ],
+    "treatment_not_recommended": [
+      "benzodiazepine",
+      "watchful_waiting",
+      "inpatient_admission"
+    ],
+    "setting": "outpatient",
+    "shared_decision_required": true,
+    "prognosis_points": [
+      "Depression usually responds to treatment; most episodes remit",
+      "Treatment takes weeks to work (latency); response is reviewed after 3-4 weeks (NVL 4-5)",
+      "Risk of recurrence; earlier treatment and adherence improve the outlook",
+      "Stopping the drinking-to-sleep pattern helps sleep and mood"
+    ],
+    "sources": [
+      "NVL Unipolare Depression 3.2 (2022): 2-5, 2-7, 2-11, 2-13, 3-6",
+      "NVL Unipolare Depression 3.2 (2022): 5-8, 5-10, 5-11",
+      "NVL Unipolare Depression 3.2 (2022): 12-1, 12-3, 12-10"
+    ]
+  },
+  "leading_syndrome": "depressive"
 }

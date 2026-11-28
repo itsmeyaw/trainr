@@ -86,6 +86,16 @@ def render(case: Case) -> str:
     out += [f"  - {k}" for k in e.key_points]
     out += [f"- **Next step:** {e.next_step}", f"- **Accepts when:** {'; '.join(e.acceptance_signals) or '-'}",
             f"- **Rejects:** {'; '.join(e.rejection_triggers) or '-'}"]
+    m = case.management
+    if m is not None:
+        out += ["", "## Guideline plan (what a good form contains)",
+                f"- **Diagnostics recommended:** {', '.join(m.diagnostics_recommended) or '-'}; optional: "
+                f"{', '.join(m.diagnostics_optional) or '-'}; not indicated: {', '.join(m.diagnostics_not_indicated) or '-'}",
+                f"- **Treatment required:** {', '.join(m.treatment_required) or '-'}; one of: {', '.join(m.treatment_one_of) or '-'}",
+                f"- **Optional:** {', '.join(m.treatment_optional) or '-'}; not recommended: {', '.join(m.treatment_not_recommended) or '-'}",
+                f"- **Setting:** {m.setting}; shared decision required: {m.shared_decision_required}",
+                f"- **Prognosis:** {'; '.join(m.prognosis_points)}",
+                f"- **Sources:** {'; '.join(m.sources)}"]
     return "\n".join(out) + "\n"
 
 

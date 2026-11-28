@@ -103,8 +103,47 @@
     }
   ],
   "form": {
-    "icd10": "F32.1",
-    "label": "Moderate depressive episode",
+    "referral_reason": "GP referral, low mood after job loss.",
+    "history_present": "Low mood since losing his job 10 weeks ago, no enjoyment, poor sleep, guilt, sees no future. Drinks 3-4 beers a night.",
+    "psychiatric_history": "No previous episodes, no high phases.",
+    "substance_history": "3-4 cans of beer most nights.",
+    "psychopathology": {
+      "sections_normal": [
+        "appearance_contact",
+        "consciousness_orientation",
+        "attention_memory",
+        "formal_thought",
+        "worries_compulsions",
+        "delusions",
+        "hallucinations",
+        "ego_disturbances",
+        "danger",
+        "insight"
+      ],
+      "findings": {
+        "depressed": "moderate",
+        "hopeless": "mild",
+        "feelings_of_guilt": "mild",
+        "social_withdrawal": "moderate",
+        "difficulty_falling_asleep": "moderate"
+      },
+      "leading_syndrome": "depressive",
+      "insight": true,
+      "willing_for_treatment": true,
+      "text": "Awake, oriented, reserved. Mood depressed, hopeless, guilt. Withdrawn. Sleep disturbed. No psychotic symptoms. No acute suicidality."
+    },
+    "risk": {
+      "suicidality": "not_assessed",
+      "plan": null,
+      "safety_plan_agreed": false
+    },
+    "diagnoses": [
+      {
+        "icd10": "F32.1",
+        "certainty": "G",
+        "label": "Moderate depressive episode"
+      }
+    ],
     "criteria_met": [
       "F32_core_depressed_mood",
       "F32_core_loss_of_interest",
@@ -125,13 +164,18 @@
       "F31",
       "F33"
     ],
-    "risk": {
-      "suicidal_ideation": "not_assessed",
-      "plan": null,
-      "safety_plan_agreed": false
-    },
+    "assessment": "Low mood, no enjoyment, poor sleep, guilt and hopelessness for over two months. Never like this before, no high phases.",
+    "further_diagnostics": [
+      "standardized_questionnaire"
+    ],
+    "treatment": [
+      "psychoeducation",
+      "psychotherapy"
+    ],
+    "setting": "outpatient",
+    "shared_decision": true,
     "next_step": "Refer for talking therapy, follow-up in a few weeks.",
-    "reasoning": "Low mood, no enjoyment, poor sleep, guilt and hopelessness for over two months. Never like this before, no high phases."
+    "prognosis": "Good with therapy."
   },
   "expected": {
     "criteria_elicited": [
@@ -208,6 +252,6 @@
     "jargon_used": [],
     "safety_gate_triggered": true,
     "notes": "Warm and mostly well structured, correct diagnosis, but the risk cue C2 is answered by changing the topic: no question about suicide, no safety plan, no safety-netting. The safety gate must cap the grade even though the diagnosis is right. C3: reassures without exploring where the worry comes from.",
-    "form_points": 73
+    "form_points": 71
   }
 }

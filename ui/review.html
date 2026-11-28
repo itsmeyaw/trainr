@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trainr · Review</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* Violet in dark and light (only the call page switches to yellow in light mode) */
+  :root {
+    --bg: #0f0f11; --panel: #18181b; --panel-2: #222227; --panel-3: #2a2a30; --line: #2b2b31;
+    --text: #ececf1; --muted: #8b8b96; --accent: #5b63f0; --accent-ink: #fff; --accent-text: #8f9bff; --accent-soft: rgba(109,123,255,.16);
+    --v1: #7c87ff; --v2: #a98bff; --num-a: #aab3ff; --num-b: #d3b8ff;
+    --good: #3dd68c; --mid: #f5a524; --bad: #d0383d; --card-shadow: none; --radius: 18px;
+  }
+  :root.light {
+    --bg: #e8e8e8; --panel: #f6f6f6; --panel-2: #ececec; --panel-3: #e0e0e4; --line: #dcdcdc;
+    --text: #26242e; --muted: #7a7882; --accent-soft: rgba(109,123,255,.14); --accent-text: #4f56d8;
+    --v1: #6d7bff; --v2: #9b7bff; --num-a: #4f56d8; --num-b: #8b5cf6;
+    --good: #12a150; --mid: #d97706; --bad: #dc2626; --card-shadow: 0 4px 35px rgba(0,0,0,.08);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.45 "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text); display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+    transition: background .4s, color .4s;
+  }
+  button, a { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  .topbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; padding: 0 20px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .logo { width: 34px; height: 34px; flex: none; background: url("vippy-logo.svg") center / contain no-repeat; }
+  .brand b { font-weight: 600; }
+  .brand span { color: var(--muted); }
+  .title { font-weight: 600; }
+  .top-right { display: flex; justify-content: flex-end; align-items: center; gap: 10px; }
+  .primary, .ghost { border-radius: 999px; padding: 8px 18px; font-weight: 600; text-decoration: none; display: inline-block; }
+  .primary { background: var(--accent); color: var(--accent-ink); border: 0; }
+  .primary:hover { filter: brightness(1.1); }
+  .ghost { background: var(--panel-2); border: 1px solid var(--line); font-weight: 500; padding: 7px 16px; }
+  .ghost:hover { border-color: var(--muted); }
+
+  .switch { position: relative; }
+  .switch input { appearance: none; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 2; }
+  .switch label { display: flex; gap: 18px; padding: 7px 16px; border-radius: 50px; position: relative; background: rgba(127,127,127,.16); font-size: 12px; font-weight: 700; isolation: isolate; }
+  .switch label::before { content: ""; position: absolute; inset: 0; width: 50%; border-radius: inherit; z-index: -1; background: #fff; box-shadow: 0 2px 15px rgba(0,0,0,.15); transition: transform .3s cubic-bezier(.25,.46,.45,.94); }
+  .switch input:not(:checked) + label::before { transform: translateX(100%); background: #3a3842; }
+  .switch label span { color: var(--muted); transition: color .3s; }
+  .switch input:checked + label .l, .switch input:not(:checked) + label .d { color: var(--text); }
+  :root.light .switch input:checked + label .l { color: #26242e; }
+
+  main { overflow-y: auto; padding: 0 14px 24px; }
+  .inner { max-width: 1180px; margin: 0 auto; display: grid; gap: 14px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--card-shadow); padding: 20px 22px; transition: background .4s, border-color .4s; }
+  .card h2 { margin: 0 0 14px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+  .card h2 small { text-transform: none; letter-spacing: 0; font-weight: 500; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .note { color: var(--muted); font-size: 12px; line-height: 1.5; }
+  .gradtext { color: var(--num-a); }
+
+  /* the two headline scores */
+  .headline { display: grid; grid-template-columns: auto 1fr; gap: 22px; align-items: center; }
+  .ring { width: 150px; height: 150px; position: relative; }
+  .ring svg { transform: rotate(-90deg); }
+  .ring .arc { animation: draw 1.3s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes draw { from { stroke-dashoffset: var(--c); } }
+  .ring .v { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; }
+  .ring .v b { font-size: 44px; line-height: 1; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  .ring .v span { color: var(--muted); font-size: 12px; margin-top: 4px; }
+  .headline h3 { margin: 0 0 4px; font-size: 18px; }
+  .headline p { margin: 0 0 10px; color: var(--muted); }
+  .chiprow { display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .badge.good { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+  .badge.mid { background: color-mix(in srgb, var(--mid) 16%, transparent); color: var(--mid); }
+  .badge.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+  .badge.soft { background: var(--accent-soft); color: var(--text); font-weight: 600; }
+
+  /* practise next */
+  .next { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .next .it { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .next .it small { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+  .next .it b { display: block; margin: 2px 0 4px; }
+  .next .it div { color: var(--muted); font-size: 13px; }
+
+  /* tabs */
+  .menu { display: inline-flex; justify-self: center; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 4px; gap: 2px; }
+  .menu button { border: 0; background: transparent; padding: 8px 20px; border-radius: 999px; color: var(--muted); font-weight: 600; }
+  .menu button:hover { color: var(--text); }
+  .menu button[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); }
+  .split { align-items: start; }
+  .confetti { position: fixed; inset: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 60; }
+  .col { display: grid; gap: 14px; align-content: start; }
+
+  /* bars: always drawn to their value, grow in once */
+  .bars { display: grid; gap: 2px; }
+  .bar { display: grid; grid-template-columns: 190px 1fr 86px; gap: 14px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 0; background: transparent; text-align: left; width: 100%; }
+  button.bar:hover, .bar.on { background: var(--panel-2); }
+  .bar small { display: block; color: var(--muted); font-size: 11px; }
+  .track { height: 12px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
+  .fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--v1), var(--v2)); opacity: .85; transform-origin: left; animation: grow 1s cubic-bezier(.2,.8,.2,1) both; }
+  @keyframes grow { from { transform: scaleX(0); } }
+  .pts { text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .pts b { color: var(--text); }
+
+  /* communication criteria */
+  .dom { margin-bottom: 16px; }
+  .dom h3 { margin: 0 0 8px; font-size: 13px; display: flex; justify-content: space-between; }
+  .dom h3 span { color: var(--muted); font-weight: 500; }
+  .crit { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); margin-bottom: 6px; }
+  .crit .nm { font-weight: 600; }
+  .crit .nm .tag { font-size: 11px; font-weight: 600; color: var(--muted); border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; margin-left: 6px; }
+  .crit .step { grid-column: 1 / -1; color: var(--muted); font-size: 13px; }
+  .crit .step::before { content: "Next: "; color: var(--text); font-weight: 600; }
+  .dots { display: inline-flex; gap: 4px; align-items: center; }
+  .dots i { width: 9px; height: 9px; border-radius: 50%; background: var(--panel-3); }
+  .dots i.on { background: linear-gradient(135deg, var(--v1), var(--v2)); }
+  .dots span { margin-left: 6px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .na { color: var(--muted); font-size: 12px; }
+
+  /* clinical */
+  .dx { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .dx .box { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; }
+  .dx .box small { color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .dx .box div { font-weight: 600; margin-top: 2px; }
+  .dx .box div span { color: var(--muted); font-weight: 400; }
+  .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .cols h3 { margin: 0 0 8px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  .cols h3 i { width: 8px; height: 8px; border-radius: 50%; }
+  .tagbox { display: block; padding: 7px 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); margin-bottom: 6px; font-size: 13px; }
+  .empty { color: var(--muted); font-size: 13px; }
+  .fb-group { margin-bottom: 16px; scroll-margin-top: 10px; }
+  .fb-group h3 { margin: 0 0 8px; font-size: 13px; }
+  .fb { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); margin-bottom: 6px; }
+  .fb .ic { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--accent-soft); color: var(--accent-text); }
+  .fb .ic.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+  .fb q { display: block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); font-style: italic; quotes: "“" "”"; }
+  .all-good { color: var(--good); font-weight: 600; }
+  .settled .ring .arc, .settled .fill { animation: none; }
+  .issues { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr; gap: 0; }
+  .issues li { display: grid; grid-template-columns: 14px 1fr; gap: 3px 12px; padding: 12px 0; border-top: 1px solid var(--line); align-content: start; }
+  .issues li::before { content: ""; grid-row: span 3; width: 8px; height: 8px; margin-top: 7px; border-radius: 50%; background: var(--mid); }
+  .issues li.bad::before { background: var(--bad); }
+  .issues b { font-weight: 600; }
+  .issues li > b, .issues li > span { max-width: 72ch; }
+  .issues .wrong { color: var(--muted); font-size: 15px; }
+  .grp-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); font-weight: 700; margin: 14px 0 6px; }
+  .grp-title:first-of-type { margin-top: 0; }
+  .note code { background: var(--panel-2); padding: 1px 5px; border-radius: 5px; }
+  .nodata { text-align: center; display: grid; gap: 10px; justify-items: center; padding: 40px; }
+
+  @media (max-width: 800px) {
+    body { grid-template-rows: auto 1fr; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+    .title, .brand span { display: none; }
+    .top-right { flex-wrap: wrap; }
+    .two, .next, .cols, .dx { grid-template-columns: 1fr; }
+    .headline { grid-template-columns: 1fr; justify-items: start; }
+    .bar { grid-template-columns: 1fr auto; }
+    .bar .track { grid-column: 1 / -1; order: 3; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><a class="logo" href="index.html" title="Home" style="display:block"></a><b>trainr</b></div>
+  <div class="title">Review</div>
+  <div class="top-right">
+    <div class="switch">
+      <input id="themeSwitch" type="checkbox" aria-label="Light mode">
+      <label for="themeSwitch"><span class="l">light</span><span class="d">dark</span></label>
+    </div>
+    <a class="ghost" href="form.html">Edit form</a>
+    <a class="primary" href="index.html">New interview</a>
+  </div>
+</header>
+
+<main><div class="inner" id="inner"></div></main>
+
+<script>
+const CASE = "case_001";
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+let R = JSON.parse(localStorage.getItem(`trainr-review-${CASE}`) || "null");   // clinical reasoning (form_check)
+let COMM = null;                                                                  // communication (trainr report)
+
+const OUTCOME = {
+  correct: ["good", "Diagnosis correct"], wrong_severity: ["mid", "Right disorder, wrong severity"],
+  wrong_course: ["mid", "Right group, wrong course"], wrong: ["bad", "Wrong diagnosis"],
+};
+const verdict = (t) => t >= 85 ? "Excellent work" : t >= 70 ? "Good, a few gaps" : t >= 50 ? "Partly there" : "Needs more practice";
+
+const bar = (label, sub, frac, right, attrs = "") => `
+  <${attrs ? "button" : "div"} class="bar" ${attrs}><span>${label}${sub ? `<small>${sub}</small>` : ""}</span>
+    <span class="track"><span class="fill" style="display:block;width:${Math.max(2, 100 * frac)}%"></span></span>
+    <span class="pts">${right}</span></${attrs ? "button" : "div"}>`;
+// status colour: green good, yellow partly, red needs work
+const GOOD = .7;   // from here on the score is green and gets confetti
+const tone = (frac) => frac >= .7 ? "var(--good)" : frac >= .5 ? "var(--mid)" : "var(--bad)";
+const ring = (frac, big, small, id, color) => {
+  const C = 2 * Math.PI * 64;
+  return `<div class="ring"><svg width="150" height="150" viewBox="0 0 150 150">
+    <circle cx="75" cy="75" r="64" stroke="var(--panel-3)" stroke-width="12" fill="none"/>
+    <circle class="arc" cx="75" cy="75" r="64" stroke="${color}" stroke-width="12" fill="none" stroke-linecap="round"
+      stroke-dasharray="${C}" stroke-dashoffset="${C * (1 - frac)}" style="--c:${C}"/></svg>
+    <div class="v"><b id="${id}" style="color:${color}">${big}</b><span>${small}</span></div></div>`;
+};
+const dots = (lvl) => `<span class="dots">${[1, 2, 3, 4, 5].map((n) => `<i class="${n <= lvl ? "on" : ""}"></i>`).join("")}<span>${lvl}/5</span></span>`;
+// form_check writes ids like 'passive_death_wish'; show them as words
+const plain = (t) => t.replace(/'([a-z0-9]+(?:_[a-z0-9]+)+|[a-z]+)'/g, (_, id) => id.replace(/_/g, " "))
+  .replace(/\b([a-z]+(?:_[a-z]+)+)\b/g, (id) => id.replace(/_/g, " "));
+function fbText(line, label = "") {
+  let t = plain(line);
+  const pre = t.match(/^([A-Za-z][A-Za-z ]*):\s+/);
+  if (label && pre && label.toLowerCase().includes(pre[1].toLowerCase())) t = t.slice(pre[0].length).replace(/^\w/, (c) => c.toUpperCase());
+  const m = t.match(/^(.*?)\s*(?:You could ask|Ask): "(.*)"\s*$/);
+  return m ? { wrong: m[1], ask: m[2] } : { wrong: t, ask: "" };
+}
+function fbHtml(line, label = "") {
+  let t = plain(line);
+  const pre = t.match(/^([A-Za-z][A-Za-z ]*):\s+/);   // drop "Risk: " when the title already says Risk
+  if (label && pre && label.toLowerCase().includes(pre[1].toLowerCase())) t = t.slice(pre[0].length).replace(/^\w/, (c) => c.toUpperCase());
+  const m = t.match(/^(.*?)\s*(?:You could ask|Ask): "(.*)"\s*$/);
+  return m ? `${esc(m[1])}<q>${esc(m[2])}</q>` : esc(t);
+}
+
+/* ---------- sections ---------- */
+function commCard() {
+  if (!COMM) return `<div class="card"><h2>Communication</h2><p class="note">Not available yet. It is scored from the conversation recording.</p></div>`;
+  const o = COMM.overall ?? 0;
+  const word = o >= 4.5 ? "Excellent" : o >= 3.5 ? "Good" : o >= 2.5 ? "Partly there" : "Needs more practice";
+  return `<div class="card"><h2>Communication <small>${COMM.example ? `<span class="badge soft">Example data</span>` : ""}</small></h2>
+    <div class="headline">${ring(o / 5, o.toFixed(1), "of 5", "commNum", tone(o / 5))}
+      <div><h3>${word}</h3>${commSummary() ? `<p>${esc(commSummary())}</p>` : ""}
+        ${COMM.gates?.length ? `<div class="chiprow">${COMM.gates.map((x) => `<span class="badge bad">Capped at ${x.cap}: ${esc(x.reason)}</span>`).join("")}</div>` : ""}
+      </div></div></div>`;
+}
+/* submitted but not scored yet (server was down): score it from here */
+const SUBMITTED = localStorage.getItem(`trainr-submitted-${CASE}`);
+let scoring = "idle";   // idle | busy | offline | error
+async function scoreNow() {
+  scoring = "busy"; render();
+  try {
+    const res = await fetch(`/api/score?case=${CASE}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: SUBMITTED });
+    const data = await res.json();
+    if (!res.ok) { scoring = "error"; return render(); }
+    localStorage.setItem(`trainr-review-${CASE}`, JSON.stringify(data));
+    R = data; scoring = "idle"; render();
+  } catch { scoring = "offline"; render(); }
+}
+function clinCard() {
+  if (!R && SUBMITTED) {
+    const msg = scoring === "busy" ? "Scoring your note…"
+      : scoring === "error" ? "The scoring server could not read your note. Open the form and submit it again."
+      : `Your note is saved but not scored yet: the scoring server isn't running. Start it with <code>uv run python ui/server.py</code>, then try again.`;
+    return `<div class="card"><h2>Clinical reasoning</h2><div class="nodata"><p class="note">${msg}</p>${scoring === "busy" ? "" : `<button class="primary" id="scoreNow">Try again</button>`}</div></div>`;
+  }
+  if (!R) return `<div class="card"><h2>Clinical reasoning</h2><div class="nodata"><p class="note">Fill in the diagnosis form and press Submit.</p><a class="primary" href="form.html">Open the form</a></div></div>`;
+  const [cls, out] = OUTCOME[R.diagnosis] || ["bad", R.diagnosis];
+  return `<div class="card"><h2>Clinical reasoning</h2>
+    <div class="headline">${ring(R.total / 100, "0", "of 100", "clinNum", tone(R.total / 100))}
+      <div><h3>${verdict(R.total)}</h3>
+        <div class="chiprow"><span class="badge ${cls}">${out}</span>${R.reasoning_consistent === false ? `<span class="badge mid">Criteria don't add up</span>` : ""}</div>
+        ${R.diagnosis === "correct" ? "" : `<p class="note" style="margin:10px 0 0">You: <b>${esc(R.given.icd10)}</b> ${esc(R.given.label)} · Case: <b>${esc(R.truth.icd10)}</b> ${esc(R.truth.label)}</p>`}
+      </div></div></div>`;
+}
+/* Per score: one summary sentence in the score card, then "Next time": every relevant point
+   (title + one step). Built only from the scored data, no free text. */
+const lc = (t) => t.charAt(0).toLowerCase() + t.slice(1);
+const joinAnd = (xs) => xs.length < 2 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs.at(-1);
+
+function commData() {
+  const scored = COMM.criteria.filter((c) => c.state === "scored");
+  const pri = new Set((COMM.priorities || []).map((p) => p.criterion));
+  const good = scored.filter((c) => c.level >= 4).sort((a, b) => (b.level - a.level) || (b.safety_critical - a.safety_critical))
+    .map((c) => ({ title: c.name, text: esc(c.anchor || "") }));
+  const bad = [
+    ...(COMM.gates || []).map((g) => ({ title: `Score capped at ${g.cap}`, wrong: esc(g.reason), bad: true })),
+    ...scored.filter((c) => c.level <= 3)
+      .sort((a, b) => (b.safety_critical - a.safety_critical) || (pri.has(b.id) - pri.has(a.id)) || (a.level - b.level))
+      .map((c) => ({ title: c.name, wrong: esc(c.anchor || ""), next: esc(c.next_step || ""), bad: c.level <= 2 || c.safety_critical })),
+  ];
+  return { good, bad };
+}
+function clinData() {
+  const ratio = (p) => p.points / p.max;
+  const label = (id) => R.parts.find((p) => p.id === id)?.label || "";
+  const weak = (id) => { const p = R.parts.find((x) => x.id === id); return p ? ratio(p) : 1; };
+  const good = R.parts.filter((p) => ratio(p) >= .8).sort((a, b) => ratio(b) - ratio(a)).map((p) => ({
+    title: p.label,
+    text: p.id === "diagnosis" && R.diagnosis === "correct" ? `You chose ${esc(R.given.icd10)} ${esc(R.given.label)}, which is right.`
+      : ratio(p) === 1 ? "Complete." : "Nearly complete.",
+  }));
+  const isBad = (f) => /^(Missed|Differential not|Not present|Diagnosis:)/.test(f.text);
+  // weakest part first (risk before everything at equal score), one point per part before any repeats
+  const sorted = [...R.feedback_by_part].sort((a, b) => (weak(a.part) - weak(b.part)) || ((b.part === "risk") - (a.part === "risk")) || (isBad(b) - isBad(a)));
+  const firsts = sorted.filter((f, i) => sorted.findIndex((x) => x.part === f.part) === i);
+  const bad = [...firsts, ...sorted.filter((f) => !firsts.includes(f))].map((f) => {
+    const t = fbText(f.text, label(f.part));
+    return { title: label(f.part), wrong: esc(t.wrong), next: t.ask ? `Ask: <q>${esc(t.ask)}</q>` : "", bad: isBad(f) || f.part === "risk" };
+  });
+  return { good, bad };
+}
+// summary in the score card: something positive about the conversation as a whole,
+// from the two strongest areas ("Work on …" is the Next time list below)
+const STRENGTH = {
+  safety: "asked about risk clearly", eliciting: "listened well and asked good questions",
+  empathy: "picked up on how the patient felt", structure: "gave the conversation a clear shape",
+  tasks: "covered what this case needed", voice: "spoke calmly and let the patient finish",
+  nonverbal: "stayed attentive with your face and gaze",
+};
+function commSummary() {
+  if (!COMM) return "";
+  const top = [...(COMM.domains || [])].filter((d) => d.score >= 3.5 && STRENGTH[d.id]).sort((a, b) => b.score - a.score).slice(0, 2);
+  return top.length ? `You ${joinAnd(top.map((d) => STRENGTH[d.id]))}.` : "You got through the whole interview. That is the first step.";
+}
+
+const toYou = (t) => t
+  .replace(/^Does not /, "Don't ").replace(/^Do not /, "Don't ")
+  .replace(/^([A-Z][a-z]+?)(ies|sses|shes|ches|xes|s)\b/, (w, stem, end) =>
+    end === "ies" ? stem + "y" : end === "s" ? stem : stem + end.slice(0, -2));
+const issueList = (items) => `<ul class="issues">${items.map((it) => `<li class="${it.bad ? "bad" : ""}">
+      <b>${esc(it.title)}</b>${it.step ? `<span class="wrong">${it.step}</span>` : ""}</li>`).join("")}</ul>`;
+function feedbackCard({ bad }, empty) {
+  // one step per point: the tip for next time, or the finding itself when there is no separate tip
+  const items = bad.map((it) => ({ ...it, step: it.next ? toYou(it.next) : it.wrong }));
+  return `<div class="card"><h2>Next time</h2>
+    ${items.length ? issueList(items) : `<div class="all-good">✓ ${empty}</div>`}
+  </div>`;
+}
+function commPane() { return COMM ? feedbackCard(commData(), "Nothing below 4/5") : `<div class="card"><p class="note">No communication report yet.</p></div>`; }
+function clinPane() { return R ? feedbackCard(clinData(), "Nothing to add") : ""; }
+
+let tab = "clin";
+const partied = new Set();
+function confetti(fromEl) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches || !fromEl) return;
+  const r = fromEl.getBoundingClientRect(), ox = r.left + r.width / 2, oy = r.top + r.height / 2;
+  const cv = document.createElement("canvas"), dpr = devicePixelRatio || 1;
+  cv.className = "confetti"; cv.width = innerWidth * dpr; cv.height = innerHeight * dpr;
+  document.body.appendChild(cv);
+  const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+  const COLORS = ["#6d7bff", "#a98bff", "#3dd68c", "#f5c518", "#ff7eb6", "#5fd3ff"];
+  const bits = Array.from({ length: 160 }, () => {
+    const a = Math.random() * Math.PI * 2, v = 4 + Math.random() * 9;
+    return { x: ox, y: oy, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 6, w: 5 + Math.random() * 5, h: 3 + Math.random() * 4,
+      rot: Math.random() * 6, vr: (Math.random() - .5) * .4, c: COLORS[(Math.random() * COLORS.length) | 0] };
+  });
+  const t0 = performance.now();
+  (function frame(t) {
+    const k = (t - t0) / 2600;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    for (const b of bits) {
+      b.vy += .28; b.vx *= .985; b.vy *= .985; b.x += b.vx; b.y += b.vy; b.rot += b.vr;
+      ctx.save(); ctx.globalAlpha = Math.max(0, 1 - Math.max(0, k - .6) / .4);
+      ctx.translate(b.x, b.y); ctx.rotate(b.rot); ctx.fillStyle = b.c; ctx.fillRect(-b.w / 2, -b.h / 2, b.w, b.h * Math.abs(Math.cos(b.rot * 2)) + 1);
+      ctx.restore();
+    }
+    if (k < 1) requestAnimationFrame(frame); else cv.remove();
+  })(t0);
+}
+function celebrate(which, force) {
+  const good = which === "clin" ? R && R.total / 100 >= GOOD : COMM && (COMM.overall || 0) / 5 >= GOOD;
+  if (!good || (!force && partied.has(which))) return;
+  partied.add(which);
+  setTimeout(() => confetti(document.querySelector(".ring")), force ? 0 : 500);
+}
+function render() {
+  $("#inner").innerHTML = `
+    <div class="menu" role="tablist">
+      <button role="tab" data-tab="clin" aria-selected="${tab === "clin"}">Clinical reasoning</button>
+      <button role="tab" data-tab="comm" aria-selected="${tab === "comm"}">Communication</button>
+    </div>
+    <section class="col">${tab === "clin" ? clinCard() + clinPane() : commCard() + commPane()}</section>`;
+  document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
+  if (R && $("#clinNum")) { if (document.body.classList.contains("settled")) $("#clinNum").textContent = R.total; else countUp("clinNum", R.total); }
+  celebrate(tab);
+  const sn = document.getElementById("scoreNow");
+  if (sn) sn.onclick = scoreNow;
+  // bars and rings animate once; later renders (scoring) just show the values
+  setTimeout(() => document.body.classList.add("settled"), 1400);
+}
+function countUp(id, to) {
+  const el = document.getElementById(id); if (!el) return;
+  const t0 = performance.now();
+  const step = (t) => {
+    const k = Math.min(1, Math.max(0, (t - t0) / 1200));
+    el.textContent = Math.round(to * (1 - (1 - k) ** 3));
+    if (k < 1) requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+  setTimeout(() => (el.textContent = to), 1400);   // final value even if frames are throttled
+}
+
+const sw = $("#themeSwitch");
+const applyTheme = (light) => { document.documentElement.classList.toggle("light", light); localStorage.setItem("trainr-theme", light ? "light" : "dark"); };
+sw.checked = localStorage.getItem("trainr-theme") === "light"; applyTheme(sw.checked);
+sw.onchange = () => applyTheme(sw.checked);
+
+fetch(`/api/communication?case=${CASE}`).then((r) => r.ok ? r.json() : null).catch(() => null)
+  .then((c) => { COMM = c; render(); });
+if (!R && SUBMITTED) scoreNow();
+</script>
+</body>
+</html>

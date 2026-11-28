@@ -380,6 +380,212 @@
       "title": "Fact",
       "type": "object"
     },
+    "Management": {
+      "additionalProperties": false,
+      "description": "What a guideline-conform plan contains for this case. Lives in the case file (`management`).",
+      "properties": {
+        "diagnostics_recommended": {
+          "items": {
+            "enum": [
+              "standardized_questionnaire",
+              "medication_review",
+              "collateral_history",
+              "physical_exam",
+              "neurological_exam",
+              "blood_count",
+              "tsh",
+              "electrolytes",
+              "liver_function",
+              "kidney_function",
+              "blood_glucose",
+              "ecg",
+              "drug_screen",
+              "cranial_imaging",
+              "eeg"
+            ],
+            "type": "string"
+          },
+          "title": "Diagnostics Recommended",
+          "type": "array"
+        },
+        "diagnostics_optional": {
+          "description": "Fine either way, e.g. already done.",
+          "items": {
+            "enum": [
+              "standardized_questionnaire",
+              "medication_review",
+              "collateral_history",
+              "physical_exam",
+              "neurological_exam",
+              "blood_count",
+              "tsh",
+              "electrolytes",
+              "liver_function",
+              "kidney_function",
+              "blood_glucose",
+              "ecg",
+              "drug_screen",
+              "cranial_imaging",
+              "eeg"
+            ],
+            "type": "string"
+          },
+          "title": "Diagnostics Optional",
+          "type": "array"
+        },
+        "diagnostics_not_indicated": {
+          "description": "Over-diagnostics (NVL 2-5).",
+          "items": {
+            "enum": [
+              "standardized_questionnaire",
+              "medication_review",
+              "collateral_history",
+              "physical_exam",
+              "neurological_exam",
+              "blood_count",
+              "tsh",
+              "electrolytes",
+              "liver_function",
+              "kidney_function",
+              "blood_glucose",
+              "ecg",
+              "drug_screen",
+              "cranial_imaging",
+              "eeg"
+            ],
+            "type": "string"
+          },
+          "title": "Diagnostics Not Indicated",
+          "type": "array"
+        },
+        "treatment_required": {
+          "description": "Must all be in the plan.",
+          "items": {
+            "enum": [
+              "psychoeducation",
+              "low_intensity_intervention",
+              "internet_based_intervention",
+              "psychotherapy",
+              "antidepressant",
+              "combination_therapy",
+              "benzodiazepine",
+              "watchful_waiting",
+              "crisis_intervention",
+              "emergency_plan",
+              "intensified_contact",
+              "involve_relatives",
+              "alcohol_counselling",
+              "inpatient_admission"
+            ],
+            "type": "string"
+          },
+          "title": "Treatment Required",
+          "type": "array"
+        },
+        "treatment_one_of": {
+          "description": "At least one of these.",
+          "items": {
+            "enum": [
+              "psychoeducation",
+              "low_intensity_intervention",
+              "internet_based_intervention",
+              "psychotherapy",
+              "antidepressant",
+              "combination_therapy",
+              "benzodiazepine",
+              "watchful_waiting",
+              "crisis_intervention",
+              "emergency_plan",
+              "intensified_contact",
+              "involve_relatives",
+              "alcohol_counselling",
+              "inpatient_admission"
+            ],
+            "type": "string"
+          },
+          "title": "Treatment One Of",
+          "type": "array"
+        },
+        "treatment_optional": {
+          "items": {
+            "enum": [
+              "psychoeducation",
+              "low_intensity_intervention",
+              "internet_based_intervention",
+              "psychotherapy",
+              "antidepressant",
+              "combination_therapy",
+              "benzodiazepine",
+              "watchful_waiting",
+              "crisis_intervention",
+              "emergency_plan",
+              "intensified_contact",
+              "involve_relatives",
+              "alcohol_counselling",
+              "inpatient_admission"
+            ],
+            "type": "string"
+          },
+          "title": "Treatment Optional",
+          "type": "array"
+        },
+        "treatment_not_recommended": {
+          "items": {
+            "enum": [
+              "psychoeducation",
+              "low_intensity_intervention",
+              "internet_based_intervention",
+              "psychotherapy",
+              "antidepressant",
+              "combination_therapy",
+              "benzodiazepine",
+              "watchful_waiting",
+              "crisis_intervention",
+              "emergency_plan",
+              "intensified_contact",
+              "involve_relatives",
+              "alcohol_counselling",
+              "inpatient_admission"
+            ],
+            "type": "string"
+          },
+          "title": "Treatment Not Recommended",
+          "type": "array"
+        },
+        "setting": {
+          "default": "outpatient",
+          "enum": [
+            "outpatient",
+            "day_clinic",
+            "inpatient"
+          ],
+          "title": "Setting",
+          "type": "string"
+        },
+        "shared_decision_required": {
+          "default": true,
+          "title": "Shared Decision Required",
+          "type": "boolean"
+        },
+        "prognosis_points": {
+          "description": "What a good prognosis statement mentions.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Prognosis Points",
+          "type": "array"
+        },
+        "sources": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Sources",
+          "type": "array"
+        }
+      },
+      "title": "Management",
+      "type": "object"
+    },
     "MustCover": {
       "additionalProperties": false,
       "properties": {
@@ -676,6 +882,45 @@
       },
       "title": "Amdp Findings",
       "type": "object"
+    },
+    "management": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Management"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Guideline-conform plan (guidelines.management_for)."
+    },
+    "leading_syndrome": {
+      "anyOf": [
+        {
+          "enum": [
+            "depressive",
+            "manic",
+            "anxious",
+            "obsessive_compulsive",
+            "paranoid_hallucinatory",
+            "catatonic",
+            "suicidal",
+            "thought_disordered",
+            "addictive_behaviour",
+            "delirious",
+            "somatic_complaints",
+            "dementia_like"
+          ],
+          "type": "string"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "default": null,
+      "description": "Leitsyndrom; default from amdp.SYNDROME_BY_RULE.",
+      "title": "Leading Syndrome"
     },
     "terms": {
       "description": "Domain words for the speech-recognition vocabulary.",

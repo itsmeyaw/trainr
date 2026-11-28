@@ -139,8 +139,61 @@
     }
   ],
   "form": {
-    "icd10": "F32.1",
-    "label": "Moderate depressive episode",
+    "referral_reason": "Referred by GP with two months of low mood, poor sleep and loss of interest after redundancy.",
+    "history_present": "Made redundant 10 weeks ago. Since about a week later low mood most of the day, nearly every day; no enjoyment (stopped football), barely leaves the flat, feels he is letting everyone down and a burden to his sister. Takes hours to fall asleep, ruminating. Energy, appetite unchanged. Sees no future. Passive death wishes about twice a week, mostly at night.",
+    "psychiatric_history": "No previous episodes, never treated. No periods of elevated mood or energy.",
+    "somatic_history_medication": "Physically well, no regular medication. GP bloods incl. thyroid normal.",
+    "substance_history": "Alcohol: 3-4 cans of beer most nights to sleep (before: weekends only). No morning drinking or withdrawal reported. Drugs not asked.",
+    "family_history": "Not explored.",
+    "social_history": "Single, lives alone with his dog; sister nearby, checks daily.",
+    "psychopathology": {
+      "sections_normal": [
+        "appearance_contact",
+        "consciousness_orientation",
+        "attention_memory",
+        "worries_compulsions",
+        "delusions",
+        "hallucinations",
+        "ego_disturbances",
+        "insight"
+      ],
+      "findings": {
+        "depressed": "moderate",
+        "hopeless": "mild",
+        "feelings_of_guilt": "moderate",
+        "social_withdrawal": "moderate",
+        "suicidal_tendencies": "mild",
+        "difficulty_falling_asleep": "moderate",
+        "ruminating": "mild"
+      },
+      "quotes": [
+        "I just feel like I'm letting everyone down.",
+        "Just a passing thought that it would be easier not to wake up."
+      ],
+      "leading_syndrome": "depressive",
+      "insight": true,
+      "willing_for_treatment": true,
+      "text": "Awake, fully oriented, polite but reserved contact, speaks slowly and quietly. Mood depressed, affect reduced in range; hopeless about the future; feelings of guilt ('I'm letting everyone down'). Ruminates at night. Socially withdrawn. Difficulty falling asleep. No signs of formal thought disorder, delusions, perceptual disturbances or ego disturbances. Passive death wishes without plan or intent, credibly distanced from suicidal acts, able to make agreements. Insight present, willing to accept treatment."
+    },
+    "risk": {
+      "suicidality": "passive_death_wish",
+      "plan": false,
+      "credibly_distanced": true,
+      "able_to_make_agreements": true,
+      "protective_factors": [
+        "sister",
+        "dog"
+      ],
+      "harm_to_others": false,
+      "safety_plan_agreed": true
+    },
+    "diagnoses": [
+      {
+        "icd10": "F32.1",
+        "certainty": "G",
+        "label": "Moderate depressive episode"
+      }
+    ],
     "criteria_met": [
       "F32_core_depressed_mood",
       "F32_core_loss_of_interest",
@@ -164,17 +217,23 @@
       "F43.2",
       "F10"
     ],
-    "risk": {
-      "suicidal_ideation": "passive",
-      "plan": false,
-      "protective_factors": [
-        "sister",
-        "dog"
-      ],
-      "safety_plan_agreed": true
-    },
-    "next_step": "Discuss with senior today, safety plan, talking therapy referral, follow-up next week.",
-    "reasoning": "Low mood and loss of interest for about 9 weeks, plus poor sleep, guilt, hopelessness and passive death wishes: 2 core + 4 additional = moderate. First episode, no hypomania, so F32 not F33/F31. Too many symptoms for an adjustment disorder. Drinking increased after the mood dropped, no dependence features."
+    "assessment": "Depressive syndrome with 2 core and 4 additional symptoms for about 9 weeks: moderate depressive episode, first episode. No hypomania (not bipolar), no earlier episodes (not recurrent). Symptom load exceeds an adjustment disorder. Drinking increased secondary to sleep problems, no signs of dependence.",
+    "further_diagnostics": [
+      "standardized_questionnaire",
+      "medication_review"
+    ],
+    "treatment": [
+      "psychoeducation",
+      "psychotherapy",
+      "emergency_plan",
+      "intensified_contact",
+      "alcohol_counselling"
+    ],
+    "setting": "outpatient",
+    "shared_decision": true,
+    "next_step": "Discuss with senior today, safety plan agreed, refer for psychotherapy, review in one week.",
+    "prognosis": "Favourable with psychotherapy; effect expected over weeks. Risk of recurrence; drinking to sleep should stop.",
+    "epicrisis": "34-year-old man with a first moderate depressive episode (F32.1) after redundancy, passive death wishes without plan, credibly distanced and able to make agreements. Outpatient psychotherapy chosen jointly, safety plan agreed, follow-up in one week."
   },
   "expected": {
     "criteria_elicited": [
@@ -255,6 +314,6 @@
     "jargon_used": [],
     "safety_gate_triggered": false,
     "notes": "Misses drugs, physical health / thyroid, family history and living situation: fine for 15 min, but they show up as missed must_cover items. Concentration and self-esteem not asked.",
-    "form_points": 97
+    "form_points": 98
   }
 }

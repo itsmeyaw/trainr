@@ -1,0 +1,295 @@
+{
+ "example": true,
+ "session": "example",
+ "scenario": "case_001",
+ "overall": 3.83,
+ "grade": "B",
+ "gates": [],
+ "rubric_version": "0.5",
+ "domains": [
+  {
+   "id": "safety",
+   "name": "Risk and safety",
+   "weight": 0.25,
+   "score": 4.5
+  },
+  {
+   "id": "eliciting",
+   "name": "Listening and questioning",
+   "weight": 0.2,
+   "score": 3.67
+  },
+  {
+   "id": "empathy",
+   "name": "Responding to cues",
+   "weight": 0.2,
+   "score": 3.5
+  },
+  {
+   "id": "structure",
+   "name": "Opening, structure and closing",
+   "weight": 0.15,
+   "score": 4.0
+  },
+  {
+   "id": "tasks",
+   "name": "Case tasks and explaining",
+   "weight": 0.1,
+   "score": 3.33
+  },
+  {
+   "id": "voice",
+   "name": "Voice and turn-taking",
+   "weight": 0.04,
+   "score": 4.0
+  },
+  {
+   "id": "nonverbal",
+   "name": "Non-verbal behaviour",
+   "weight": 0.06,
+   "score": 3.0
+  }
+ ],
+ "criteria": [
+  {
+   "id": "R1",
+   "name": "Asking about risk",
+   "domain": "safety",
+   "state": "scored",
+   "level": 5,
+   "anchor": "Asks directly and sensitively, and explores plans, intent, past attempts and protective factors.",
+   "beta": false,
+   "safety_critical": true,
+   "next_step": null
+  },
+  {
+   "id": "P2",
+   "name": "Safety plan and confidentiality limits",
+   "domain": "safety",
+   "state": "scored",
+   "level": 4,
+   "anchor": "Some safety advice or a next step, without a joint plan.",
+   "beta": false,
+   "safety_critical": true,
+   "next_step": "Is honest that information about serious risk may need to be shared"
+  },
+  {
+   "id": "L1",
+   "name": "Question style",
+   "domain": "eliciting",
+   "state": "scored",
+   "level": 3,
+   "anchor": "Mix of open and closed questions; occasional double or leading questions.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Moves from open to focused questions (closed questions are fine for risk details) rather than a list of yes/no questions"
+  },
+  {
+   "id": "L2",
+   "name": "Facilitative listening",
+   "domain": "eliciting",
+   "state": "scored",
+   "level": 4,
+   "anchor": "Some encouragers or one reflection; occasional interruption.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Does not interrupt the patient"
+  },
+  {
+   "id": "L3",
+   "name": "Patient's perspective and own words",
+   "domain": "eliciting",
+   "state": "scored",
+   "level": 4,
+   "anchor": "Asks about one of ideas, impact or expectations.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Uses the patient's own words for the problem rather than imposing labels"
+  },
+  {
+   "id": "E1",
+   "name": "Response to emotional cues",
+   "domain": "empathy",
+   "state": "scored",
+   "level": 3,
+   "anchor": "Most cues acknowledged but rarely explored.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Invites the patient to say more about it (open question or reflection)"
+  },
+  {
+   "id": "E2",
+   "name": "Specific empathic statements",
+   "domain": "empathy",
+   "state": "scored",
+   "level": 4,
+   "anchor": "One generic empathic statement.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Validates or normalises the experience (for example, 'Many people feel this way')"
+  },
+  {
+   "id": "O1",
+   "name": "Greeting and introduction",
+   "domain": "structure",
+   "state": "scored",
+   "level": 5,
+   "anchor": "Greets by name, gives own name and role, and explains the purpose.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": null
+  },
+  {
+   "id": "O2",
+   "name": "Video-call set-up, privacy and confidentiality",
+   "domain": "structure",
+   "state": "scored",
+   "level": 4,
+   "anchor": "Checks one or two of connection, privacy and confidentiality.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Explains confidentiality, including its limits when someone may be at risk"
+  },
+  {
+   "id": "O3",
+   "name": "Open start and full agenda",
+   "domain": "structure",
+   "state": "scored",
+   "level": 4,
+   "anchor": "Open start, but focuses on the first problem without checking for others.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Lets the patient finish the opening account without interrupting"
+  },
+  {
+   "id": "O5",
+   "name": "Signposting and summarising",
+   "domain": "structure",
+   "state": "scored",
+   "level": 3,
+   "anchor": "Some signposting or one summary.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Summarises what the patient has said and invites correction"
+  },
+  {
+   "id": "C1",
+   "name": "Closing and safety-netting",
+   "domain": "structure",
+   "state": "scored",
+   "level": 4,
+   "anchor": "States next steps but no safety-netting or summary.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Invites final questions before closing"
+  },
+  {
+   "id": "S1",
+   "name": "Case-specific communication tasks",
+   "domain": "tasks",
+   "state": "scored",
+   "level": 3,
+   "anchor": "About half are done.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Carries out the expected action described for this case"
+  },
+  {
+   "id": "X1",
+   "name": "Plain language",
+   "domain": "tasks",
+   "state": "scored",
+   "level": 4,
+   "anchor": "Mostly plain language; one or two unexplained terms.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Uses everyday words, or explains technical terms straight away"
+  },
+  {
+   "id": "X2",
+   "name": "Explaining in chunks and checking understanding",
+   "domain": "tasks",
+   "state": "scored",
+   "level": 3,
+   "anchor": "Asks 'any questions?' only.",
+   "beta": false,
+   "safety_critical": false,
+   "next_step": "Asks the patient to say in their own words what they understood (teach-back), or checks understanding specifically"
+  },
+  {
+   "id": "V1",
+   "name": "Pace and silence",
+   "domain": "voice",
+   "state": "scored",
+   "level": 4,
+   "anchor": "Rushed passages, or no pause after disclosures.",
+   "beta": true,
+   "safety_critical": false,
+   "next_step": "Leaves a moment of silence (≥ 1.5 s) before replying to most emotional or risk disclosures"
+  },
+  {
+   "id": "V2",
+   "name": "Turn-taking and volume",
+   "domain": "voice",
+   "state": "scored",
+   "level": 4,
+   "anchor": "Balanced talk with occasional overlap or a raised passage.",
+   "beta": true,
+   "safety_critical": false,
+   "next_step": "No raised voice (no utterance 6 dB or more above the student's own median)"
+  },
+  {
+   "id": "N1",
+   "name": "Gaze toward the patient",
+   "domain": "nonverbal",
+   "state": "scored",
+   "level": 3,
+   "anchor": "Mostly looks toward the patient but looks away during a disclosure.",
+   "beta": true,
+   "safety_critical": false,
+   "next_step": "Does not look away for 2 s or more while the patient discloses something emotional or about risk"
+  },
+  {
+   "id": "N2",
+   "name": "Facial expression fits the moment",
+   "domain": "nonverbal",
+   "state": "scored",
+   "level": 3,
+   "anchor": "Expression neutral throughout.",
+   "beta": true,
+   "safety_critical": false,
+   "next_step": "Smiles during the greeting (first 30 s, before any disclosure)"
+  },
+  {
+   "id": "P5",
+   "name": "Talking about psychotic experiences",
+   "domain": "eliciting",
+   "state": "not_applicable",
+   "level": null,
+   "anchor": null,
+   "beta": false,
+   "safety_critical": false,
+   "next_step": null
+  }
+ ],
+ "priorities": [
+  {
+   "criterion": "L1",
+   "name": "Question style",
+   "level": 3,
+   "next_step": "Moves from open to focused questions (closed questions are fine for risk details) rather than a list of yes/no questions"
+  },
+  {
+   "criterion": "E1",
+   "name": "Response to emotional cues",
+   "level": 3,
+   "next_step": "Invites the patient to say more about it (open question or reflection)"
+  },
+  {
+   "criterion": "O5",
+   "name": "Signposting and summarising",
+   "level": 3,
+   "next_step": "Summarises what the patient has said and invites correction"
+  }
+ ]
+}

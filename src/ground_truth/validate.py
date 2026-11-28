@@ -170,6 +170,17 @@ def validate_case(data: dict[str, Any], llm: bool = False, model: str | None = N
             report.warn("contradiction", f"{a} vs {b}: {why}")
     else:
         report.info.append("contradiction check skipped (run with --llm)")
+    from ground_truth.guidelines import management_for, suicidality_level
+
+    default = management_for(case.diagnosis.icd10, suicidality_level(case.risk.suicidal_ideation, case.risk.plan))
+    if default is not None and case.management is None:
+        report.warn("management", "a guideline plan exists for this code; add `management` (guidelines.management_for)")
+    elif default is not None and case.management is not None:
+        if set(default.treatment_required) - set(case.management.treatment_required):
+            report.error("management", "management.treatment_required drops guideline items: "
+                         + ", ".join(sorted(set(default.treatment_required) - set(case.management.treatment_required))))
+        if case.management.setting != default.setting:
+            report.warn("management", f"setting {case.management.setting} differs from the guideline default {default.setting}")
     if not case.reviewed_by_mentor:
         report.warn("review", "reviewed_by_mentor is false")
     return report

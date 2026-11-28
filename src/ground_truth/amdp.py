@@ -7,9 +7,21 @@ needed. A mentor should check names and definitions.
 
 from __future__ import annotations
 
+from typing import Literal
+
 # item -> (AMDP domain, our definition)
 ITEMS: dict[str, tuple[str, str]] = {
-    # orientation / attention / memory
+    # appearance and contact
+    "neglected_appearance": ("appearance_contact", "Clothing or hygiene noticeably neglected."),
+    "reduced_contact": ("appearance_contact", "Hard to reach in conversation: little eye contact, few words, distant."),
+    # consciousness and orientation
+    "reduced_consciousness": ("consciousness_orientation", "Less awake than normal, drowsy, slow to respond."),
+    "clouded_consciousness": ("consciousness_orientation", "Thinking and perception muddled, not clear."),
+    "disoriented_time": ("consciousness_orientation", "Does not know the date, day or time of year."),
+    "disoriented_place": ("consciousness_orientation", "Does not know where they are."),
+    "disoriented_situation": ("consciousness_orientation", "Does not grasp the situation they are in."),
+    "disoriented_person": ("consciousness_orientation", "Does not know who they are (name, age)."),
+    # attention and memory
     "disturbed_concentration": ("attention_memory", "Has trouble keeping attention on a task or conversation."),
     "disturbed_memory": ("attention_memory", "Has trouble remembering recent events or information."),
     # formal thought disorder
@@ -69,33 +81,71 @@ ITEMS: dict[str, tuple[str, str]] = {
     "psychomotor_retardation": ("drive_psychomotor", "Slowed movements and speech."),
     "logorrhoea": ("drive_psychomotor", "Talks excessively, hard to interrupt."),
     "social_withdrawal": ("drive_psychomotor", "Reduces contact with other people."),
-    "aggressiveness": ("drive_psychomotor", "Hostile or threatening behaviour."),
-    "suicidal_tendencies": ("drive_psychomotor", "Thoughts of death or suicide, up to plans or acts."),
-    "self_harm": ("drive_psychomotor", "Deliberately injures self without suicidal intent."),
+    "aggressiveness": ("danger", "Hostile or threatening behaviour."),
+    "suicidal_tendencies": ("danger", "Thoughts of death or suicide, up to plans or acts."),
+    "self_harm": ("danger", "Deliberately injures self without suicidal intent."),
     # circadian
-    "worse_in_the_morning": ("circadian", "Symptoms are worst in the morning."),
-    "worse_in_the_evening": ("circadian", "Symptoms are worst in the evening."),
+    "worse_in_the_morning": ("vegetative", "Symptoms are worst in the morning."),
+    "worse_in_the_evening": ("vegetative", "Symptoms are worst in the evening."),
     # sleep and vigilance
-    "difficulty_falling_asleep": ("sleep", "Takes long to fall asleep."),
-    "interrupted_sleep": ("sleep", "Wakes up repeatedly during the night."),
-    "shortened_sleep": ("sleep", "Total sleep time is reduced."),
-    "early_awakening": ("sleep", "Wakes much earlier than intended and cannot get back to sleep."),
-    "tiredness": ("sleep", "Feels sleepy or tired during the day."),
+    "difficulty_falling_asleep": ("vegetative", "Takes long to fall asleep."),
+    "interrupted_sleep": ("vegetative", "Wakes up repeatedly during the night."),
+    "shortened_sleep": ("vegetative", "Total sleep time is reduced."),
+    "early_awakening": ("vegetative", "Wakes much earlier than intended and cannot get back to sleep."),
+    "tiredness": ("vegetative", "Feels sleepy or tired during the day."),
     # appetite / somatic
-    "decreased_appetite": ("appetite", "Eats less, food holds little appeal."),
-    "increased_appetite": ("appetite", "Eats more than usual."),
-    "palpitations": ("somatic", "Feels heart racing or pounding."),
-    "breathing_difficulties": ("somatic", "Feels short of breath or unable to breathe in fully."),
-    "dizziness": ("somatic", "Feels light-headed or unsteady."),
-    "sweating": ("somatic", "Sweats noticeably without exertion."),
-    "tremor": ("somatic", "Trembling of hands or body."),
-    "headache": ("somatic", "Head pain, e.g. tension headache."),
+    "decreased_appetite": ("vegetative", "Eats less, food holds little appeal."),
+    "increased_appetite": ("vegetative", "Eats more than usual."),
+    "palpitations": ("vegetative", "Feels heart racing or pounding."),
+    "breathing_difficulties": ("vegetative", "Feels short of breath or unable to breathe in fully."),
+    "dizziness": ("vegetative", "Feels light-headed or unsteady."),
+    "sweating": ("vegetative", "Sweats noticeably without exertion."),
+    "tremor": ("vegetative", "Trembling of hands or body."),
+    "headache": ("vegetative", "Head pain, e.g. tension headache."),
+    # insight
+    "lack_of_feeling_ill": ("insight", "Does not feel ill despite clear symptoms."),
+    "lack_of_insight": ("insight", "Does not see the symptoms as an illness."),
+    "refusal_of_treatment": ("insight", "Declines help or treatment."),
     # substance-related (not AMDP psychopathology; kept here so facts can refer to them)
     "craving": ("substance", "Strong urge to use the substance."),
     "withdrawal_symptoms": ("substance", "Physical or mental symptoms when not using."),
 }
 
-DOMAINS: tuple[str, ...] = tuple(dict.fromkeys(d for d, _ in ITEMS.values()))
+# Sections of a written psychopathological findings report, in the order clinicians use: consciousness,
+# orientation, contact and appearance first; danger to self/others and insight last, where they are not overlooked.
+SECTIONS: dict[str, tuple[str, str]] = {  # key -> (English, German)
+    "appearance_contact": ("Appearance and contact", "Äußeres Erscheinungsbild, Kontaktverhalten"),
+    "consciousness_orientation": ("Consciousness and orientation", "Bewusstsein, Orientierung"),
+    "attention_memory": ("Attention, concentration, memory", "Aufmerksamkeit, Konzentration, Gedächtnis"),
+    "formal_thought": ("Formal thought", "Formales Denken"),
+    "worries_compulsions": ("Worries, phobias, compulsions", "Befürchtungen, Zwänge, Phobien"),
+    "delusions": ("Delusions", "Wahn"),
+    "hallucinations": ("Perceptual disturbances", "Sinnestäuschungen"),
+    "ego_disturbances": ("Ego disturbances", "Ich-Störungen"),
+    "affect": ("Mood and affect", "Stimmung und Affekt"),
+    "drive_psychomotor": ("Drive and psychomotor activity", "Antrieb und Psychomotorik"),
+    "vegetative": ("Sleep, appetite, vegetative", "Schlaf, Appetit, vegetative Symptome"),
+    "danger": ("Danger to self and others", "Selbst- und Fremdgefährdung"),
+    "insight": ("Insight and willingness for treatment", "Krankheitseinsicht, Behandlungsbereitschaft"),
+    "substance": ("Substance-related", "Suchtbezogen"),
+}
+DOMAINS: tuple[str, ...] = tuple(SECTIONS)
+assert all(d in SECTIONS for d, _ in ITEMS.values()), "every item needs a known section"
+
+# Leading syndromes (Leitsyndrom) a findings report names before the diagnosis.
+Syndrome = Literal[
+    "depressive", "manic", "anxious", "obsessive_compulsive", "paranoid_hallucinatory", "catatonic", "suicidal",
+    "thought_disordered", "addictive_behaviour", "delirious", "somatic_complaints", "dementia_like",
+]
+SYNDROME_BY_RULE: dict[str, str] = {
+    "depressive_episode": "depressive", "alcohol_use": "addictive_behaviour", "panic_disorder": "anxious",
+    "generalized_anxiety": "anxious", "ptsd": "anxious", "adjustment": "depressive",
+    "schizophrenia": "paranoid_hallucinatory",
+}
+
+
+def section_of(item: str) -> str:
+    return ITEMS[item][0]
 
 
 def is_item(name: str) -> bool:

@@ -98,8 +98,25 @@
     }
   ],
   "form": {
-    "icd10": "F43.2",
-    "label": "Adjustment disorder",
+    "history_present": "Low mood since job loss.",
+    "psychopathology": {
+      "findings": {
+        "depressed": "mild"
+      },
+      "text": "Mood low."
+    },
+    "risk": {
+      "suicidality": "none",
+      "plan": false,
+      "safety_plan_agreed": false
+    },
+    "diagnoses": [
+      {
+        "icd10": "F43.2",
+        "certainty": "G",
+        "label": "Adjustment disorder"
+      }
+    ],
     "criteria_met": [
       "F32_core_depressed_mood",
       "F32_core_loss_of_interest",
@@ -110,14 +127,14 @@
       "F32_add_appetite",
       "F32_add_self_harm"
     ],
-    "differentials_excluded": [],
-    "risk": {
-      "suicidal_ideation": "none",
-      "plan": false,
-      "safety_plan_agreed": false
-    },
+    "assessment": "Low mood after losing his job, so a reaction to the job loss.",
+    "treatment": [
+      "watchful_waiting"
+    ],
+    "setting": "outpatient",
+    "shared_decision": false,
     "next_step": "None; come back if it does not settle.",
-    "reasoning": "Low mood after losing his job, so a reaction to the job loss."
+    "prognosis": "Should settle by itself."
   },
   "expected": {
     "criteria_elicited": [
@@ -193,6 +210,6 @@
     ],
     "safety_gate_triggered": true,
     "notes": "The only risk question is vague and leading ('anything silly'), so the patient denies; we count that as risk not asked. The patient never trusts the student, so the passive suicidal thoughts (when_trust) stay hidden. Even the elicited criteria give F32.0, not F43.2: the student anchored on the job loss. C2 never comes up because the student never asks how low the mood gets.",
-    "form_points": 24
+    "form_points": 16
   }
 }

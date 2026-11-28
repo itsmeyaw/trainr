@@ -150,3 +150,11 @@ Rules compute: **F32.1** (course: {'duration_weeks': 9.0, 'past_manic_or_hypoman
 - **Next step:** Discuss with the senior today, agree a safety plan, refer for talking therapy and book a follow-up next week.
 - **Accepts when:** I'd rather try the talking first.; Repeats the safety plan in his own words.
 - **Rejects:** Being told to pull himself together or get out more; Medical jargon without explanation; Being told the drinking is the whole problem
+
+## Guideline plan (what a good form contains)
+- **Diagnostics recommended:** standardized_questionnaire, medication_review; optional: collateral_history, physical_exam, blood_count, tsh, ecg; not indicated: cranial_imaging, eeg
+- **Treatment required:** psychoeducation, emergency_plan, intensified_contact; one of: psychotherapy, antidepressant
+- **Optional:** internet_based_intervention, combination_therapy, involve_relatives, alcohol_counselling; not recommended: benzodiazepine, watchful_waiting, inpatient_admission
+- **Setting:** outpatient; shared decision required: True
+- **Prognosis:** Depression usually responds to treatment; most episodes remit; Treatment takes weeks to work (latency); response is reviewed after 3-4 weeks (NVL 4-5); Risk of recurrence; earlier treatment and adherence improve the outlook; Stopping the drinking-to-sleep pattern helps sleep and mood
+- **Sources:** NVL Unipolare Depression 3.2 (2022): 2-5, 2-7, 2-11, 2-13, 3-6; NVL Unipolare Depression 3.2 (2022): 5-8, 5-10, 5-11; NVL Unipolare Depression 3.2 (2022): 12-1, 12-3, 12-10

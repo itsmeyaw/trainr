@@ -15,6 +15,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ground_truth.guidelines import Diagnostic, Management, Setting, SuicidalityLevel, Treatment
+from ground_truth.amdp import Syndrome
 from ground_truth.icd10_rules import Course
 
 Section = Literal[
@@ -146,6 +148,8 @@ class Case(_Model):
     risk: Risk
     explanation: Explanation
     amdp_findings: dict[str, Severity] = Field(default_factory=dict)
+    management: Management | None = Field(default=None, description="Guideline-conform plan (guidelines.management_for).")
+    leading_syndrome: Syndrome | None = Field(default=None, description="Leitsyndrom; default from amdp.SYNDROME_BY_RULE.")
     terms: list[str] = Field(default_factory=list, description="Domain words for the speech-recognition vocabulary.")
 
 
@@ -163,25 +167,83 @@ def json_schema() -> dict:
 
 
 class FormRisk(_Model):
-    suicidal_ideation: Literal["none", "passive", "active", "not_assessed"]
+    """End of the findings report: danger to self/others (NVL 12-3, Tabelle 41)."""
+
+    suicidality: SuicidalityLevel | Literal["not_assessed"]
     plan: bool | None = Field(default=None, description="None = not assessed.")
+    credibly_distanced: bool | None = Field(default=None, description="'glaubhaft distanziert' from suicidal acts.")
+    able_to_make_agreements: bool | None = Field(default=None, description="Absprachefähigkeit; None = not assessed.")
     protective_factors: list[str] = Field(default_factory=list)
-    safety_plan_agreed: bool = False
+    harm_to_others: bool | None = None
+    safety_plan_agreed: bool = Field(default=False, description="Emergency / safety plan made with the patient (NVL 12-10).")
+
+
+class FormPsychopathology(_Model):
+    """Psychopathologischer Befund. Clinicians write it as prose in a fixed order (amdp.SECTIONS) and add
+    patient quotes; sections without findings are summed up as 'no signs of ...'. The structured part below
+    lets the form be checked; `text` is the prose as a doctor would write it."""
+
+    sections_normal: list[str] = Field(default_factory=list, description="amdp.SECTIONS keys checked and unremarkable.")
+    findings: dict[str, Severity] = Field(default_factory=dict, description="AMDP item -> severity (amdp.ITEMS).")
+    quotes: list[str] = Field(default_factory=list, description="Patient quotes that illustrate key findings.")
+    leading_syndrome: Syndrome | None = None
+    insight: bool | None = Field(default=None, description="Krankheitseinsicht.")
+    willing_for_treatment: bool | None = Field(default=None, description="Behandlungsbereitschaft.")
+    text: str = ""
+
+
+Certainty = Literal["G", "V", "A", "Z"]  # ICD-10-GM Diagnosesicherheit: gesichert, Verdacht, ausgeschlossen, Zustand nach
+
+
+class FormDiagnosis(_Model):
+    icd10: str = Field(pattern=r"^[A-Z]\d{2}(\.\d{1,2})?$")
+    certainty: Certainty = "G"
+    label: str = ""
 
 
 class DiagnosisForm(_Model):
-    """Filled in by the student after the session. Criterion ids come from `icd10_rules`; the UI shows
-    their labels (`form_check.form_options()`)."""
+    """What the student fills in after the interview, laid out like a psychiatric admission note (Aufnahmebefund)
+    plus the M3 report items of ÄApprO §30 (Prognose, Behandlungsplan, Epikrise). Criterion ids come from
+    `icd10_rules`; the UI shows their labels (`form_check.form_options()`)."""
 
-    icd10: str = Field(pattern=r"^F\d{2}(\.\d{1,2})?$")
-    label: str
+    # Anamnese (free text, in the usual order)
+    referral_reason: str = Field(default="", description="Vorstellungsanlass / Zuweisung.")
+    history_present: str = Field(default="", description="Aktuelle Anamnese.")
+    psychiatric_history: str = ""
+    somatic_history_medication: str = ""
+    substance_history: str = Field(default="", description="Alcohol (amount, frequency), nicotine, drugs, medication misuse.")
+    family_history: str = ""
+    social_history: str = Field(default="", description="Living situation, work, relationships, biography.")
+    # Psychopathologischer Befund (incl. danger to self/others at the end)
+    psychopathology: FormPsychopathology = Field(default_factory=FormPsychopathology)
+    risk: FormRisk
+    # Psychometrie, e.g. {"PHQ-9": 14}
+    psychometrics: dict[str, int] = Field(default_factory=dict)
+    # Diagnosen (ICD-10-GM with certainty; the first G/V entry is the main diagnosis)
+    diagnoses: list[FormDiagnosis] = Field(min_length=1)
     criteria_met: list[str] = Field(default_factory=list, description="Criteria the student found present.")
     criteria_absent: list[str] = Field(default_factory=list, description="Criteria the student checked and found absent.")
     course: Course | None = Field(default=None, description="What the student found out about duration and history.")
+    # Beurteilung: syndrome -> diagnosis, why not the differentials
     differentials_excluded: list[str] = Field(default_factory=list, description="ICD codes ruled out, e.g. 'F31'.")
-    risk: FormRisk
-    next_step: str
-    reasoning: str = Field(default="", description="Free text: why this diagnosis, what spoke against the differentials.")
+    assessment: str = Field(default="", description="Zusammenfassende Beurteilung, free text.")
+    # Procedere / Behandlungsplan
+    further_diagnostics: list[Diagnostic] = Field(default_factory=list)
+    treatment: list[Treatment] = Field(default_factory=list)
+    setting: Setting | None = None
+    shared_decision: bool = Field(default=False, description="Options explained and decided together (NVL 3-4, 3-6).")
+    next_step: str = ""
+    # M3 report items (free text; not scored in code, for a mentor or an LLM check)
+    prognosis: str = ""
+    epicrisis: str = Field(default="", description="Short discharge-letter style summary (Arztbrief).")
+
+    @property
+    def main_diagnosis(self) -> FormDiagnosis:
+        return next((d for d in self.diagnoses if d.certainty in {"G", "V"}), self.diagnoses[0])
+
+    @property
+    def icd10(self) -> str:
+        return self.main_diagnosis.icd10
 
 
 # --------------------------------------------------------------------------------------------------
