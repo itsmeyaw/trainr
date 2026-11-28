@@ -22,15 +22,19 @@ def _ffmpeg(*args: str) -> None:
 
 
 def snap(utts: list[dict], segments: list[tuple[float, float]], offset: float, tol: float = 0.75) -> list[dict]:
-    """Agent-clock utterances → recording clock, aligned to detected speech in the patient channel."""
+    """Agent-clock utterances → recording clock, aligned to detected speech in the patient channel.
+
+    A reply that opened with a breath or sigh (`onset_s`, from the agent) is the patient's words only: Silero hears no
+    speech in the breath, so the words' own start is snapped and the breath kept as `onset_start`."""
     out = []
     for u in utts:
-        s_est, e_est = u["t_start"] - offset, u["t_end"] - offset
+        lead = u.get("onset_s") or 0.0
+        s_est, e_est = u["t_start"] - offset + lead, u["t_end"] - offset
         near = [g for g in segments if g[1] > s_est - tol and g[0] < e_est + tol]
         start = next((g[0] for g in near if abs(g[0] - s_est) <= tol), s_est)
         end = max((g[1] for g in near if g[0] < e_est + tol / 2), default=e_est)
         out.append({**u, "t_start": round(start, 3), "t_end": round(max(end, start + 0.2), 3),
-                    "snap_ms": round((start - s_est) * 1000)})
+                    "snap_ms": round((start - s_est) * 1000), **({"onset_start": round(start - lead, 3)} if lead else {})})
     return out
 
 

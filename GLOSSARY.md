@@ -143,7 +143,7 @@ A **Behaviour** measured by software from the **Recording**, with a start, an en
 _Avoid_: detection, signal, feature
 
 **Interruption**:
-The **Student** starting to speak while the **Patient** is still speaking, other than a **Backchannel**.
+The **Student** starting to speak while the **Patient** is still speaking. A **Backchannel** is not one, and nor is the **Student** carrying on within a second when the **Patient** began within a second of their last word: then the **Patient** cut in.
 _Avoid_: overlap, barge-in
 
 **Backchannel**:
