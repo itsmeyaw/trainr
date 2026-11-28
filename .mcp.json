@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "elevenlabs": {
+      "command": "sh",
+      "args": ["-c", "set -a; . ./.env; set +a; exec uvx elevenlabs-mcp"]
+    }
+  }
+}
