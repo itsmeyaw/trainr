@@ -28,6 +28,7 @@ import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { SAVE_LABEL, SAVE_SHORT, useAutosave } from "@/hooks/use-autosave";
 import { API, api, postRecording, type ClientLog, type SessionDetail } from "@/lib/api";
+import { playRoomTone, ROOM_TONE } from "@/lib/room-tone";
 import { createUploader, type UploadState } from "@/lib/uploader";
 import { cn } from "@/lib/utils";
 
@@ -121,6 +122,12 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     let t0: number | null = null; // recorder start, performance clock (ms)
     const now = () => (performance.now() - (t0 ?? 0)) / 1000; // seconds on the Recording's clock
     const ev = (type: string, data = {}) => log.events.push({ t: t0 === null ? null : now(), type, ...data });
+    // The Patient's room behind their voice, from the click on "Join" (it needs that gesture, like `ac`) to the end.
+    const tone = ROOM_TONE.on ? playRoomTone(ac) : null;
+    tone?.ready.then(
+      (on) => on && ev("room_tone_start", { gain_db: ROOM_TONE.gainDb }),
+      (e: Error) => ev("room_tone_failed", { error: e.message }),
+    );
 
     const merger = ac.createChannelMerger(2);
     const dest = ac.createMediaStreamDestination();
@@ -177,6 +184,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       ending = true;
       setError(null);
       setPhase("ending");
+      if (tone?.stop()) ev("room_tone_stop");
       try {
         if (rec && rec.state !== "inactive") {
           ev("finish");
