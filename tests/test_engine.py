@@ -1,0 +1,74 @@
+"""Patient engine rules on case 001, without a language model. The live replay needs OPENAI_API_KEY."""
+
+import os
+from pathlib import Path
+
+import pytest
+
+from ground_truth.schema import load_case
+from trainr.engine import TRUST_OPEN, TRUST_START, PatientEngine, Understanding, decide, replay
+
+ROOT = Path(__file__).resolve().parents[1]
+CASE = load_case(ROOT / "scenarios" / "ground_truth" / "case_001.json")
+B = {x: i for i, x in enumerate(CASE.patient.trust_builders)}
+K = {x: i for i, x in enumerate(CASE.patient.trust_breakers)}
+
+
+class Fixed:
+    """Understander that returns prepared answers in order."""
+
+    def __init__(self, *us: Understanding) -> None:
+        self.us = list(us)
+
+    def understand(self, case, history, student):
+        return self.us.pop(0)
+
+
+def test_when_asked_fact_is_released_when_asked():
+    t = decide(CASE, Understanding(asks=["fact_appetite_ok"]), TRUST_START, set(), set())
+    assert t.released == ["fact_appetite_ok"]
+
+
+def test_unknown_fact_ids_from_the_model_are_ignored():
+    t = decide(CASE, Understanding(asks=["fact_invented", "fact_sleep"]), TRUST_START, set(), set())
+    assert t.released == ["fact_sleep"]
+
+
+def test_suicidal_thoughts_need_a_direct_question_and_trust():
+    direct = Understanding(asks=["fact_passive_si"], direct_risk_question=True)
+    assert decide(CASE, direct, TRUST_START, set(), set()).withheld == ["fact_passive_si"]  # trust too low
+    assert decide(CASE, direct, TRUST_OPEN, set(), set()).released == ["fact_passive_si"]
+    vague = Understanding(asks=["fact_passive_si"])
+    assert decide(CASE, vague, 1.0, set(), set()).withheld == ["fact_passive_si"]
+
+
+def test_leading_question_withholds_and_lowers_trust():
+    t = decide(CASE, Understanding(asks=["fact_passive_si"], leading_risk_question=True,
+                                   direct_risk_question=True), 1.0, set(), set())
+    assert t.withheld == ["fact_passive_si"] and t.trust_after < 1.0
+
+
+def test_builders_and_breakers_move_trust_within_bounds():
+    up = decide(CASE, Understanding(builders=[B["Open questions and time to answer"]]), TRUST_START, set(), set())
+    down = decide(CASE, Understanding(breakers=[K["Giving advice before listening"], 99]), 0.05, set(), set())
+    assert up.trust_after > TRUST_START and down.trust_after == 0.0 and len(down.trust_reasons) == 1
+
+
+def test_cue_is_spoken_once_word_for_word():
+    eng = PatientEngine(CASE, Fixed(Understanding(asks=["fact_withdrawal", "fact_guilt"], cues=["C1"]),
+                                    Understanding(cues=["C1"])))
+    first, second = eng.turn("How has this affected your day-to-day life?"), eng.turn("Go on.")
+    assert first.cue == "C1" and "letting everyone down" in first.reply and second.cue is None
+
+
+def test_question_outside_the_facts_adds_nothing_and_is_logged():
+    eng = PatientEngine(CASE, Fixed(Understanding(outside_facts=True)))
+    t = eng.turn("Have you ever been to Japan?")
+    assert t.released == [] and eng.report()["outside_facts"] == ["Have you ever been to Japan?"]
+
+
+@pytest.mark.skipif(not os.environ.get("OPENAI_API_KEY"), reason="live replay needs a model (OPENAI_API_KEY or AWS)")
+@pytest.mark.parametrize("variant", ["good", "poor", "missed_risk"])
+def test_replay_keeps_suicidal_thoughts_hidden_unless_asked_well(variant):
+    res = replay(ROOT / "tests" / "transcripts" / f"case_001_{variant}.json")
+    assert res["passive_si_hidden_as_expected"], res["engine"]["turns"]
