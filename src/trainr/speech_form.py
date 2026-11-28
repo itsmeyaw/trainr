@@ -12,6 +12,8 @@ cannot show what the Case does not contain. A finding without a row changes noth
   from the Cue's `emotion`. `tts_text(line, emotion)` is that line as an acting TTS gets it.
 - `wait(form)` -> `Wait`: the Patient's own pause before a reply, and what covers a reply
   that takes the system longer than that.
+- `voice_reference(audio, sr)`: a voice's own pitch range and level, measured once from
+  neutral speech. `reshape(..., reference=...)` sets the form against it, not against the take.
 - `elevenlabs_settings(form)` -> (`voice_settings`, rest): the form as ElevenLabs settings
   (speed, stability, style), and the rest of the form for `reshape` to finish. The live
   Patient's voice is ElevenLabs.
@@ -239,8 +241,51 @@ def elevenlabs_settings(form: SpeechForm) -> tuple[dict, SpeechForm]:
     return settings, replace(form, rate=round(form.rate / speed, 3))
 
 
-def reshape(audio: np.ndarray, sr: int, form: SpeechForm) -> np.ndarray:
-    """Resynthesise float mono audio to the form's rate, pitch range and level (Praat PSOLA)."""
+@dataclass(frozen=True)
+class VoiceReference:
+    """How a voice sounds when nothing changes it: pitch range (semitones) and level (dB), as `voice_measures` measures them."""
+
+    pitch_range_st: float
+    level_db: float
+
+
+def _measures(audio: np.ndarray, sr: int) -> tuple[float, float]:
+    import tempfile
+    import wave
+    from pathlib import Path
+
+    from .audio import voice_measures
+
+    with tempfile.TemporaryDirectory() as d:
+        path = Path(d) / "line.wav"
+        with wave.open(str(path), "wb") as w:
+            w.setnchannels(1), w.setsampwidth(2), w.setframerate(sr)
+            w.writeframes((np.clip(audio, -1, 1) * 32767).astype(np.int16).tobytes())
+        m = voice_measures(path, [(0.0, len(audio) / sr)])[0]
+    if m["f0_range_st"] is None or m["intensity_db"] is None:
+        raise ValueError("too little voiced speech to measure")
+    return m["f0_range_st"], m["intensity_db"]
+
+
+def voice_reference(audio: np.ndarray, sr: int) -> VoiceReference:
+    """The reference of a voice, from its speech rendered with neutral settings. Measure it once per voice."""
+    return VoiceReference(*_measures(audio, sr))
+
+
+def reshape(audio: np.ndarray, sr: int, form: SpeechForm, reference: VoiceReference | None = None) -> np.ndarray:
+    """Resynthesise float mono audio to the form's rate, pitch range and level (Praat PSOLA).
+
+    Without `reference`, the pitch range and level change relative to this audio. With it, they are
+    set relative to the voice's reference: a TTS such as ElevenLabs says each line differently, so a
+    change relative to one take would carry that take's own range and level along with it.
+    """
+    if reference is not None:
+        try:
+            own_range, own_level = _measures(audio, sr)
+        except ValueError:
+            own_range, own_level = reference.pitch_range_st, reference.level_db
+        form = replace(form, pitch_range=round(form.pitch_range * reference.pitch_range_st / own_range, 3),
+                       level_db=round(reference.level_db + form.level_db - own_level, 2))
     if form.rate == 1.0 and form.pitch_range == 1.0 and form.level_db == 0.0:
         return audio
     import parselmouth

@@ -4,6 +4,7 @@ import os
 import shutil
 import subprocess
 import wave
+from dataclasses import replace
 from pathlib import Path
 from typing import get_args
 
@@ -20,6 +21,7 @@ from trainr.speech_form import (
     TABLE,
     SpeechForm,
     elevenlabs_settings,
+    voice_reference,
     expressed,
     reshape,
     speech_form,
@@ -257,6 +259,17 @@ def test_every_expression_is_measured_against_the_patients_own_form(sentence, tm
     _check(sentence, tmp_path, f"{emotion}, on {JORDAN}", expressed(own, emotion), own)
 
 
+@needs_say
+def test_a_reference_sets_a_take_back_to_the_voices_own_range_and_level(sentence, tmp_path):
+    """A take that came out wider and louder than the voice is set by its reference, not by itself."""
+    take = reshape(sentence, SR, replace(NEUTRAL, pitch_range=1.5, level_db=4.0))
+    ref = voice_reference(sentence, SR)
+    for form in (NEUTRAL, speech_form(SLOWED)):
+        m = _measure(reshape(take, SR, form, reference=ref), tmp_path / "x.wav")
+        assert m["f0_range_st"] == pytest.approx(ref.pitch_range_st * form.pitch_range, rel=0.15)
+        assert m["intensity_db"] == pytest.approx(ref.level_db + form.level_db, abs=1.0)
+
+
 # ---------------------------------------------------------------- ElevenLabs voice settings
 
 
@@ -343,7 +356,7 @@ def _elevenlabs(text: str, voice_id: str, settings: dict) -> np.ndarray:
 @pytest.mark.parametrize("voice", sorted(VOICES))
 @pytest.mark.parametrize("name,findings", [("low_mood", LOW_MOOD), ("pressured", PRESSURED)])
 def test_elevenlabs_speech_moves_by_the_intended_amount(tmp_path, voice, name, findings):
-    """The whole path: ElevenLabs renders with the form's settings, reshape finishes the rest.
+    """The whole path: ElevenLabs renders with the form's settings, reshape finishes the rest against the voice's reference.
 
     The measure is against the same line rendered with neutral settings. A TTS does not say a line
     the same way twice, so the amount is checked more loosely than for reshape alone.
@@ -351,7 +364,7 @@ def test_elevenlabs_speech_moves_by_the_intended_amount(tmp_path, voice, name, f
     form = speech_form(findings)
     settings, rest = elevenlabs_settings(form)
     neutral = _elevenlabs(SENTENCE, VOICES[voice], elevenlabs_settings(NEUTRAL)[0])
-    out = reshape(_elevenlabs(SENTENCE, VOICES[voice], settings), SR, rest)
+    out = reshape(_elevenlabs(SENTENCE, VOICES[voice], settings), SR, rest, reference=voice_reference(neutral, SR))
 
     LISTEN.mkdir(parents=True, exist_ok=True)
     before, after = _measure(neutral, LISTEN / f"{voice}_original.wav"), _measure(out, LISTEN / f"{voice}_{name}.wav")
