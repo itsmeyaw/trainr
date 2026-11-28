@@ -33,11 +33,12 @@ export type Case = {
   portrait: string | null; // image path relative to the API base, e.g. /api/cases/<id>/portrait
 };
 
+export type Mark = "present" | "absent"; // a missing key is "not assessed"; `true` is a tick saved before marks existed
 export type Note = {
   scratchpad?: string;
   sections?: Record<string, string>;
   risk?: Record<string, string>; // plus overall: "low" | "moderate" | "high" | ""
-  icd10?: { duration_2_weeks?: boolean; symptoms?: Record<string, boolean>; code?: string };
+  icd10?: { duration_2_weeks?: boolean; symptoms?: Record<string, boolean | Mark>; code?: string };
 };
 
 export type Field = { key: string; label: string };

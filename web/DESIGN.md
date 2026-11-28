@@ -35,13 +35,13 @@ Variables are defined in `src/app/globals.css` (`:root` and `@theme inline`). Us
 - `src/components/section.tsx`: `Section` (title, optional action, no description by default) and `Details` (label and value rows).
 - `src/components/marks.tsx`: `Pill` (status word with icon), `LevelMark` (a Level as five bars, no number), `ScoreBar`, `Grade` (A to E tile), `FilledDot`. `levelTone` and `gradeTone` map scores onto the scale.
 - `src/components/countdown.tsx`: the timer pill, which turns red at 2:00 left.
-- Segmented controls (fact filter, overall risk): grey `bg-muted` track, the chosen option a white chip with a hairline (Agent inferred).
+- Segmented controls (fact filter, overall risk, ICD-10 symptom marks): grey `bg-muted` track, the chosen option a white chip with a hairline (Agent inferred).
 
 ## Reference pages
 
 - `src/components/report.tsx`: grade tiles as tabs with the date beside them; Practise next beside a Domains table, Measured strip below; Criteria rows that open to Checks and Evidence; tables with tick and cross cells.
 - `src/components/door-note.tsx`: patient card with time limits on the left; referral and the continue button on the right.
-- `src/components/note-form.tsx`: section rail with filled counts, one section at a time, chart column on the right.
+- `src/components/note-form.tsx`: a tab strip under the header (step number or done tick, title, filled count), one section at a time, chart column on the right. The ICD-10 checklist marks each symptom Present, Absent or Not assessed.
 
 ## Rules
 
@@ -63,3 +63,7 @@ Variables are defined in `src/app/globals.css` (`:root` and `@theme inline`). Us
 - Do not use words about the Student's feelings, intentions or attention. Describe behaviour, as `../docs/design.md` says (Agent inferred).
 - Do not add gradients or decorative illustration. Mint is for completion markers only, never text (Agent inferred).
 - Do not show the door note's service, task, role, setting or on-arrival text; the Student meets the Patient on screen (User confirmed).
+
+## Design lineage
+
+- The note form's horizontal step tabs and the Present / Absent / Not assessed mark on each ICD-10 symptom come from Xiaoxiao's prototype (`ui/form.html` on branch `ground-truth`, commit `923982b`), restyled to this system.

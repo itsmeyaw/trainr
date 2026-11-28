@@ -38,6 +38,8 @@ def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
         assert c.post(f"/api/sessions/{sid}/submit").status_code == 409  # the note comes after the interview
         assert c.post(f"/api/sessions/{sid}/end-interview").json()["status"] == "note"
         assert c.put(f"/api/sessions/{sid}/note", json={"sections": {"hpc": ["not", "text"]}}).status_code == 422
+        assert c.put(f"/api/sessions/{sid}/note", json={"icd10": {"symptoms": {"sleep": "maybe"}}}).status_code == 422
+        assert c.put(f"/api/sessions/{sid}/note", json={"icd10": {"symptoms": {"sleep": "absent", "guilt": True}}}).status_code == 200
         assert c.put(f"/api/sessions/{sid}/note", json={"sections": {"hpc": "Low mood."}}).status_code == 200
         done = c.post(f"/api/sessions/{sid}/submit").json()
         assert done["status"] == "submitted" and done["note"]["sections"]["hpc"] == "Low mood."

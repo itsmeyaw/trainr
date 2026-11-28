@@ -71,6 +71,22 @@ def test_icd10_audit_flags_missed_and_wrongly_ticked_symptoms():
     assert next(c for c in rep["criteria"] if c["id"] == "S1")["level"] == 4
 
 
+def test_symptom_marks_count_only_when_present():
+    # "absent" is not a tick, a missing key is not assessed, and a legacy true still counts as present
+    assert record.icd10_code({"depressed_mood": "present", "loss_of_interest": "present", "sleep": "present",
+                              "guilt": "present", "concentration": "absent", "appetite": True}, True) == "F32.1"
+    assert record.icd10_code({"depressed_mood": "present", "loss_of_interest": "absent", "sleep": "present",
+                              "guilt": "present"}, True) is None
+    note = _note()
+    note["icd10"]["symptoms"].update(sleep="absent", concentration="present", appetite="absent")
+    rep = record.grade(note, cases.load("depression_risk"), asked=set(), llm=_fake_llm())
+    rows = {r["symptom"]: r for r in rep["icd10"]["rows"]}
+    assert rows["sleep"]["status"] == "missed" and rows["sleep"]["ruled_out"]
+    assert rows["appetite"]["status"] == "correct" and rows["appetite"]["ruled_out"]
+    assert any("marked it absent" in f["text"] for f in rep["feedback"] if f["kind"] == "icd10")
+    assert "Symptoms marked absent: Disturbed sleep; Diminished appetite" in record.render(note)
+
+
 def test_a_wrong_statement_counts_once_against_accuracy():
     note = _note()
     note["sections"]["medication_allergies"] = "Takes sertraline 50 mg daily."
