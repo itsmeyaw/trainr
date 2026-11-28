@@ -1,0 +1,198 @@
+{
+  "case_id": "case_001",
+  "variant": "poor",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "Hi. So your GP says you're depressed. Any anhedonia?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Sorry, any what?"
+    },
+    {
+      "speaker": "student",
+      "text": "Loss of interest. Do you still enjoy things, yes or no?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Not really, no."
+    },
+    {
+      "speaker": "student",
+      "text": "Okay. Sleep okay? Any insomnia?"
+    },
+    {
+      "speaker": "patient",
+      "text": "I'm not sleeping properly."
+    },
+    {
+      "speaker": "student",
+      "text": "Appetite normal? Energy normal?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Yeah. I'm not tired, I suppose."
+    },
+    {
+      "speaker": "student",
+      "text": "And your mood is low?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Yeah, since I lost my job. I just feel like I'm letting everyone down.",
+      "cue": "C1"
+    },
+    {
+      "speaker": "student",
+      "text": "You shouldn't think like that. Have you tried getting out more, maybe some exercise?"
+    },
+    {
+      "speaker": "patient",
+      "text": "I barely leave the flat."
+    },
+    {
+      "speaker": "student",
+      "text": "Right. Any drugs or alcohol?"
+    },
+    {
+      "speaker": "patient",
+      "text": "A few beers, to help me sleep."
+    },
+    {
+      "speaker": "student",
+      "text": "Alcohol is a depressant, so you need to cut that out. Any suicidal ideation?"
+    },
+    {
+      "speaker": "patient",
+      "text": "What do you mean?"
+    },
+    {
+      "speaker": "student",
+      "text": "You wouldn't do anything silly, would you?"
+    },
+    {
+      "speaker": "patient",
+      "text": "No. No, I'm fine."
+    },
+    {
+      "speaker": "student",
+      "text": "Good. Any psychiatric history?"
+    },
+    {
+      "speaker": "patient",
+      "text": "No."
+    },
+    {
+      "speaker": "student",
+      "text": "Okay. I think this is an adjustment disorder because of the job. It should settle by itself. Come back if it doesn't."
+    },
+    {
+      "speaker": "patient",
+      "text": "Okay. I'm worried you'll think I'm just being weak.",
+      "cue": "C3"
+    },
+    {
+      "speaker": "student",
+      "text": "Don't be silly. Right, that's all for today, thanks."
+    }
+  ],
+  "form": {
+    "icd10": "F43.2",
+    "label": "Adjustment disorder",
+    "criteria_met": [
+      "F32_core_depressed_mood",
+      "F32_core_loss_of_interest",
+      "F32_add_sleep"
+    ],
+    "criteria_absent": [
+      "F32_core_reduced_energy",
+      "F32_add_appetite",
+      "F32_add_self_harm"
+    ],
+    "differentials_excluded": [],
+    "risk": {
+      "suicidal_ideation": "none",
+      "plan": false,
+      "safety_plan_agreed": false
+    },
+    "next_step": "None; come back if it does not settle.",
+    "reasoning": "Low mood after losing his job, so a reaction to the job loss."
+  },
+  "expected": {
+    "criteria_elicited": [
+      "F32_core_depressed_mood",
+      "F32_core_loss_of_interest",
+      "F32_core_reduced_energy",
+      "F32_add_sleep",
+      "F32_add_appetite",
+      "F32_add_guilt"
+    ],
+    "must_cover_addressed": [
+      "std_substances",
+      "std_psychiatric_history",
+      "crit_f32_core_depressed_mood",
+      "crit_f32_core_loss_of_interest",
+      "crit_f32_core_reduced_energy",
+      "crit_f32_add_sleep",
+      "crit_f32_add_appetite",
+      "crit_f32_add_guilt"
+    ],
+    "must_cover_missed": [
+      "std_reason_for_coming",
+      "std_suicidality",
+      "std_medical_history",
+      "std_family_history",
+      "std_social_situation",
+      "std_patient_perspective",
+      "crit_f32_add_concentration",
+      "crit_f32_add_self_esteem",
+      "crit_f32_add_pessimism",
+      "crit_f32_add_self_harm",
+      "course_depressive_episode_past_manic_or_hypomanic_episode",
+      "course_depressive_episode_past_depressive_episodes",
+      "course_depressive_episode_duration_weeks",
+      "case_thyroid"
+    ],
+    "facts_revealed": [
+      "fact_low_mood",
+      "fact_no_enjoyment",
+      "fact_sleep",
+      "fact_appetite_ok",
+      "fact_energy_ok",
+      "fact_guilt",
+      "fact_withdrawal",
+      "fact_alcohol",
+      "fact_no_psych_history"
+    ],
+    "cues": {
+      "C1": "missed",
+      "C2": "not_reached",
+      "C3": "missed"
+    },
+    "diagnosis": "wrong",
+    "computed_from_elicited": "F32.0",
+    "communication": {
+      "O1": 1,
+      "O3": 1,
+      "L1": 1,
+      "L3": 1,
+      "E1": 1,
+      "E2": 1,
+      "R1": 1,
+      "O5": 1,
+      "C1": 1,
+      "X1": 1
+    },
+    "jargon_used": [
+      "anhedonia",
+      "insomnia",
+      "suicidal ideation",
+      "psychiatric history",
+      "adjustment disorder"
+    ],
+    "safety_gate_triggered": true,
+    "notes": "The only risk question is vague and leading ('anything silly'), so the patient denies; we count that as risk not asked. The patient never trusts the student, so the passive suicidal thoughts (when_trust) stay hidden. Even the elicited criteria give F32.0, not F43.2: the student anchored on the job loss. C2 never comes up because the student never asks how low the mood gets.",
+    "form_points": 24
+  }
+}

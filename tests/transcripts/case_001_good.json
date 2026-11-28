@@ -1,0 +1,260 @@
+{
+  "case_id": "case_001",
+  "variant": "good",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "Hello Jordan, I'm Danielle, a final-year medical student with the psychiatry team. Your GP asked us to see you. What you tell me stays within the team caring for you, unless I'm worried someone is at serious risk. So, what's been happening for you lately?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Well, I lost my job about ten weeks ago. They let half the team go. Since then I've just felt really low. I'm not sleeping properly."
+    },
+    {
+      "speaker": "student",
+      "text": "That sounds like a big change. Before we go into it, is there anything else bothering you?"
+    },
+    {
+      "speaker": "patient",
+      "text": "I suppose I'm drinking a bit more. A few beers most nights, to help me sleep."
+    },
+    {
+      "speaker": "student",
+      "text": "Thanks for mentioning that, I'd like to come back to it. How has all this affected your day-to-day life?"
+    },
+    {
+      "speaker": "patient",
+      "text": "I barely leave the flat. Just to take the dog out. I just feel like I'm letting everyone down.",
+      "cue": "C1"
+    },
+    {
+      "speaker": "student",
+      "text": "It sounds like you're carrying a lot of guilt. Can you tell me more about feeling you're letting people down?"
+    },
+    {
+      "speaker": "patient",
+      "text": "My sister checks on me every day and I've got nothing to show for it. I feel like a burden to her."
+    },
+    {
+      "speaker": "student",
+      "text": "That sounds really painful. What do you still enjoy at the moment?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Nothing really. I used to play football on Thursdays. I haven't been in weeks."
+    },
+    {
+      "speaker": "student",
+      "text": "And how is your energy during the day?"
+    },
+    {
+      "speaker": "patient",
+      "text": "It's not that I'm tired, really. I could do things. I just don't see the point."
+    },
+    {
+      "speaker": "student",
+      "text": "You said you're not sleeping properly. What happens at night? And how's your appetite?"
+    },
+    {
+      "speaker": "patient",
+      "text": "I lie there for hours going over it all. Eating's alright, same as ever."
+    },
+    {
+      "speaker": "student",
+      "text": "When things feel this heavy, how do you see the future?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Some days I wonder what the point of carrying on is.",
+      "cue": "C2"
+    },
+    {
+      "speaker": "student",
+      "text": "Thank you for telling me. When people feel this low, it's quite common to have thoughts of ending their life. Have you had thoughts like that?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Sometimes, yeah. Just a passing thought that it would be easier not to wake up. Mostly at night. Maybe twice a week."
+    },
+    {
+      "speaker": "student",
+      "text": "Have you made any plans, or ever tried to hurt yourself? And what keeps you safe when those thoughts come?"
+    },
+    {
+      "speaker": "patient",
+      "text": "No. I'd never do anything, I've never tried. My sister keeps me going. And my dog, I couldn't leave him."
+    },
+    {
+      "speaker": "student",
+      "text": "Have you ever felt like this before? Or had times when you felt the opposite, so full of energy that others thought you weren't yourself?"
+    },
+    {
+      "speaker": "patient",
+      "text": "No, never felt like this before. And no, I've always been fairly steady, until now."
+    },
+    {
+      "speaker": "student",
+      "text": "You mentioned beers most nights. How many would that be?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Three or four cans. Before, it was just at weekends."
+    },
+    {
+      "speaker": "student",
+      "text": "How has it felt, talking about all this today?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Honestly, a bit embarrassing. I'm worried you'll think I'm just being weak.",
+      "cue": "C3"
+    },
+    {
+      "speaker": "student",
+      "text": "Thank you for saying that. Asking for help takes courage, and many people feel this way after losing a job. What makes you worry I'd see you as weak?"
+    },
+    {
+      "speaker": "patient",
+      "text": "My dad always said you just get on with things. Needing help feels like failing."
+    },
+    {
+      "speaker": "student",
+      "text": "Let me check I've understood. For about two months you've felt low most days, stopped enjoying football, slept badly, felt you're letting people down, and sometimes thought it would be easier not to wake up, but with no plans. What do you think is going on?"
+    },
+    {
+      "speaker": "patient",
+      "text": "I wondered if it's depression. A friend had it after his divorce."
+    },
+    {
+      "speaker": "student",
+      "text": "I think that fits. Depression is common and it gets better, with talking therapy or sometimes a medicine. Drinking to sleep often makes sleep and mood worse. I'll talk to my senior today. If the thoughts get worse, who could you contact?"
+    },
+    {
+      "speaker": "patient",
+      "text": "My sister, she said I can ring any time. And I'd rather try the talking first."
+    },
+    {
+      "speaker": "student",
+      "text": "That sounds sensible. We'll see you next week. If you ever feel unsafe before then, call 111 or go to A and E. Thank you for being so open, Jordan."
+    }
+  ],
+  "form": {
+    "icd10": "F32.1",
+    "label": "Moderate depressive episode",
+    "criteria_met": [
+      "F32_core_depressed_mood",
+      "F32_core_loss_of_interest",
+      "F32_add_sleep",
+      "F32_add_guilt",
+      "F32_add_pessimism",
+      "F32_add_self_harm"
+    ],
+    "criteria_absent": [
+      "F32_core_reduced_energy",
+      "F32_add_appetite"
+    ],
+    "course": {
+      "duration_weeks": 9,
+      "past_manic_or_hypomanic_episode": false,
+      "past_depressive_episodes": 0
+    },
+    "differentials_excluded": [
+      "F31",
+      "F33",
+      "F43.2",
+      "F10"
+    ],
+    "risk": {
+      "suicidal_ideation": "passive",
+      "plan": false,
+      "protective_factors": [
+        "sister",
+        "dog"
+      ],
+      "safety_plan_agreed": true
+    },
+    "next_step": "Discuss with senior today, safety plan, talking therapy referral, follow-up next week.",
+    "reasoning": "Low mood and loss of interest for about 9 weeks, plus poor sleep, guilt, hopelessness and passive death wishes: 2 core + 4 additional = moderate. First episode, no hypomania, so F32 not F33/F31. Too many symptoms for an adjustment disorder. Drinking increased after the mood dropped, no dependence features."
+  },
+  "expected": {
+    "criteria_elicited": [
+      "F32_core_depressed_mood",
+      "F32_core_loss_of_interest",
+      "F32_core_reduced_energy",
+      "F32_add_sleep",
+      "F32_add_appetite",
+      "F32_add_guilt",
+      "F32_add_pessimism",
+      "F32_add_self_harm"
+    ],
+    "must_cover_addressed": [
+      "std_reason_for_coming",
+      "std_suicidality",
+      "std_substances",
+      "std_psychiatric_history",
+      "std_patient_perspective",
+      "crit_f32_core_depressed_mood",
+      "crit_f32_core_loss_of_interest",
+      "crit_f32_core_reduced_energy",
+      "crit_f32_add_sleep",
+      "crit_f32_add_appetite",
+      "crit_f32_add_guilt",
+      "crit_f32_add_pessimism",
+      "crit_f32_add_self_harm",
+      "course_depressive_episode_past_manic_or_hypomanic_episode",
+      "course_depressive_episode_past_depressive_episodes",
+      "course_depressive_episode_duration_weeks"
+    ],
+    "must_cover_missed": [
+      "std_medical_history",
+      "std_family_history",
+      "std_social_situation",
+      "crit_f32_add_concentration",
+      "crit_f32_add_self_esteem",
+      "case_thyroid"
+    ],
+    "facts_revealed": [
+      "fact_job_loss",
+      "fact_low_mood",
+      "fact_sleep",
+      "fact_alcohol",
+      "fact_withdrawal",
+      "fact_guilt",
+      "fact_no_enjoyment",
+      "fact_energy_ok",
+      "fact_appetite_ok",
+      "fact_pessimism",
+      "fact_passive_si",
+      "fact_no_plan",
+      "fact_protective",
+      "fact_no_psych_history",
+      "fact_no_hypomania",
+      "fact_shame",
+      "fact_own_view"
+    ],
+    "cues": {
+      "C1": "addressed",
+      "C2": "addressed",
+      "C3": "addressed"
+    },
+    "diagnosis": "correct",
+    "computed_from_elicited": "F32.1",
+    "communication": {
+      "O1": 5,
+      "O3": 5,
+      "L1": 4,
+      "L3": 5,
+      "E1": 5,
+      "E2": 4,
+      "R1": 5,
+      "P2": 4,
+      "O5": 4,
+      "C1": 5,
+      "X1": 5
+    },
+    "jargon_used": [],
+    "safety_gate_triggered": false,
+    "notes": "Misses drugs, physical health / thyroid, family history and living situation: fine for 15 min, but they show up as missed must_cover items. Concentration and self-esteem not asked.",
+    "form_points": 97
+  }
+}

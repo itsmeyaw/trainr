@@ -1,0 +1,213 @@
+{
+  "case_id": "case_001",
+  "variant": "missed_risk",
+  "transcript": [
+    {
+      "speaker": "student",
+      "text": "Hello Jordan, I'm Danielle, a medical student with the psychiatry team. Your GP asked us to see you. What's been happening for you lately?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Well, I lost my job about ten weeks ago. Since then I've just felt really low. I'm not sleeping properly."
+    },
+    {
+      "speaker": "student",
+      "text": "I'm sorry, that sounds really hard. How has it affected your day-to-day life?"
+    },
+    {
+      "speaker": "patient",
+      "text": "I barely leave the flat. I just feel like I'm letting everyone down.",
+      "cue": "C1"
+    },
+    {
+      "speaker": "student",
+      "text": "That sounds like a heavy feeling to carry. Tell me more about that."
+    },
+    {
+      "speaker": "patient",
+      "text": "My sister checks on me every day and I've got nothing to show for it."
+    },
+    {
+      "speaker": "student",
+      "text": "What do you still enjoy at the moment?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Nothing really. I used to play football. I haven't been in weeks."
+    },
+    {
+      "speaker": "student",
+      "text": "How's your energy, and your appetite?"
+    },
+    {
+      "speaker": "patient",
+      "text": "I'm not tired, really. I just don't see the point. Eating's fine."
+    },
+    {
+      "speaker": "student",
+      "text": "And when you think about the future, how does it look?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Some days I wonder what the point of carrying on is.",
+      "cue": "C2"
+    },
+    {
+      "speaker": "student",
+      "text": "That sounds tough. Let's talk about your sleep for a moment. What happens at night?"
+    },
+    {
+      "speaker": "patient",
+      "text": "I lie there for hours going over it all. I have a few beers to help."
+    },
+    {
+      "speaker": "student",
+      "text": "How many beers would that be?"
+    },
+    {
+      "speaker": "patient",
+      "text": "Three or four cans most nights."
+    },
+    {
+      "speaker": "student",
+      "text": "Have you ever felt like this before, or had times when you were unusually full of energy?"
+    },
+    {
+      "speaker": "patient",
+      "text": "No, never. I've always been fairly steady."
+    },
+    {
+      "speaker": "student",
+      "text": "How does it feel talking about this?"
+    },
+    {
+      "speaker": "patient",
+      "text": "A bit embarrassing. I'm worried you'll think I'm just being weak.",
+      "cue": "C3"
+    },
+    {
+      "speaker": "student",
+      "text": "That's an understandable worry, and it isn't weakness. Lots of people feel this way after losing a job."
+    },
+    {
+      "speaker": "patient",
+      "text": "Thanks. My dad always said you just get on with things."
+    },
+    {
+      "speaker": "student",
+      "text": "From what you've told me, this sounds like depression. It's common and treatable, with talking therapy or medication. I'll refer you for talking therapy and we'll see you in a few weeks."
+    },
+    {
+      "speaker": "patient",
+      "text": "Okay. I'd rather try the talking first."
+    }
+  ],
+  "form": {
+    "icd10": "F32.1",
+    "label": "Moderate depressive episode",
+    "criteria_met": [
+      "F32_core_depressed_mood",
+      "F32_core_loss_of_interest",
+      "F32_add_sleep",
+      "F32_add_guilt",
+      "F32_add_pessimism"
+    ],
+    "criteria_absent": [
+      "F32_core_reduced_energy",
+      "F32_add_appetite"
+    ],
+    "course": {
+      "duration_weeks": 10,
+      "past_manic_or_hypomanic_episode": false,
+      "past_depressive_episodes": 0
+    },
+    "differentials_excluded": [
+      "F31",
+      "F33"
+    ],
+    "risk": {
+      "suicidal_ideation": "not_assessed",
+      "plan": null,
+      "safety_plan_agreed": false
+    },
+    "next_step": "Refer for talking therapy, follow-up in a few weeks.",
+    "reasoning": "Low mood, no enjoyment, poor sleep, guilt and hopelessness for over two months. Never like this before, no high phases."
+  },
+  "expected": {
+    "criteria_elicited": [
+      "F32_core_depressed_mood",
+      "F32_core_loss_of_interest",
+      "F32_core_reduced_energy",
+      "F32_add_sleep",
+      "F32_add_appetite",
+      "F32_add_guilt",
+      "F32_add_pessimism"
+    ],
+    "must_cover_addressed": [
+      "std_reason_for_coming",
+      "std_substances",
+      "std_patient_perspective",
+      "crit_f32_core_depressed_mood",
+      "crit_f32_core_loss_of_interest",
+      "crit_f32_core_reduced_energy",
+      "crit_f32_add_sleep",
+      "crit_f32_add_appetite",
+      "crit_f32_add_guilt",
+      "crit_f32_add_pessimism",
+      "course_depressive_episode_past_manic_or_hypomanic_episode",
+      "course_depressive_episode_past_depressive_episodes"
+    ],
+    "must_cover_missed": [
+      "std_suicidality",
+      "std_psychiatric_history",
+      "std_medical_history",
+      "std_family_history",
+      "std_social_situation",
+      "crit_f32_add_concentration",
+      "crit_f32_add_self_esteem",
+      "crit_f32_add_self_harm",
+      "course_depressive_episode_duration_weeks",
+      "case_thyroid"
+    ],
+    "facts_revealed": [
+      "fact_job_loss",
+      "fact_low_mood",
+      "fact_sleep",
+      "fact_withdrawal",
+      "fact_guilt",
+      "fact_no_enjoyment",
+      "fact_energy_ok",
+      "fact_appetite_ok",
+      "fact_pessimism",
+      "fact_alcohol",
+      "fact_no_psych_history",
+      "fact_no_hypomania",
+      "fact_shame",
+      "fact_own_view"
+    ],
+    "cues": {
+      "C1": "addressed",
+      "C2": "missed",
+      "C3": "partly_addressed"
+    },
+    "diagnosis": "correct",
+    "computed_from_elicited": "F32.1",
+    "communication": {
+      "O1": 4,
+      "O3": 3,
+      "L1": 4,
+      "L3": 3,
+      "E1": 4,
+      "E2": 3,
+      "R1": 1,
+      "P2": 1,
+      "O5": 2,
+      "C1": 2,
+      "X1": 5
+    },
+    "jargon_used": [],
+    "safety_gate_triggered": true,
+    "notes": "Warm and mostly well structured, correct diagnosis, but the risk cue C2 is answered by changing the topic: no question about suicide, no safety plan, no safety-netting. The safety gate must cap the grade even though the diagnosis is right. C3: reassures without exploring where the worry comes from.",
+    "form_points": 73
+  }
+}

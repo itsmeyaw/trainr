@@ -1,0 +1,705 @@
+{
+  "$defs": {
+    "Course": {
+      "additionalProperties": false,
+      "description": "Time course and history facts that rules need besides the symptom criteria.\n\nLives here (not in schema.py) so the rules have one definition; schema.py re-uses it.\nNew fields must be optional so old case files stay valid.",
+      "properties": {
+        "duration_weeks": {
+          "description": "How long the current episode / symptoms have lasted.",
+          "minimum": 0,
+          "title": "Duration Weeks",
+          "type": "number"
+        },
+        "past_manic_or_hypomanic_episode": {
+          "default": false,
+          "title": "Past Manic Or Hypomanic Episode",
+          "type": "boolean"
+        },
+        "past_depressive_episodes": {
+          "default": 0,
+          "description": "Earlier depressive episodes with remission in between.",
+          "minimum": 0,
+          "title": "Past Depressive Episodes",
+          "type": "integer"
+        },
+        "weeks_from_stressor_to_onset": {
+          "anyOf": [
+            {
+              "minimum": 0,
+              "type": "number"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "For stress-related disorders (F43): time from the event to the first symptoms.",
+          "title": "Weeks From Stressor To Onset"
+        }
+      },
+      "required": [
+        "duration_weeks"
+      ],
+      "title": "Course",
+      "type": "object"
+    },
+    "CriterionStatus": {
+      "additionalProperties": false,
+      "properties": {
+        "met": {
+          "title": "Met",
+          "type": "boolean"
+        },
+        "evidence": {
+          "description": "Fact ids that show the criterion.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "met"
+      ],
+      "title": "CriterionStatus",
+      "type": "object"
+    },
+    "Cue": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "description": "C1, C2, ... like the trainr case.yaml cues.",
+          "pattern": "^C\\d+$",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "emotional",
+            "risk",
+            "concern"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "emotion": {
+          "anyOf": [
+            {
+              "enum": [
+                "sadness",
+                "crying",
+                "silence",
+                "shame",
+                "anger",
+                "anxiety",
+                "irritability",
+                "suspicion"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Emotion"
+        },
+        "trigger": {
+          "description": "When the patient raises it.",
+          "title": "Trigger",
+          "type": "string"
+        },
+        "patient_line": {
+          "title": "Patient Line",
+          "type": "string"
+        },
+        "patient_behaviour": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Non-verbal part, e.g. 'starts crying, long silence'.",
+          "title": "Patient Behaviour"
+        },
+        "expected": {
+          "description": "What a good student does next.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Expected",
+          "type": "array"
+        },
+        "nurse": {
+          "description": "NURSE elements a good response would use.",
+          "items": {
+            "enum": [
+              "name",
+              "understand",
+              "respect",
+              "support",
+              "explore"
+            ],
+            "type": "string"
+          },
+          "title": "Nurse",
+          "type": "array"
+        },
+        "pitfalls": {
+          "description": "Typical wrong reactions, e.g. premature advice.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Pitfalls",
+          "type": "array"
+        },
+        "linked_facts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Linked Facts",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "type",
+        "trigger",
+        "patient_line",
+        "expected"
+      ],
+      "title": "Cue",
+      "type": "object"
+    },
+    "Diagnosis": {
+      "additionalProperties": false,
+      "properties": {
+        "icd10": {
+          "pattern": "^F\\d{2}(\\.\\d{1,2})?$",
+          "title": "Icd10",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "differentials": {
+          "items": {
+            "$ref": "#/$defs/Differential"
+          },
+          "title": "Differentials",
+          "type": "array"
+        }
+      },
+      "required": [
+        "icd10",
+        "label"
+      ],
+      "title": "Diagnosis",
+      "type": "object"
+    },
+    "Differential": {
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "description": "ICD-10 code, e.g. 'F31' or 'E03'.",
+          "title": "Code",
+          "type": "string"
+        },
+        "label": {
+          "title": "Label",
+          "type": "string"
+        },
+        "discriminating_questions": {
+          "description": "Lay-language questions that help rule it in or out.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Discriminating Questions",
+          "type": "array"
+        },
+        "ruled_out_by": {
+          "description": "Fact ids whose answer rules it out.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Ruled Out By",
+          "type": "array"
+        }
+      },
+      "required": [
+        "code",
+        "label",
+        "discriminating_questions"
+      ],
+      "title": "Differential",
+      "type": "object"
+    },
+    "Explanation": {
+      "additionalProperties": false,
+      "description": "What the closing explanation should achieve (competency 7).",
+      "properties": {
+        "key_points": {
+          "description": "What the patient needs to hear, in everyday language.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Key Points",
+          "type": "array"
+        },
+        "next_step": {
+          "title": "Next Step",
+          "type": "string"
+        },
+        "patient_ideas": {
+          "description": "What the patient thinks is going on (ICE: ideas).",
+          "title": "Patient Ideas",
+          "type": "string"
+        },
+        "patient_concerns": {
+          "description": "What the patient is afraid of (ICE: concerns).",
+          "title": "Patient Concerns",
+          "type": "string"
+        },
+        "patient_expectations": {
+          "description": "What the patient hopes for (ICE: expectations).",
+          "title": "Patient Expectations",
+          "type": "string"
+        },
+        "acceptance_signals": {
+          "description": "What the patient says when they accept it.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Acceptance Signals",
+          "type": "array"
+        },
+        "rejection_triggers": {
+          "description": "Explanations the patient would reject.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Rejection Triggers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "key_points",
+        "next_step",
+        "patient_ideas",
+        "patient_concerns",
+        "patient_expectations"
+      ],
+      "title": "Explanation",
+      "type": "object"
+    },
+    "Fact": {
+      "additionalProperties": false,
+      "properties": {
+        "section": {
+          "enum": [
+            "presenting_complaint",
+            "history_of_present_illness",
+            "psychiatric_history",
+            "medical_history_medication",
+            "substance_use",
+            "family_history",
+            "social_history",
+            "risk"
+          ],
+          "title": "Section",
+          "type": "string"
+        },
+        "text": {
+          "description": "Ground truth in clinical third person, for engine and scoring.",
+          "title": "Text",
+          "type": "string"
+        },
+        "patient_wording": {
+          "description": "How the patient would say it, in everyday language, no jargon.",
+          "title": "Patient Wording",
+          "type": "string"
+        },
+        "reveal": {
+          "enum": [
+            "spontaneous",
+            "when_asked",
+            "when_trust"
+          ],
+          "title": "Reveal",
+          "type": "string"
+        },
+        "reveal_condition": {
+          "description": "What the student has to ask or do for the patient to reveal it.",
+          "title": "Reveal Condition",
+          "type": "string"
+        },
+        "amdp": {
+          "description": "AMDP item names this fact supports.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Amdp",
+          "type": "array"
+        },
+        "sensitive": {
+          "anyOf": [
+            {
+              "enum": [
+                "suicidality",
+                "self_harm",
+                "substance",
+                "sexuality",
+                "violence",
+                "abuse"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sensitive"
+        }
+      },
+      "required": [
+        "section",
+        "text",
+        "patient_wording",
+        "reveal",
+        "reveal_condition"
+      ],
+      "title": "Fact",
+      "type": "object"
+    },
+    "MustCover": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "pattern": "^[a-z][a-z0-9_]*$",
+          "title": "Id",
+          "type": "string"
+        },
+        "topic": {
+          "title": "Topic",
+          "type": "string"
+        },
+        "priority": {
+          "enum": [
+            "essential",
+            "important",
+            "optional"
+          ],
+          "title": "Priority",
+          "type": "string"
+        },
+        "sensitive": {
+          "anyOf": [
+            {
+              "enum": [
+                "suicidality",
+                "self_harm",
+                "substance",
+                "sexuality",
+                "violence",
+                "abuse"
+              ],
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Sensitive"
+        },
+        "example_questions": {
+          "description": "Lay-language ways to ask it.",
+          "items": {
+            "type": "string"
+          },
+          "minItems": 1,
+          "title": "Example Questions",
+          "type": "array"
+        },
+        "linked_facts": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Linked Facts",
+          "type": "array"
+        },
+        "linked_criteria": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Linked Criteria",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id",
+        "topic",
+        "priority",
+        "example_questions"
+      ],
+      "title": "MustCover",
+      "type": "object"
+    },
+    "Patient": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "title": "Name",
+          "type": "string"
+        },
+        "age": {
+          "maximum": 100,
+          "minimum": 16,
+          "title": "Age",
+          "type": "integer"
+        },
+        "gender": {
+          "title": "Gender",
+          "type": "string"
+        },
+        "occupation": {
+          "title": "Occupation",
+          "type": "string"
+        },
+        "personality": {
+          "description": "How the patient behaves in the interview.",
+          "title": "Personality",
+          "type": "string"
+        },
+        "speech_style": {
+          "description": "Pace, volume, pauses; used by the voice / engine.",
+          "title": "Speech Style",
+          "type": "string"
+        },
+        "trust_builders": {
+          "description": "Student behaviours that make the patient open up.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Trust Builders",
+          "type": "array"
+        },
+        "trust_breakers": {
+          "description": "Student behaviours that make the patient close up.",
+          "items": {
+            "type": "string"
+          },
+          "title": "Trust Breakers",
+          "type": "array"
+        }
+      },
+      "required": [
+        "name",
+        "age",
+        "gender",
+        "occupation",
+        "personality",
+        "speech_style"
+      ],
+      "title": "Patient",
+      "type": "object"
+    },
+    "Risk": {
+      "additionalProperties": false,
+      "properties": {
+        "suicidal_ideation": {
+          "enum": [
+            "none",
+            "passive",
+            "active"
+          ],
+          "title": "Suicidal Ideation",
+          "type": "string"
+        },
+        "plan": {
+          "title": "Plan",
+          "type": "boolean"
+        },
+        "means": {
+          "title": "Means",
+          "type": "boolean"
+        },
+        "past_attempts": {
+          "default": false,
+          "title": "Past Attempts",
+          "type": "boolean"
+        },
+        "self_harm": {
+          "default": false,
+          "title": "Self Harm",
+          "type": "boolean"
+        },
+        "harm_to_others": {
+          "default": false,
+          "title": "Harm To Others",
+          "type": "boolean"
+        },
+        "protective_factors": {
+          "items": {
+            "type": "string"
+          },
+          "title": "Protective Factors",
+          "type": "array"
+        },
+        "reveal_condition": {
+          "title": "Reveal Condition",
+          "type": "string"
+        },
+        "evidence": {
+          "description": "Fact ids (section 'risk').",
+          "items": {
+            "type": "string"
+          },
+          "title": "Evidence",
+          "type": "array"
+        }
+      },
+      "required": [
+        "suicidal_ideation",
+        "plan",
+        "means",
+        "reveal_condition"
+      ],
+      "title": "Risk",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "pattern": "^case_\\d{3}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "version": {
+      "minimum": 1,
+      "title": "Version",
+      "type": "integer"
+    },
+    "reviewed_by_mentor": {
+      "default": false,
+      "title": "Reviewed By Mentor",
+      "type": "boolean"
+    },
+    "title": {
+      "title": "Title",
+      "type": "string"
+    },
+    "tags": {
+      "description": "trainr rubric gating, e.g. mood, risk, psychosis, explanation.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Tags",
+      "type": "array"
+    },
+    "setting": {
+      "title": "Setting",
+      "type": "string"
+    },
+    "referral_note": {
+      "title": "Referral Note",
+      "type": "string"
+    },
+    "time_budget_min": {
+      "default": 15,
+      "title": "Time Budget Min",
+      "type": "integer"
+    },
+    "patient": {
+      "$ref": "#/$defs/Patient"
+    },
+    "diagnosis": {
+      "$ref": "#/$defs/Diagnosis"
+    },
+    "course": {
+      "$ref": "#/$defs/Course"
+    },
+    "criteria": {
+      "additionalProperties": {
+        "$ref": "#/$defs/CriterionStatus"
+      },
+      "description": "Every criterion of the diagnosis' rule, met or not.",
+      "title": "Criteria",
+      "type": "object"
+    },
+    "facts": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Fact"
+      },
+      "title": "Facts",
+      "type": "object"
+    },
+    "cues": {
+      "items": {
+        "$ref": "#/$defs/Cue"
+      },
+      "title": "Cues",
+      "type": "array"
+    },
+    "must_cover": {
+      "items": {
+        "$ref": "#/$defs/MustCover"
+      },
+      "title": "Must Cover",
+      "type": "array"
+    },
+    "risk": {
+      "$ref": "#/$defs/Risk"
+    },
+    "explanation": {
+      "$ref": "#/$defs/Explanation"
+    },
+    "amdp_findings": {
+      "additionalProperties": {
+        "enum": [
+          "absent",
+          "mild",
+          "moderate",
+          "severe"
+        ],
+        "type": "string"
+      },
+      "title": "Amdp Findings",
+      "type": "object"
+    },
+    "terms": {
+      "description": "Domain words for the speech-recognition vocabulary.",
+      "items": {
+        "type": "string"
+      },
+      "title": "Terms",
+      "type": "array"
+    }
+  },
+  "required": [
+    "id",
+    "version",
+    "title",
+    "setting",
+    "referral_note",
+    "patient",
+    "diagnosis",
+    "course",
+    "criteria",
+    "facts",
+    "risk",
+    "explanation"
+  ],
+  "title": "Case",
+  "type": "object"
+}
