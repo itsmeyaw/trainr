@@ -20,8 +20,10 @@ from pathlib import Path
 
 import aiohttp
 import yaml
+from aiobotocore.config import AioConfig
+from aiobotocore.session import AioSession
 from livekit import rtc
-from livekit.agents import Agent, AgentServer, AgentSession, JobContext, JobProcess, StopResponse, inference, llm
+from livekit.agents import Agent, AgentServer, AgentSession, JobContext, JobProcess, StopResponse, inference, llm, stt
 from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, silero, simli
 from openai import AsyncOpenAI
@@ -34,14 +36,14 @@ API = os.environ.get("API_URL", "http://localhost:8000")
 TOKEN = os.environ.get("INTERNAL_TOKEN", "")
 REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
 TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
-DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
+DECISIONS_TIMEOUT = 0.7  # past this the patient answers on the previous state rather than keep the student waiting
 TAG = re.compile(r"\[[^\]]*\]\s*")
 KEYTERMS = ["anhedonia", "antidepressant", "sertraline", "citalopram", "fluoxetine", "suicidal", "self-harm",
             "Samaritans", "redundancy", "insomnia", "CBT", "GP"]
 
 
 def setup(proc: JobProcess) -> None:
-    proc.userdata["vad"] = silero.VAD.load(min_silence_duration=0.35)  # the end-of-turn model guards against cutting in
+    proc.userdata["vad"] = silero.VAD.load(min_silence_duration=0.25)  # the end-of-turn model guards against cutting in
 
 
 server = AgentServer(setup_fnc=setup, num_idle_processes=1)  # each warm process holds ~0.5 GB of models
@@ -58,6 +60,8 @@ class Patient(Agent):
         self._decisions = AsyncOpenAI()
         self._labels: dict[str, asyncio.Task] = {}
         self._plans: dict[tuple[str, bool], tuple[controller.State, controller.Guidance, dict]] = {}
+        self._stt_events: asyncio.Queue | None = None
+        self._partial: stt.SpeechData | None = None  # the latest partial transcript not yet committed
         super().__init__(instructions=controller.instructions(case, self.state))
 
     async def _decide(self, text: str) -> dict:
@@ -89,6 +93,37 @@ class Patient(Agent):
             self._plans[key] = (st, controller.step(self.case, st, got["labels"], text, self.interrupted), got)
         return self._plans[key]
 
+    def speech_ended(self) -> None:
+        """The student stopped: label the latest partial now and hand it to the framework as a preflight transcript, so
+        the reply starts ~0.2 s before ElevenLabs commits. A final transcript with other text replaces that reply."""
+        if not (self.begun.is_set() and self._partial and self._stt_events):
+            return
+        self.labels(self._partial.text)
+        self._stt_events.put_nowait(stt.SpeechEvent(type=stt.SpeechEventType.PREFLIGHT_TRANSCRIPT, alternatives=[self._partial]))
+        self._partial = None
+
+    async def stt_node(self, audio, model_settings):
+        self._stt_events = events = asyncio.Queue()
+
+        async def pump() -> None:
+            try:
+                async for ev in Agent.default.stt_node(self, audio, model_settings):
+                    events.put_nowait(ev)
+            finally:
+                events.put_nowait(None)
+
+        task = asyncio.create_task(pump())
+        try:
+            while (ev := await events.get()) is not None:
+                if ev.type == stt.SpeechEventType.INTERIM_TRANSCRIPT and ev.alternatives and ev.alternatives[0].text:
+                    self._partial = ev.alternatives[0]
+                elif ev.type == stt.SpeechEventType.FINAL_TRANSCRIPT:
+                    self._partial = None
+                yield ev
+            await task  # re-raises an STT failure
+        finally:
+            task.cancel()
+
     async def on_user_turn_completed(self, turn_ctx: llm.ChatContext, new_message: llm.ChatMessage) -> None:
         if not self.begun.is_set():
             raise StopResponse()  # calibration is still running: the interview has not begun
@@ -116,10 +151,50 @@ class Patient(Agent):
             yield chunk
 
 
+class _KeptOpen(AioSession):
+    """livekit-plugins-aws opens a Bedrock client, and so a new TLS connection, for every reply (~0.25 s). This session
+    hands it one client kept open for the whole process, with connections kept alive across the gap between turns."""
+
+    _client = None
+    _lock: asyncio.Lock | None = None
+
+    def create_client(self, *args, **kwargs):
+        session = self
+
+        class _Shared:
+            async def __aenter__(self):
+                session._lock = session._lock or asyncio.Lock()
+                async with session._lock:
+                    if session._client is None:
+                        cfg = AioConfig(connector_args={"keepalive_timeout": 120})
+                        kwargs["config"] = cfg.merge(kwargs["config"]) if kwargs.get("config") else cfg
+                        session._client = await AioSession.create_client(session, *args, **kwargs).__aenter__()
+                return session._client
+
+            async def __aexit__(self, *exc) -> None:
+                return None
+
+        return _Shared()
+
+
+BEDROCK = _KeptOpen()
+BEDROCK.set_config_variable("region", "us-east-1")
+
+
 def _llm() -> aws.LLM:
     thinking = {"type": "disabled"} if "haiku" in REPLY_MODEL else {"type": "between_tools"}  # Sonnet 5.5 rejects "disabled"
-    return aws.LLM(model=REPLY_MODEL, region="us-east-1", max_output_tokens=300, cache_system=True,
+    return aws.LLM(model=REPLY_MODEL, max_output_tokens=300, cache_system=True, session=BEDROCK,
                    additional_request_fields={"thinking": thinking})
+
+
+async def _warm_llm() -> None:
+    """Open the kept Bedrock connection during calibration, so the first reply does not pay for it."""
+    try:
+        async with BEDROCK.create_client("bedrock-runtime") as client:
+            await client.converse(modelId=REPLY_MODEL, messages=[{"role": "user", "content": [{"text": "Hi"}]}],
+                                  inferenceConfig={"maxTokens": 1})
+    except Exception as e:
+        log.warning("bedrock warm-up failed: %r", e)
 
 
 async def _warm_voice(http: aiohttp.ClientSession, voice_id: str) -> None:
@@ -178,6 +253,11 @@ async def entrypoint(ctx: JobContext) -> None:
             early.update(words=n, at=time.time())
             patient.labels(ev.transcript)
 
+    @session.on("user_state_changed")
+    def _user_state(ev) -> None:
+        if ev.old_state == "speaking" and ev.new_state == "listening":  # VAD end of speech
+            patient.speech_ended()
+
     @session.on("conversation_item_added")
     def _item(ev) -> None:
         item = ev.item
@@ -215,7 +295,7 @@ async def entrypoint(ctx: JobContext) -> None:
     ctx.add_shutdown_callback(_close)
     await ctx.connect()
     tts.prewarm()
-    warm = [asyncio.create_task(_warm_voice(http, voice)), patient.labels("Hello.")]
+    warm = [asyncio.create_task(_warm_voice(http, voice)), asyncio.create_task(_warm_llm()), patient.labels("Hello.")]
     face = os.environ.get("SIMLI_FACE_ID") or case["patient_agent"].get("avatar_face_id")
     if os.environ.get("SIMLI_API_KEY") and face:
         try:
