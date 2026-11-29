@@ -234,7 +234,7 @@ async def test_stacked_interrupted_closing_and_mixed_turns_miss():
     p = await ready(state)
     sleep = {"sleep": 1.0, **OPEN}
     assert p.match(*live(state, sleep, "How are you sleeping?"))
-    assert p.match(*live(state, sleep, "How are you sleeping? And eating?")) is None  # stacked
+    assert p.match(*live(state, sleep, "How are you sleeping? And eating? Any weight change?")) is None  # stacked
     assert p.match(*live(state, sleep, "How are you sleeping?", interrupted=True)) is None
     assert p.match(*live(state, {**sleep, "closing": 0.9}, "Last thing, how's your sleep?")) is None
     assert p.match(*live(state, {**sleep, "mood": 1.0}, "How's your mood and sleep?")) is None
