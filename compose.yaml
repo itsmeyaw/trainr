@@ -40,6 +40,10 @@ services:
       <<: *server-env
       EARLY_INTERVIEW: "1"  # grade the Interview while the Record is written; needs an api that withholds it
 
+  casegen:  # generates cases from a description (one at a time); the first start mirrors StatPearls into ./data/app
+    <<: *server
+    command: ["python", "-m", "trainr_server.casegen.worker"]
+
   agent:
     build: {context: ., dockerfile: agent/Dockerfile}
     env_file: .env
@@ -48,6 +52,9 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set INTERNAL_TOKEN in .env}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set AWS_ACCESS_KEY_ID in .env}
       AWS_DEFAULT_REGION: us-east-1
+      DATA_DIR: /data
+    volumes:
+      - ./data/app:/data  # published generated cases (/data/cases)
     depends_on: [api]
     restart: unless-stopped
 

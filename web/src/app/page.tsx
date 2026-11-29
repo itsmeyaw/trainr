@@ -161,7 +161,7 @@ export default function Home() {
 
   return (
     <>
-      <AppHeader />
+      <AppHeader tab="practise" />
       <Page className="space-y-4">
         <h1 className="sr-only">Dashboard</h1>
 

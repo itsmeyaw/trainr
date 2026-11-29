@@ -23,6 +23,8 @@ BEHAVIOUR = {
     "look_away": "Looked away to the side",
     "look_up_hold": "Looked up and held eye contact",
     "half_smile": "A brief half-smile",
+    "held_smile": "Started to smile, then pressed the lips and cut it short",
+    "nod": "Nodded slightly",
     "shoulders_drop": "Shoulders rose, then dropped",
     "tears_well": "Tears welled up",
     "brow_flash": "Brows dropped for a moment",

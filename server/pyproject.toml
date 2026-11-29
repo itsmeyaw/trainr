@@ -11,6 +11,9 @@ dependencies = [
     "sqlalchemy>=2.0",
     "psycopg[binary]>=3.2",
     "livekit-api>=1.0",
+    "langgraph>=1.2",
+    "langchain-aws>=1.10",
+    "langgraph-checkpoint-postgres>=3.2",
 ]
 
 [dependency-groups]
