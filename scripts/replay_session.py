@@ -46,7 +46,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("sid")
     p.add_argument("--from-container", default="trainr-db-1")
-    p.add_argument("--from-data", type=Path, default=Path("/Users/macmini/Projects/trainr-app/data/app"))
+    p.add_argument("--from-data", type=Path, default=Path(__file__).resolve().parents[1] / "data" / "app")
     p.add_argument("--loop", type=int, default=1)
     p.add_argument("--submit", action="store_true", help="also submit the Record, as the old worker needs")
     a = p.parse_args()
