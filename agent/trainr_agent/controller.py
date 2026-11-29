@@ -40,11 +40,12 @@ TOPICS = {
     "past_self_harm_attempts": "Does the student ask about any previous self-harm or suicide attempts?",
     "protective_factors": "Does the student ask what keeps the patient going, what stops them acting on thoughts, or who supports them?",
     "alcohol": "Does the student ask about alcohol?",
-    "drugs": "Does the student ask about drugs, smoking or other substances?",
+    "drugs": "Does the student ask about drugs, smoking or substances other than alcohol? A question only about drinking does not count.",
     "psychiatric_history": "Does the student ask about previous mental health problems, treatment or contact with services?",
     "medical_history": ("Does the student ask about physical health: illnesses, long-term conditions, operations or hospital "
                         "stays? A general question about symptoms, what is wrong or how the patient feels does not count."),
-    "medication_allergies": "Does the student ask about medication or allergies?",
+    "medication_allergies": ("Does the student ask what medication the patient takes or has taken, or about allergies? Asking "
+                             "what the patient thinks of or has heard about a treatment does not count."),
     "family_history": "Does the student ask about illness, including mental illness, in the family?",
     "social_support_living": "Does the student ask about living situation, relationships, friends or support?",
     "work_finances": "Does the student ask about work, losing the job, or money?",
@@ -54,7 +55,8 @@ TOPICS = {
     "ideas_concerns_expectations": ("Does the student ask what the patient themself thinks is causing the problem, what worries "
                                     "them most about it, or what they hope to get from this appointment? Asking what brings "
                                     "them in, or about mood, symptoms, the reason for a feeling or suicidal thoughts, does not "
-                                    "count."),
+                                    "count. Asking what the patient understands, knows or has heard about their illness or a "
+                                    "treatment counts."),
     "timeline": "Does the student ask when the problems started or how they have changed over time?",
 }
 MANNER = {
