@@ -21,7 +21,8 @@ const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const UNITS = {
   gx: (p) => 26 * p.gx,
   gy: (p) => (p.gy > 0 ? -38 * p.gy : clamp(-40 * p.gy, 0, 16)),
-  brow: (p) => clamp((p.brow > 0 ? 20 : 30) * p.brow + 12 * p.raise, -24, 20),
+  // Below 0 a frown, the inner ends pulled down (the grid's lowered brows since the frown frames): -1 is the strongest.
+  brow: (p) => clamp((p.brow > 0 ? 20 : 35) * p.brow + 12 * p.raise, -35, 20),
   // Eyelids from `rest`: on the photo a lowered gaze already lowers the lids.
   eye: (p, s, r0) => { const l = clamp(p.rest * s.eyelids, 0, 1.3); return l <= 1 ? r0 * l : r0 + (l - 1) / 0.3 * (0.47 - r0); },
   smile: (p) => clamp((p.mouth > 0 ? 0.9 : 0.6) * p.mouth, -0.6, 0.5),
@@ -35,10 +36,12 @@ const PITCH = (p) => clamp(14 * p.pitch, 0, 12);
 function settler() {
   let g = null, still = 0, shown = 0;
   return (x, dt) => {
-    if (g === null || Math.abs(x - g) > 1e-3) { still = 0; shown = x; } else if ((still += dt) > SETTLE) {
-      shown += (Math.round(x) - shown) * (1 - Math.exp(-dt / 0.12));
-    }
+    if (g === null) { g = shown = x; return shown; }
+    if (Math.abs(x - g) > 0.03 * dt) still = 0; else still += dt;   // speed in grid steps a second
     g = x;
+    // Follow the value while it moves, the nearest frame once it rests; never jump from one to the other.
+    const rest = still > SETTLE;
+    shown += ((rest ? Math.round(x) : x) - shown) * (1 - Math.exp(-dt / (rest ? 0.12 : 0.04)));
     return shown;
   };
 }
@@ -115,10 +118,16 @@ async function level(dir, m, spec) {
     eyes: region('eyes', spec.eyes, eyes, m.eye_ratio), mouth: region('mouth', spec.mouth, mouth, m.eye_ratio) };
 }
 
-function drawLevel(ctx, L, p, s, dt) {
-  ctx.drawImage(L.base, 0, 0);
+// A level's eyes and mouth, moved by `off` ([eyes dx, dy, mouth dx, dy]) onto the base photo shown.
+function drawParts(ctx, L, off, p, s, dt) {
+  ctx.save();
+  ctx.translate(off[0], off[1]);
   L.eyes(ctx, p, s, dt);
+  ctx.restore();
+  ctx.save();
+  ctx.translate(off[2], off[3]);
   L.mouth(ctx, p, s, dt);
+  ctx.restore();
 }
 
 // Tears: the lower lids glisten, then a tear runs down each cheek, the second a little later (as in drawnFigure).
@@ -168,6 +177,15 @@ function drawTears(ctx, lids, tears, tear) {
 }
 
 const mixLids = (a, b, t) => a && b ? a.map((lid, i) => lid.map(([x, y], j) => [x + (b[i][j][0] - x) * t, y + (b[i][j][1] - y) * t])) : a;
+const moveLids = (lids, dx, dy) => lids && lids.map((lid) => lid.map(([x, y]) => [x + dx, y + dy]));
+const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+// The head's pitch as base photos: `fine` in the manifest (a photo every half degree, with the offsets of every
+// level's eyes and mouth from it), else the levels' own base photos.
+async function bases(dir, m, levels) {
+  if (!m.fine) return levels.map((L) => ({ pitch: L.pitch, img: L.base, off: levels.map(() => [0, 0, 0, 0]) }));
+  return Promise.all(m.fine.map(async (F) => ({ pitch: F.pitch, img: await load(dir + F.base), off: F.off })));
+}
 
 /** A figure for createAvatar, from a folder with manifest.json, the base photos and the region atlases. */
 export function photoFigure(dir, { focus = [512, 380] } = {}) {
@@ -179,15 +197,16 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
     canvas.setAttribute('aria-label', 'Patient');
     container.append(canvas);
     const ctx = canvas.getContext('2d');
-    const pitchAt = settler();
+    const pitchAt = settler(), headAt = settler();
     let ready = null, last = null, layer = null;
 
     (async () => {
       const m = await (await fetch(dir + 'manifest.json')).json();
       const levels = await Promise.all([m, ...(m.poses ?? [])].map((spec) => level(dir, m, spec)));
+      const fine = await bases(dir, m, levels);
       layer = document.createElement('canvas');
       [layer.width, layer.height] = m.size;
-      ready = { m, levels };
+      ready = { m, levels, fine };
       if (last) draw(...last);
     })().catch((e) => console.error('photo figure:', e));
 
@@ -198,7 +217,7 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
       const dpr = window.devicePixelRatio || 1, W = Math.round(container.clientWidth * dpr), H = Math.round(container.clientHeight * dpr);
       if (!W || !H) return;
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
-      const { m, levels } = ready, [iw, ih] = m.size, breath = Math.sin(1.571 * s.t), posed = levels.length > 1;
+      const { m, levels, fine } = ready, [iw, ih] = m.size, breath = Math.sin(1.571 * s.t), posed = levels.length > 1;
       // Cover the tile, centred on the face as far as the photo allows; zoomed in a little so moves never show an edge.
       const k = Math.max(W / iw, H / ih) * (1.06 + 0.05 * p.lean - 0.015 * p.slump);
       const cx = clamp(focus[0], W / 2 / k, iw - W / 2 / k), cy = clamp(focus[1], H / 2 / k, ih - H / 2 / k);
@@ -214,20 +233,33 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
       ctx.translate(iw / 2, ih * 0.75);
       ctx.rotate((0.6 * p.roll * Math.PI) / 180);
       ctx.translate(-iw / 2, -ih * 0.75);
-      // The head pose: the two nearest pitch levels, blended while the head moves.
-      const [lo, hi, fr] = locate(levels.map((L) => L.pitch), PITCH(p));
+      // The head pose: the two nearest base photos, blended while the head moves. They are close enough that the
+      // blend reads as movement.
+      const [flo, , ffr] = locate(fine.map((F) => F.pitch), PITCH(p));
+      const h = headAt(flo + ffr, dt), fa = Math.floor(h), fb = Math.min(fa + 1, fine.length - 1), ft = h - fa;
+      ctx.drawImage(fine[fa].img, 0, 0);
+      if (ft > 0.004 && fb !== fa) {
+        ctx.globalAlpha = ft;
+        ctx.drawImage(fine[fb].img, 0, 0);
+        ctx.globalAlpha = 1;
+      }
+      // Eyes and mouth from the levels nearest that pitch, each moved onto the base photo shown.
+      const head = fine[fa].pitch + (fine[fb].pitch - fine[fa].pitch) * ft, shift = (i) => mix(fine[fa].off[i], fine[fb].off[i], ft);
+      const [lo, , fr] = locate(levels.map((L) => L.pitch), head);
       const g = pitchAt(lo + fr, dt), a = Math.floor(g), b = Math.min(a + 1, levels.length - 1), t = g - a;
-      drawLevel(ctx, levels[a], p, s, dt);
+      const sa = shift(a), sb = shift(b);
+      drawParts(ctx, levels[a], sa, p, s, dt);
       if (t > 0.004 && b !== a) {
         const c = layer.getContext('2d');
         c.setTransform(1, 0, 0, 1, 0, 0);
         c.clearRect(0, 0, iw, ih);
-        drawLevel(c, levels[b], p, s, dt);
+        drawParts(c, levels[b], sb, p, s, dt);
         ctx.globalAlpha = t;
         ctx.drawImage(layer, 0, 0);
         ctx.globalAlpha = 1;
       }
-      drawTears(ctx, mixLids(levels[a].lids, levels[b].lids, t), p.tears, s.tear);
+      const se = mix(sa, sb, t);
+      drawTears(ctx, moveLids(mixLids(levels[a].lids, levels[b].lids, t), se[0], se[1]), p.tears, s.tear);
     }
     return { draw };
   };
