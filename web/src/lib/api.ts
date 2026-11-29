@@ -122,9 +122,18 @@ export type RecordResult = {
   next_steps: NextStep[];
 };
 
+// How cooperative the Patient is (agent/trainr_agent/controller.py DIFFICULTY), picked before a Session starts.
+export type Difficulty = "easy" | "normal" | "hard";
+export const DIFFICULTIES: { value: Difficulty; text: string }[] = [
+  { value: "easy", text: "Easy" },
+  { value: "normal", text: "Normal" },
+  { value: "hard", text: "Hard" },
+];
+
 export type SessionSummary = {
   id: string;
   case_id: string;
+  difficulty: Difficulty;
   status: Status;
   created_at: string;
   interview_grade: string | null;
@@ -140,6 +149,7 @@ export type SessionDetail = SessionSummary & {
   submitted_at: string | null;
   graded_at: string | null;
   has_report: boolean;
+  observed: string[]; // what the Patient's figure showed (server observed.py), once the note is submitted
 };
 
 // client_log.json: `trainr ingest` reads it, so its shape matches the recording kit (kit/web/index.html).
@@ -191,8 +201,8 @@ export const api = {
   cases: () => call<Case[]>("/api/cases"),
   noteTemplate: () => call<NoteTemplate>("/api/note-template"),
   session: (id: string) => call<SessionDetail>(s(id)),
-  createSession: async (caseId: string) => {
-    const created = await call<SessionDetail>("/api/sessions", "POST", { case_id: caseId });
+  createSession: async (caseId: string, difficulty: Difficulty) => {
+    const created = await call<SessionDetail>("/api/sessions", "POST", { case_id: caseId, difficulty });
     remember(created.id);
     return created;
   },

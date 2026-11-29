@@ -4,15 +4,27 @@ import { ChevronRightIcon, TriangleAlertIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState, useSyncExternalStore, useTransition } from "react";
 import { toast } from "sonner";
 import { AppHeader, Page } from "@/components/app-header";
 import { useCountdown } from "@/components/countdown";
 import { Grade, LevelMark, Pill, type Tone } from "@/components/marks";
 import { Section } from "@/components/section";
+import { Segmented } from "@/components/segmented";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
-import { API, api, mySessions, type Case, type Failed, type NextStep, type SessionDetail, type Status } from "@/lib/api";
+import {
+  API,
+  api,
+  DIFFICULTIES,
+  mySessions,
+  type Case,
+  type Difficulty,
+  type Failed,
+  type NextStep,
+  type SessionDetail,
+  type Status,
+} from "@/lib/api";
 import { cn, formatClock, formatDateTime, parseUtc } from "@/lib/utils";
 
 const STATUS: Record<Status, [string, Tone]> = {
@@ -23,6 +35,15 @@ const STATUS: Record<Status, [string, Tone]> = {
   grading: ["Grading", "none"],
   done: ["Report ready", "good"],
   failed: ["Grading failed", "low"],
+};
+const LEVEL = "trainr.difficulty"; // the last difficulty this browser picked
+const savedLevel = (): Difficulty => {
+  const v = localStorage.getItem(LEVEL);
+  return DIFFICULTIES.find((d) => d.value === v)?.value ?? "normal";
+};
+const onStorage = (cb: () => void) => {
+  window.addEventListener("storage", cb);
+  return () => window.removeEventListener("storage", cb);
 };
 const SESSION_COLS = "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_7rem_7rem_1rem]";
 
@@ -99,6 +120,13 @@ export default function Home() {
   const [sessions, setSessions] = useState<SessionDetail[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [starting, startTransition] = useTransition();
+  const saved = useSyncExternalStore(onStorage, savedLevel, () => "normal" as Difficulty);
+  const [picked, setPicked] = useState<Difficulty | null>(null);
+  const difficulty = picked ?? saved;
+  const pick = (d: string) => {
+    setPicked(d as Difficulty);
+    localStorage.setItem(LEVEL, d);
+  };
 
   useEffect(() => {
     // a Session that no longer exists (e.g. after the database was reset) just drops out of the list
@@ -115,7 +143,7 @@ export default function Home() {
   const start = (caseId: string) =>
     startTransition(async () => {
       try {
-        const s = await api.createSession(caseId);
+        const s = await api.createSession(caseId, difficulty);
         router.push(`/sessions/${s.id}`);
       } catch (e) {
         toast.error((e as Error).message);
@@ -146,7 +174,10 @@ export default function Home() {
 
         <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
           <div className="space-y-4">
-            <Section title="Cases">
+            <Section
+              title="Cases"
+              action={<Segmented name="difficulty" label="Difficulty" value={difficulty} options={DIFFICULTIES} onChange={pick} />}
+            >
               {!cases && !error && <p className="text-muted-foreground">Loading…</p>}
               <ul className="-mx-4 -mb-4 divide-y border-t">
                 {cases?.map((c) => (

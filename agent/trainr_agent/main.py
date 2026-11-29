@@ -26,6 +26,7 @@ import time
 from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
+from typing import Callable
 
 import aiohttp
 import httpx2
@@ -41,6 +42,7 @@ from livekit.plugins import aws, elevenlabs, noise_cancellation, silero, simli
 from typesafe_sdk import AsyncTypeSafeClient
 
 from trainr_agent import controller, fillers, pregen, voice
+from trainr_agent.tics import Tics
 from trainr_agent.timing import Preflight, first_sound, words
 
 log = logging.getLogger("trainr.agent")
@@ -51,7 +53,8 @@ REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
 REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
 THINKING = {"type": "disabled"} if "haiku" in REPLY_MODEL else {"type": "between_tools"}  # Sonnet 5.5 rejects "disabled"
 TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
-DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY; the Student picks it later
+AVATAR_MOMENTS = ("irritability", "anger")  # Cue emotions the figure acts out with the line
+DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY when the dispatch names none
 assert DIFFICULTY in controller.DIFFICULTY, f"PATIENT_DIFFICULTY must be one of {sorted(controller.DIFFICULTY)}"
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
 CUT_IN = 1.0  # a reply talked over within its first second: the patient cut in, so the student is not held to it
@@ -137,9 +140,9 @@ class Patient(Agent):
     sounds: fillers.Fillers | None = None  # a breath or "well..." when a turn is confirmed (fillers.py), set by entrypoint
     replies = 0
 
-    def __init__(self, case: dict, post) -> None:
+    def __init__(self, case: dict, post, difficulty: str = DIFFICULTY) -> None:
         self.case, self.post = case, post
-        self.state = controller.State(difficulty=DIFFICULTY)
+        self.state = controller.State(difficulty=difficulty)
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
         self.cut: str | None = None  # what they heard of it, when they cut it off
@@ -163,14 +166,17 @@ class Patient(Agent):
         self._lang = LanguageCode("en")
         self.cue_tags = voice.cue_tags(case)  # Cue id -> the tag opening the reply that carries it (trainr_agent/voice.py)
         self.reply_tag: str | None = None  # the Cue tag of the reply llm_node is generating
+        self.reply_cue: str | None = None  # and that Cue's id
+        # Cues whose reply the figure acts out (web/src/lib/avatar: MOMENTS): an irritated or angry moment
+        self.moments = {c["id"]: c["emotion"] for c in case.get("cues", []) if c.get("emotion") in AVATAR_MOMENTS}
+        self.send: Callable[[dict], object] | None = None  # a message to the page's figure, set by entrypoint
         super().__init__(instructions=controller.instructions(case, self.state))
 
     async def _decide(self, key: str, text: str) -> dict:
         t0 = time.perf_counter()
         try:
             d = await asyncio.wait_for(self._decisions.system_one(
-                model="jev-1.14.0", questions=controller.questions(),  # pinned: an alias moves and shifts the labels
-                state=f'Psychiatric consultation. The patient last said: "{self.last_patient}"\nThe student now says: "{text}"'),
+                model=controller.MODEL, questions=controller.questions(), state=controller.situation(self.last_patient, text)),
                 timeout=DECISIONS_TIMEOUT)
             labels = {k: round(a.noul, 3) for k, a in d.nouls.items()}
             if key in self._labels and (self._latest is None or t0 > self._latest[0]):  # this turn's, and newer
@@ -290,6 +296,7 @@ class Patient(Agent):
             st, guidance, got = await final
             trace["plan"] = time.time()
             self.reply_tag = self.cue_tags.get(guidance.cue)  # read by tts_node at the reply's words (voice.py)
+            self.reply_cue = guidance.cue
             prompt = controller.instructions(self.case, st)
             made = (p := getattr(self, "_pregen", None)) and p.match(prompt, guidance.text, chat_ctx, got["labels"], text)
             if made and early:  # made in advance for exactly this plan and history: no need for the one started now
@@ -317,13 +324,24 @@ class Patient(Agent):
         ctx = chat_ctx.copy()
         update_instructions(ctx, instructions=controller.instructions(self.case, st), add_if_missing=True)
         ctx.add_message(role="system", content=guidance.text)  # sent as the last turn, ending with the hard facts
+        tics = Tics()  # the model's "honestly" comes out before the voice and the transcript
         async for chunk in Agent.default.llm_node(self, ctx, tools, model_settings):
-            yield chunk
+            content = chunk if isinstance(chunk, str) else (chunk.delta.content if chunk.delta else None)
+            if content is None:
+                yield chunk
+            elif text := tics.feed(content):
+                yield text
+        if text := tics.end():
+            yield text
 
     def _take_reply_tag(self) -> str | None:
         tag, self.reply_tag = self.reply_tag, None  # taken once, so no later reply reuses it
+        cue, self.reply_cue = self.reply_cue, None
         if tag:
             log.info("cue tag %s opens reply %d", tag, self.replies)
+        # The reply's words are on their way: the figure flares with them (it waits for the Patient's voice to start)
+        if cue in self.moments and self.send:
+            self.send({"type": "avatar_moment", "cue": cue, "emotion": self.moments[cue], "reply": self.replies})
         return tag
 
     async def tts_node(self, text, model_settings):
@@ -404,6 +422,15 @@ async def _clips(tts: elevenlabs.TTS) -> dict[str, list[rtc.AudioFrame]]:
     return out
 
 
+def difficulty_of(meta: dict) -> str:
+    """The difficulty the Student picked (the API sends it with the dispatch); else PATIENT_DIFFICULTY."""
+    picked = meta.get("difficulty") or DIFFICULTY
+    if picked not in controller.DIFFICULTY:
+        log.warning("unknown difficulty %r, playing %s", picked, DIFFICULTY)
+        return DIFFICULTY
+    return picked
+
+
 @server.rtc_session(agent_name=os.environ.get("AGENT_NAME", "trainr-patient"))
 async def entrypoint(ctx: JobContext) -> None:
     meta = json.loads(ctx.job.metadata or "{}")
@@ -424,7 +451,8 @@ async def entrypoint(ctx: JobContext) -> None:
         pending.add(t)
         t.add_done_callback(pending.discard)
 
-    patient = Patient(case, post)
+    patient = Patient(case, post, difficulty_of(meta))
+    log.info("session %s: case %s at %s", sid, meta["case_id"], patient.state.difficulty)
     # None unless PATIENT_FILLERS=1 and the case has clips; the picks share the labels' warm Jev connection
     patient.sounds = sounds = fillers.load(meta["case_id"], client=patient._decisions)
     bedrock = _OneClient(REGION)
@@ -501,6 +529,11 @@ async def entrypoint(ctx: JobContext) -> None:
         guidance = patient.committed[1] if patient.committed else None
         if item.interrupted and said and stop and stop - said >= CUT_IN:
             patient.interrupted = True
+        # The cue's line did not come: talked over first, or the model left it out. It is owed, and the record does not
+        # count it as said (live runs 2026-11-29: 5 of 31 cues were left out of replies nobody interrupted).
+        unsaid = bool(guidance and guidance.cue and not controller.line_spoken(patient.case, guidance.cue, text))
+        if unsaid:
+            controller.cut_off(patient.state, guidance.cue)
         if item.interrupted and text:
             patient.cut = text  # the next reply must not lean on the words they did not hear
         if start and last_user_stop[0]:
@@ -516,7 +549,7 @@ async def entrypoint(ctx: JobContext) -> None:
         # a reply cut off during its onset clip said nothing: kept for the record, but not as an Utterance
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": start if said else None,
                        "t_end": stop, "interrupted": bool(item.interrupted),
-                       "cues": [guidance.cue] if guidance and guidance.cue else [],
+                       "cues": [guidance.cue] if guidance and guidance.cue and not unsaid else [],
                        "revealed": guidance.revealed if guidance else [], "metrics": m})
         if pg:  # candidates for the next turn, made on this state and history
             pg.outcome = None
@@ -540,6 +573,13 @@ async def entrypoint(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(_close)
     await ctx.connect()
+
+    def _to_figure(msg: dict) -> None:  # topic trainr.avatar: read by the page's photo figure, nothing else
+        task = asyncio.create_task(ctx.room.local_participant.publish_data(json.dumps(msg), reliable=True, topic="trainr.avatar"))
+        patient._tasks.add(task)
+        task.add_done_callback(patient._tasks.discard)
+
+    patient.send = _to_figure
     if sounds:
         await sounds.start(ctx.room)
     tts.prewarm()

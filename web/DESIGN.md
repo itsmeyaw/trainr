@@ -1,6 +1,6 @@
 # trainr web: design rules
 
-Updated: 2026-11-28
+Updated: 2026-11-29
 
 ## Direction
 
@@ -35,7 +35,8 @@ Variables are defined in `src/app/globals.css` (`:root` and `@theme inline`). Us
 - `src/components/section.tsx`: `Section` (title, optional action, no description by default) and `Details` (label and value rows).
 - `src/components/marks.tsx`: `Pill` (status word with icon), `LevelMark` (a Level as five bars, no number), `ScoreBar`, `Grade` (A to E tile), `FilledDot`. `levelTone` and `gradeTone` map scores onto the scale.
 - `src/components/countdown.tsx`: the timer pill, which turns red at 2:00 left.
-- Segmented controls (fact filter, overall risk, ICD-10 symptom marks): grey `bg-muted` track, the chosen option a white chip with a hairline (Agent inferred).
+- Segmented controls (fact filter, overall risk, ICD-10 symptom marks, difficulty): grey `bg-muted` track, the chosen option a white chip with a hairline (Agent inferred). `src/components/segmented.tsx` holds the radio version the note form and the dashboard share.
+- Difficulty: Easy / Normal / Hard sits in the Cases panel header on the dashboard and applies to the next Start; the browser keeps the last pick (`trainr.difficulty` in localStorage) and the report shows the level before the date. It sets how cooperative the Patient is (`agent/trainr_agent/controller.py`, `DIFFICULTY`) (User confirmed).
 
 ## Reference pages
 
