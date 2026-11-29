@@ -89,11 +89,33 @@ OPENNESS = {
 }
 
 
+# Difficulty, picked before the interview, sets how cooperative the patient is:
+# - open: the openness he starts at;
+# - warm: warm turns it takes to open him one step (a slip loses the warmth gathered so far);
+# - deny: while guarded (openness 0) he denies a red-flag fact the first time he is asked. Asked again he tells if the
+#   student has shown warmth since (an acknowledgement or an open question, in that turn or before it); a cold repeat
+#   is denied once more, and the third ask is always answered, so the fact is never hidden for good;
+# - helps: he answers each of several questions asked at once, and every other reply he offers a lead: in passing, one
+#   finding the student has not asked about yet (never a locked one, never on risk talk; a reply that cannot carry one
+#   passes it to the next);
+# - moments: when he snaps (below), or None for never.
 # Moments: the patient snaps, briefly, at what the student just did. A moment is a case cue with `when: {student:
 # [slips]}` and a fixed line, so the interview grader scores the student's repair like any other cue. Each slip adds one
-# to the strain, warmth takes one off; at the difficulty's strain the patient says that line and nothing else.
+# to the strain, warmth takes one off; at the difficulty's strain the patient says that line and nothing else. A
+# feelings cue due on the same turn waits for a later one (the line answers what the student just did, so it cannot
+# wait); a risk cue goes first.
 # STARTING VALUES, to be tuned by ear and checked by a mentor.
-DIFFICULTY = {"easy": None, "normal": {"strain": 2, "most": 2}, "hard": {"strain": 1, "most": 3}}
+DIFFICULTY = {
+    "easy": {"open": 2, "warm": 1, "deny": False, "helps": True, "moments": None},
+    "normal": {"open": 1, "warm": 1, "deny": False, "helps": False, "moments": {"strain": 2, "most": 2}},
+    "hard": {"open": 0, "warm": 2, "deny": True, "helps": False, "moments": {"strain": 1, "most": 3}},
+}
+WARY = "You are wary of the student: start this reply with a hedge (\"I don't know\", \"Dunno\"), then answer."
+HINT = "After your answer, mention in passing, in a few words, one more thing the student has not asked about yet:"
+DENY = ("The student asked you directly about something you are not ready to talk about yet. Deny it briefly, a little "
+        "too quickly (\"No, nothing like that.\"), and say nothing that hints at it.")
+DENY_AGAIN = ("The student asks again about what you denied, with no warmth. You are still not ready: say no again, "
+              "shorter (\"I said no.\"), and say nothing that hints at it.")
 COOLDOWN = 3  # student turns at least between two moments
 # risk talk: never interrupted by a moment, and counted from RISK_ALONE even when Jev doubts it is said to the patient
 # (counted). Held-out risk questions scored asks_patient 0.44 or more; "Any thoughts of ending your life." was 0.2 with
@@ -159,7 +181,7 @@ def _questions(text: str) -> set[str]:
 @dataclass
 class State:
     turn: int = 0  # student turns so far
-    openness: int = 1  # 0 guarded … 3 open
+    openness: int | None = None  # 0 guarded … 3 open; None: the difficulty's
     asked: set[str] = field(default_factory=set)
     unlocked: set[str] = field(default_factory=set)
     revealed: set[str] = field(default_factory=set)  # facts the patient could tell: asked about and unlocked
@@ -171,6 +193,15 @@ class State:
     moments: list[str] = field(default_factory=list)  # delivered, in order
     moment_turn: int = 0  # the turn whose reply was the last moment
     cue_turn: int = 0  # the turn whose reply carried the last emotional or concern cue
+    warmed: int = 0  # warm turns toward the next step of openness
+    denied: set[str] = field(default_factory=set)  # red-flag facts he denied once (hard)
+    lead_turn: int = 0  # the turn whose reply last offered a lead (easy)
+    denials: int = 0  # times he denied a red-flag fact (hard): two at most
+    thawed: bool = False  # the student has shown warmth since the last denial
+
+    def __post_init__(self):
+        if self.openness is None:
+            self.openness = DIFFICULTY[self.difficulty]["open"]
 
     def to_dict(self) -> dict:
         return {k: sorted(v) if isinstance(v, set) else v for k, v in asdict(self).items()}
@@ -204,7 +235,7 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     repairing = prev and state.moment_turn == prev  # the patient snapped in the last reply
     amends = "acknowledges_feelings" in hit or bool(APOLOGY.search(text))
     change = (1 if amends else -1) if repairing else (warmth > 0) - (warmth < 0)
-    state.openness = max(0, min(3, state.openness + change))
+    _open(state, change)
     # Walked past: the last reply carried a cue, he got to say it, and the student, talking to him, took up nothing of
     # it. The keyword fallback has no manner labels, so it cannot tell walking past a cue from taking it up.
     walked_past = (prev and state.cue_turn == prev and not interrupted and "acknowledges_feelings" in labels
@@ -214,6 +245,11 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     state.strain = max(0, state.strain + len(slips) - soothed)
     newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])
              and set(f["locked"].get("after", [])) <= state.unlocked]  # `after`: unlocked in an earlier turn first
+    state.thawed = state.thawed or warmth > 0 or "acknowledges_feelings" in hit
+    held, again = _held(state, newly), bool(state.denials)
+    if held:  # he denies: nothing locked opens this turn, and no cue hints at it
+        state.denied |= {f["id"] for f in newly}
+        state.denials, state.thawed, newly = state.denials + 1, False, []
     state.unlocked |= {f["id"] for f in newly}
     relevant = [f for f in _visible(case, state) if asked & set(f["topics"])]
     first = [f for f in relevant if f["id"] not in state.revealed]
@@ -222,24 +258,31 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     fresh = [c for c in case.get("cues", []) if c.get("when", {}).get("asked") and c["id"] not in state.cues]
     risk = [c for c in fresh if c.get("type") == "risk"]
     # asked directly before the risk cue came: the disclosure carries it, so the interview grader scores the reply
-    cue = risk[0] if disclosed and risk else next(
+    cue = None if held else risk[0] if disclosed and risk else next(
         (c for c in fresh if not (c.get("type") == "risk" and red_open)
          and state.turn > c["when"].get("after_turn", 0) and asked & set(c["when"]["asked"])), None)
+    moment = None if held or (cue and cue.get("type") == "risk") else _moment(case, state, slips, hit)
+    if moment:  # a feelings cue due this turn stays due
+        state.moments.append(moment["id"])
+        state.moment_turn, state.strain = state.turn, 0
+        why = " and ".join(SLIPS[s] for s in slips)
+        return Guidance("\n".join([
+            f"The student just {why}. It gets to you and you snap, briefly. Your whole reply is this line, in your "
+            f"own voice, and nothing else: {moment['patient_line']}", "", *_hard_facts(case, state)]), moment["id"], [])
     if cue:
         state.cues.append(cue["id"])
         if cue.get("type") in ("emotional", "concern"):
             state.cue_turn = state.turn
-    else:
-        moment = _moment(case, state, slips, hit)
-        if moment:
-            state.moments.append(moment["id"])
-            state.moment_turn, state.strain = state.turn, 0
-            why = " and ".join(SLIPS[s] for s in slips)
-            return Guidance("\n".join([
-                f"The student just {why}. It gets to you and you snap, briefly. Your whole reply is this line, in your "
-                f"own voice, and nothing else: {moment['patient_line']}", "", *_hard_facts(case, state)]), moment["id"], [])
+    level = DIFFICULTY[state.difficulty]
+    lead = _lead(case, state) if (level["helps"] and state.turn - state.lead_turn >= 2 and not cue and not held
+                                  and not hit & (CALM | {"identity_check", "closing"})) else None
+    if lead:
+        relevant.append(lead)
+        state.lead_turn = state.turn
     state.revealed |= {f["id"] for f in relevant}  # not on a moment: he snaps instead of answering
     lines = [OPENNESS[state.openness]]
+    if held:
+        lines.append(DENY_AGAIN if again else DENY)
     if repairing:
         lines.append("The student made amends for upsetting you; let it go and answer." if amends else
                      "You are still put out by how the student treated you; answer curtly.")
@@ -248,18 +291,26 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     if cut:  # what the student heard of the last reply before they cut it off
         lines.append(f'Your last answer was cut off after "{cut}". The student did not hear the rest, so do not refer to it as already said.')
     if stacked:
-        lines.append("The student asked several things at once; answer only the last one, briefly.")
+        lines.append("The student asked several things at once; answer each of them, briefly." if level["helps"] else
+                     "The student asked several things at once. Answer only the last one, in a sentence, and leave the "
+                     "others unanswered: if they want to know, they can ask again.")
     if newly:
         lines.append("The student has asked you directly, so you can answer honestly now, hesitantly, because it is hard to say.")
-    if relevant:
+    if answers := [f for f in relevant if f is not lead]:
         lines.append("What is true about what they just asked (say only the part that answers it):")
-        lines += [_fact_line(f) for f in relevant]
+        lines += [_fact_line(f) for f in answers]
+    if lead:
+        lines += [HINT, _fact_line(lead)]
     if cue:
         lines.append(f"Somewhere in this reply, say something close to: \"{cue['patient_line']}\"")
     if "closing" in hit:
         lines.append("The student is wrapping up: answer briefly, and say goodbye if they do.")
     # a sigh before a hard disclosure; otherwise now and then a breath, never before a name or a plain no
     plain = (hit & {"identity_check", "closing"}) or (relevant and all(f.get("negative") for f in relevant))
+    # guarded on hard, every other reply opens with a hedge: never before a name, a plain no or risk talk
+    if (state.openness == 0 and DIFFICULTY[state.difficulty]["warm"] > 1 and state.turn % 2 == 0
+            and not plain and not held and not hit & CALM):
+        lines.append(WARY)
     onset = ("sigh" if any(f.get("pause") for f in first) or (cue and cue.get("type") == "risk")
              else "inhale" if state.turn - state.last_onset >= ONSET_EVERY and not plain else None)
     if onset:
@@ -272,12 +323,37 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
 
 def _moment(case: dict, state: State, slips: list[str], hit: set[str]) -> dict | None:
     """The moment due this turn: only on a slip, past the opening, never near risk or the goodbye, spaced out."""
-    level = DIFFICULTY[state.difficulty]
+    level = DIFFICULTY[state.difficulty]["moments"]
     if (not level or not slips or state.strain < level["strain"] or len(state.moments) >= level["most"]
             or state.turn <= 2 or hit & (CALM | {"closing"}) or (state.moments and state.turn - state.moment_turn <= COOLDOWN)):
         return None
     return next((c for c in case.get("cues", []) if c["id"] not in state.moments
                  and set(c.get("when", {}).get("student", [])) & set(slips)), None)
+
+
+def _open(state: State, change: int) -> None:
+    """Close him a step at once; open him a step once the difficulty's warm turns add up."""
+    if change < 0:
+        state.openness, state.warmed = max(0, state.openness - 1), 0
+    elif change > 0:
+        state.warmed += 1
+        if state.warmed >= DIFFICULTY[state.difficulty]["warm"]:
+            state.openness, state.warmed = min(3, state.openness + 1), 0
+
+
+def _lead(case: dict, state: State) -> dict | None:
+    """A finding the student has not asked about and he has not told: open, not a pertinent negative, not risk."""
+    return next((f for f in _visible(case, state) if f.get("icd10") and not f.get("negative") and not f.get("red_flag")
+                 and not f.get("locked") and f["id"] not in state.revealed and not set(f["topics"]) & state.asked), None)
+
+
+def _held(state: State, newly: list[dict]) -> bool:
+    """Guarded on hard, he denies a red-flag fact the first time he is asked about it, and once more when the student
+    repeats the question without having shown any warmth since."""
+    red = [f for f in newly if f.get("red_flag")]
+    if not (DIFFICULTY[state.difficulty]["deny"] and state.openness == 0 and red):
+        return False
+    return any(f["id"] not in state.denied for f in red) or (not state.thawed and state.denials < 2)
 
 
 def _hard_facts(case: dict, state: State) -> list[str]:

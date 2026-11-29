@@ -120,3 +120,19 @@ def test_regular_cues_ignore_the_moments():
     state = controller.State(difficulty="easy")
     cues = [controller.step(CASE, state, {"mood": 0.9}, "How has your mood been?", interrupted=False).cue for _ in range(10)]
     assert not MOMENT_IDS & set(cues) and "C2" in cues
+
+
+def test_a_snap_that_is_due_goes_before_a_feelings_cue_and_the_cue_comes_later():
+    state = controller.State(strain=1)
+    neutral(state, 3)
+    g = controller.step(CASE, state, {**NO, "mood": 0.9}, "And your mood?", interrupted=True)
+    assert g.cue == "M1" and state.cues == []  # C1 and C3 were due on mood: they wait
+    g = controller.step(CASE, state, {**NO, "mood": 0.9, "acknowledges_feelings": 0.9}, "Sorry. How has your mood been?",
+                        interrupted=False)
+    assert g.cue in ("C1", "C3")
+
+
+def test_a_risk_cue_still_goes_before_a_snap():
+    state = controller.State(strain=1, turn=5, cues=["C1", "C3"])
+    g = controller.step(CASE, state, {**NO, "sleep": 0.9}, "And sleep?", interrupted=True)
+    assert g.cue == "C2" and state.moments == []
