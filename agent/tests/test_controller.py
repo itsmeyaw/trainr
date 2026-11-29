@@ -191,3 +191,21 @@ def test_the_fallback_catches_a_normalising_question_about_ending_their_life():
     state = controller.State()
     g = controller.step(CASE, state, controller.fallback_labels(text), text, interrupted=False)
     assert "F09" in state.unlocked and SECRET in g.text
+
+
+def test_checking_who_he_is_is_not_stacked_questions():
+    state = controller.State()
+    text = "Can I just check I'm speaking to Mr Hayes? And could you confirm your full name and date of birth?"
+    g = controller.step(CASE, state, {**NO, "identity_check": 0.99, "stacked_questions": 0.9}, text, interrupted=False)
+    assert state.openness == 1 and state.strain == 0 and "several things at once" not in g.text
+
+
+def test_a_cue_left_out_of_an_uninterrupted_reply_is_owed():
+    state = controller.State(openness=1, turn=5)
+    g = controller.step(CASE, state, {**NO, "mood": 0.9}, "And your mood?", interrupted=False)
+    assert g.cue == "C2"
+    reply = "Not great. I wake up around four most nights and can't get back off."  # live run: the line never came
+    assert not controller.line_spoken(CASE, "C2", reply)
+    controller.cut_off(state, "C2")
+    g = controller.step(CASE, state, {**NO, "open_question": 0.9}, "Go on, tell me more.", interrupted=False)
+    assert g.cue == "C2" and not state.owed

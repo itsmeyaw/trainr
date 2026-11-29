@@ -198,14 +198,14 @@ def only_yes_no(text: str) -> bool:
 
 
 def line_spoken(case: dict, cue_id: str, spoken: str) -> bool:
-    """Whether a reply cut off by the student got the cue's line out: most of its words were said."""
+    """Whether the reply that carried a cue got its line out: most of its words were said."""
     line = next((c["patient_line"] for c in case.get("cues", []) if c["id"] == cue_id), "")
     want = set(re.findall(r"[a-z']+", line.lower()))
     return not want or len(want & set(re.findall(r"[a-z']+", spoken.lower()))) >= 0.6 * len(want)
 
 
 def cut_off(state: State, cue_id: str) -> None:
-    """The reply that carried this cue was talked over before the line came: the patient still owes it."""
+    """The reply that carried this cue did not get its line out (talked over, or left out): the patient still owes it."""
     if cue_id in state.cues and cue_id not in state.owed:
         state.owed.append(cue_id)
     state.pending_cue = None
@@ -228,7 +228,8 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     # Two questions cost trust only from a student who is neither warm nor asking openly in that turn; three always do.
     n = questions_in(text)
     two = n == 2 or (n < 2 and labels.get("stacked_questions", 0) >= 0.8)
-    stacked = n >= 3 or (two and not hit & {"acknowledges_feelings", "open_question"})
+    # checking who he is ("Is that Mr Hayes? And your date of birth?") is one question however it is asked
+    stacked = asked != {"identity_check"} and (n >= 3 or (two and not hit & {"acknowledges_feelings", "open_question"}))
     state.interruptions += interrupted
     warmth = ("acknowledges_feelings" in hit) + ("open_question" in hit and not stacked) - interrupted - stacked
     # He said something hard in his last reply and the student went straight past it: he closes up. The keyword

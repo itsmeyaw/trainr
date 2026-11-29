@@ -505,8 +505,10 @@ async def entrypoint(ctx: JobContext) -> None:
         guidance = patient.committed[1] if patient.committed else None
         if item.interrupted and said and stop and stop - said >= CUT_IN:
             patient.interrupted = True
-        cut = bool(item.interrupted and guidance and guidance.cue and not controller.line_spoken(patient.case, guidance.cue, text))
-        if cut:  # talked over before the cue's line came: it is owed, and the record does not count it as said
+        # The cue's line did not come: talked over first, or the model left it out. It is owed, and the record does not
+        # count it as said (live runs 2026-11-29: 5 of 31 cues were left out of replies nobody interrupted).
+        unsaid = bool(guidance and guidance.cue and not controller.line_spoken(patient.case, guidance.cue, text))
+        if unsaid:
             controller.cut_off(patient.state, guidance.cue)
         if item.interrupted and text:
             patient.cut = text  # the next reply must not lean on the words they did not hear
@@ -523,7 +525,7 @@ async def entrypoint(ctx: JobContext) -> None:
         # a reply cut off during its onset clip said nothing: kept for the record, but not as an Utterance
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": start if said else None,
                        "t_end": stop, "interrupted": bool(item.interrupted),
-                       "cues": [guidance.cue] if guidance and guidance.cue and not cut else [],
+                       "cues": [guidance.cue] if guidance and guidance.cue and not unsaid else [],
                        "revealed": guidance.revealed if guidance else [], "metrics": m})
         if pg:  # candidates for the next turn, made on this state and history
             pg.outcome = None
