@@ -5,7 +5,7 @@ Evidence for the choices in `web/src/lib/avatar/` and the frames in `web/public/
 | File | What it shows |
 |---|---|
 | [natural-45s.mp4](natural-45s.mp4) | 45 s, 60 fps, the figure as the app runs it: Jordan's signals and habits on, two plain answers, then at 33 s the Student cuts in and M1 plays. Watch the moves between expressions and the head going down. |
-| [irritated-and-angry.mp4](irritated-and-angry.mp4) | 25 s. At 4 s the M1 moment (irritability, "Can you let me finish?") plays `flare_then_drop`: brows pull down, he leans in and presses his lips, then drops his eyes. At 14 s `glare_then_down` plays, the stronger look kept for an `anger` Cue (no case has one yet). The label at the top says what the agent state is. |
+| [irritated-and-angry.mp4](irritated-and-angry.mp4) | 25 s. At 4 s the M1 moment (irritability, "Can you let me finish?") plays `flare_then_drop`: brows pull down, he leans in and presses his lips, then drops his eyes. At 14 s `glare_then_down` plays, the stronger look kept for an `anger` Cue (no case has one yet). The label at the bottom says what the agent state is. |
 | [brows.jpg](brows.jpg) | Why the frown frames pull the inner brow keypoints down. LivePortrait's own eyebrow slider at -40 reads as worried, not angry. |
 | [eyes.jpg](eyes.jpg) | Why one eye stayed open while the head bowed (22.8 s in the old clip): the mouth layer, which carries the portrait's open eyes, reached up into the left eye. The mouth layer is now cut below the lower lids. |
 | [head-bow-2deg-vs-half-deg.mp4](head-bow-2deg-vs-half-deg.mp4) | 3 s, old left, new right. Lowering the head was a crossfade between photos 2° apart (up to 7 px), so it moved in steps. There is now a photo every 0.5°, with the eye and mouth layers moved to match. |
