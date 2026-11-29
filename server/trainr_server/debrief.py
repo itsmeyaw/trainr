@@ -127,8 +127,10 @@ def topics(ts) -> str:
 
 def _said(steps: list[Step], s: Step, offset: float | None) -> dict:
     """The turn's words and the Patient's reply as stored; with no reply, the next one (the Student spoke on first, and the
-    reply model still read this turn). `at` is on the Recording's clock, as `trainr ingest` maps the agent's."""
+    reply model still read this turn), and in `then` the Student's turns up to it, so a question that speech recognition
+    cut in two is quoted whole. `at` is on the Recording's clock, as `trainr ingest` maps the agent's."""
     nxt = next((x for x in steps[s.n - 1:] if x.replies), None)
+    then = [{"turn": x.n, "student": x.row.text} for x in steps[s.n:nxt.n]] if nxt else []
     cut = bool(nxt and any(r.interrupted for r in nxt.replies))
     if nxt is None:
         note = f"No reply was recorded after turn {s.n}."
@@ -140,7 +142,8 @@ def _said(steps: list[Step], s: Step, offset: float | None) -> dict:
         note = " ".join(filter(None, [note, "That reply was cut off, so only the words shown were played."]))
     t = s.row.t_start
     return {"turn": s.n, "at": None if t is None or offset is None else round(t - offset, 1), "student": s.row.text,
-            "patient": " ".join(r.text for r in nxt.replies) if nxt else None, "cut_off": cut, "reply_note": note}
+            "then": then, "patient": " ".join(r.text for r in nxt.replies) if nxt else None, "cut_off": cut,
+            "reply_note": note}
 
 
 def _fact(f: dict) -> dict:

@@ -170,6 +170,8 @@ def test_replies_show_when_they_were_cut_off_or_missing_and_turns_carry_recordin
     t = card(b.build(), "F09")["touches"][0]
     assert (t["patient"], t["at"]) == ("Sometimes, at night.", None)
     assert t["reply_note"] == "No reply was recorded before your next turn; the next reply came after turn 2."
+    assert t["then"] == [{"turn": 2, "student": "I mean, lately?"}]  # the rest of a question cut in two is quoted too
+    assert f09["then"] == []
     b.student("Any plans?", D("suicide_plan_intent_means"))
     t = card(b.build(), "F10")["touches"][-1]
     assert (t["turn"], t["patient"], t["reply_note"]) == (3, None, "No reply was recorded after turn 3.")
