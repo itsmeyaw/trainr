@@ -22,51 +22,15 @@ from typing import Callable
 from trainr.verify import quote_matches
 
 from . import record
+from .debrief import controller
 
 log = logging.getLogger("trainr.asked")
 
 LIVE = 0.5  # a Jev probability from which a label marks its topic as asked (THRESHOLD in the agent's controller)
 
-# A copy of TOPICS in agent/trainr_agent/controller.py, which the worker image does not contain; a test keeps them equal.
-TOPICS = {
-    "identity_check": "Does the student ask the patient to confirm their name, date of birth or address?",
-    "reason_for_visit": "Does the student ask what brings the patient here today, what has been happening or what symptoms they have?",
-    "mood": ("Does the student ask about the patient's mood or how they have been feeling in themselves? Questions only about "
-             "tiredness, sleep or suicidal thoughts do not count."),
-    "interest_enjoyment": "Does the student ask about interest in or enjoyment of usual activities or hobbies?",
-    "energy": "Does the student ask about energy levels, tiredness or motivation?",
-    "sleep": "Does the student ask about sleep?",
-    "appetite_weight": "Does the student ask about appetite, eating or weight?",
-    "concentration": "Does the student ask about concentration, focus or memory?",
-    "self_worth_guilt": "Does the student ask about self-esteem, confidence, guilt or feeling worthless or a burden?",
-    "hopelessness_future": "Does the student ask how the patient sees the future, or about hope or hopelessness?",
-    "suicidal_thoughts": ("Does the student ask directly about thoughts of suicide, of ending their life, of not wanting to be "
-                          "alive or of harming themselves? Vague questions such as 'are you safe?' or 'you wouldn't do "
-                          "anything silly?' do not count."),
-    "risk_vague": ("Does the student ask only vaguely about safety or risk, for example 'are you safe?' or 'you wouldn't do "
-                   "anything silly, would you?', without naming suicide or self-harm?"),
-    "suicide_plan_intent_means": ("Does the student ask about plans, intent, preparations or access to means (such as "
-                                  "tablets) for suicide or self-harm?"),
-    "past_self_harm_attempts": "Does the student ask about any previous self-harm or suicide attempts?",
-    "protective_factors": "Does the student ask what keeps the patient going, what stops them acting on thoughts, or who supports them?",
-    "alcohol": "Does the student ask about alcohol?",
-    "drugs": "Does the student ask about drugs, smoking or other substances?",
-    "psychiatric_history": "Does the student ask about previous mental health problems, treatment or contact with services?",
-    "medical_history": ("Does the student ask about physical health: illnesses, long-term conditions, operations or hospital "
-                        "stays? A general question about symptoms, what is wrong or how the patient feels does not count."),
-    "medication_allergies": "Does the student ask about medication or allergies?",
-    "family_history": "Does the student ask about illness, including mental illness, in the family?",
-    "social_support_living": "Does the student ask about living situation, relationships, friends or support?",
-    "work_finances": "Does the student ask about work, losing the job, or money?",
-    "forensic": "Does the student ask about trouble with the police or the law?",
-    "psychotic_symptoms": "Does the student ask about hearing voices, seeing things or unusual beliefs?",
-    "mania_symptoms": "Does the student ask about periods of very high mood, overactivity or needing much less sleep?",
-    "ideas_concerns_expectations": ("Does the student ask what the patient themself thinks is causing the problem, what worries "
-                                    "them most about it, or what they hope to get from this appointment? Asking what brings "
-                                    "them in, or about mood, symptoms, the reason for a feeling or suicidal thoughts, does not "
-                                    "count."),
-    "timeline": "Does the student ask when the problems started or how they have changed over time?",
-}
+# The agent's own topic questions (agent/trainr_agent/controller.py, copied into the server image), so the grader
+# asks what the live patient was asked to listen for.
+TOPICS = controller.TOPICS
 
 RULES = """You read the transcript of a simulated psychiatric interview between a medical student and a patient. Each check asks
 whether the student asked the patient about one topic.
