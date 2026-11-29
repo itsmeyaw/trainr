@@ -615,7 +615,16 @@ async def test_after_a_clip_the_reply_does_not_open_with_a_sigh_or_a_pause(chunk
     ("hmm", ["Mm-hm. I do."], "Mm-hm. I do."),  # a yes, not a hesitation
     ("hmm", ["Mm."], "Mm."),  # a reply is never trimmed to nothing
     ("um", ["Um"], "Um"),
-    ("i mean", ["I mean, it's fine."], "I mean, it's fine."),  # a phrase is not matched, only a single word
+    ("i mean", ["I mean, it's fine."], "it's fine."),
+    ("i mean", ["I", " mean", "...", " it's fine."], "it's fine."),
+    ("i mean", ["I mean it."], "I mean it."),  # no pause after the words: they are the answer, not a filler
+    ("i dunno", ["I don't know.", " I just feel lost."], "I just feel lost."),  # the same in other words
+    ("i dunno", ["I don’t", " know... I", " just do."], "I just do."),
+    ("dunno", ["Dunno, really", "."], "really."),
+    ("i dunno", ["I don't know why", " it happened."], "I don't know why it happened."),  # the meaning stays
+    ("i dunno", ["I don't know."], "I don't know."),  # a reply is never trimmed to nothing
+    ("let's see", ["Let's see, about", " ten weeks."], "about ten weeks."),
+    ("you know", ["I know."], "I know."),
 ])
 async def test_after_a_spoken_clip_the_reply_does_not_repeat_it(said, chunks, heard):
     f = made(clip("a", says=said))

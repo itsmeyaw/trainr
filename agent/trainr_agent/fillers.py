@@ -101,6 +101,15 @@ _LEAD = re.compile(r"\s*(?:\[[^\]]*\]\s*)*")  # the voice tags a reply opens wit
 _SOUND = re.compile(r"sigh|breath|inhal|exhal|pause|silen|gasp|sniff|swallow|gulp|throat|cough", re.IGNORECASE)
 _WORD = re.compile(r"([^\W\d_][\w'-]*)[\s.,…!?—–]*")  # its first word and the pause after it
 _HESITATION = re.compile(r"u+h*m+|u+h+|e+r+m*|h+m+|m+h*m*", re.IGNORECASE)  # um, uh, erm, er, hmm, mm
+# Openings that say what a clip already said in other words: after "I dunno..." a reply that opens "I don't know."
+# would say it twice.
+SAME_AS = {"i dunno": ("i don't know", "dunno", "don't know"), "dunno": ("i dunno", "i don't know", "don't know")}
+_PAUSE = r"\s*[.,…!?—–]+[\s.,…!?—–]*"
+
+
+def _phrase(words: str) -> re.Pattern:
+    """A reply opening with `words` and a pause after them: "I mean, ..." but not "I mean it"."""
+    return re.compile(r"\s+".join(re.escape(w).replace("'", "['’]") for w in words.split()) + _PAUSE, re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -485,12 +494,23 @@ class Fillers:
 
     def _trim(self, buf: str, done: bool) -> str | None:
         """The start of the reply without the opening voice tags that are a sound or a pause (`_SOUND`) and, after a
-        spoken clip, without an opening "um" or the clip's own word. None while more text is needed to tell."""
+        spoken clip, without an opening "um", the clip's own word, or its words (or the same in other words,
+        `SAME_AS`) and the pause after them. None while more text is needed to tell."""
         tags = _TAGS.findall(_LEAD.match(buf).group())
         rest, word = buf[_LEAD.match(buf).end():], ""
         if rest.startswith("[") and not done and len(rest) <= _TAG_MAX:
             return None  # a tag still being written
-        if self._said and (m := _WORD.match(rest)):
+        if self._said and (" " in self._said or self._said in SAME_AS):
+            said = (self._said, *SAME_AS.get(self._said, ()))
+            low = rest.lower().replace("’", "'")
+            if not done and any(w.startswith(low.strip()) or (low.startswith(w) and not low[len(w):].strip(" .,…!?—–"))
+                                for w in said):
+                return None  # the words, or the pause after them, may still be growing
+            for w in said:
+                if (m := _phrase(w).match(rest)) and m.end() < len(rest):  # never trimmed to nothing
+                    word, rest = rest[:m.end()], rest[m.end():]
+                    break
+        if self._said and not word and (m := _WORD.match(rest)):
             if m.end() == len(rest) and not done:
                 return None  # the word, or the pause after it, may still be growing
             if m.end() < len(rest) and (_HESITATION.fullmatch(m.group(1)) or m.group(1).lower() == self._said):
