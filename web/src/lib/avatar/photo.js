@@ -1,6 +1,3 @@
-import { lite } from './lite.js';
-
-const light = lite(); // ./lite.js: 1 canvas pixel per CSS pixel
 // Copied from kit/web/avatar2-photo.js on the branch feat/avatar, where the slider page avatar2.html tries it out.
 // The photo figure: the Patient as a photograph whose eyes and mouth change.
 //
@@ -108,9 +105,7 @@ function region(name, spec, images, r0) {
   };
 }
 
-const load = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; })
-  // light mode: keep each frame atlas decoded; short of memory, Chrome drops decoded images and decodes them again per frame
-  .then((i) => (light ? createImageBitmap(i) : i));
+const load = (src) => new Promise((ok, fail) => { const i = new Image(); i.onload = () => ok(i); i.onerror = fail; i.src = src; });
 
 // One head pose: its base photo, its two regions and where its lower lids are.
 async function level(dir, m, spec) {
@@ -200,7 +195,7 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
       const dt = last ? clamp(s.t - last[1].t, 0, 0.1) : 0;
       last = [p, { ...s }];
       if (!ready) return;
-      const dpr = light ? 1 : window.devicePixelRatio || 1, W = Math.round(container.clientWidth * dpr), H = Math.round(container.clientHeight * dpr);
+      const dpr = window.devicePixelRatio || 1, W = Math.round(container.clientWidth * dpr), H = Math.round(container.clientHeight * dpr);
       if (!W || !H) return;
       if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
       const { m, levels } = ready, [iw, ih] = m.size, breath = Math.sin(1.571 * s.t), posed = levels.length > 1;
