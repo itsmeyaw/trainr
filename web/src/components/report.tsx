@@ -15,6 +15,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Page, SessionHeader } from "@/components/app-header";
 import { FilledDot, Grade, LevelMark, Pill, ScoreBar, type Tone } from "@/components/marks";
+import { MomentsCard } from "@/components/moments";
 import { Details, Section } from "@/components/section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -37,7 +38,7 @@ import {
 } from "@/lib/api";
 import { cn, formatClock, formatDateTime } from "@/lib/utils";
 
-type Look = { label: string; tone: Tone; icon: LucideIcon | typeof FilledDot };
+export type Look = { label: string; tone: Tone; icon: LucideIcon | typeof FilledDot };
 
 const CHECK: Record<CheckStatus, Look> = {
   present: { label: "Met", tone: "good", icon: CheckIcon },
@@ -51,7 +52,7 @@ const AVOID: Partial<Record<CheckStatus, Look>> = {
   present: { label: "Happened", tone: "low", icon: XIcon },
   absent: { label: "Avoided", tone: "good", icon: CheckIcon },
 };
-const look = (status: CheckStatus, negative = false) => (negative && AVOID[status]) || CHECK[status];
+export const look = (status: CheckStatus, negative = false) => (negative && AVOID[status]) || CHECK[status];
 
 const FACT: Record<RecordResult["facts"][number]["status"], Look> = {
   documented: { label: "Recorded", tone: "good", icon: CheckIcon },
@@ -153,7 +154,7 @@ function Tick({ yes }: { yes: boolean | null }) {
 
 const TEXT: Record<Tone, string> = { good: "text-success", mid: "text-warning", low: "text-low", none: "text-muted-foreground/70" };
 
-function StatusIcon({ l, className }: { l: Look; className?: string }) {
+export function StatusIcon({ l, className }: { l: Look; className?: string }) {
   const Icon = l.icon;
   return (
     <span title={l.label} className={cn("inline-flex", className)}>
@@ -508,6 +509,7 @@ function InterviewTab({ session, r }: { session: SessionDetail; r: InterviewResu
         </Alert>
       )}
       <Overview steps={r.priorities} domains={r.domains} bottom={<Measures measures={r.measures} />} />
+      <MomentsCard sessionId={session.id} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-3">
           {detailError && (

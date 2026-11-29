@@ -6,7 +6,9 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppHeader, Page, SessionHeader } from "@/components/app-header";
 import { DoorNote } from "@/components/door-note";
+import { DrillView } from "@/components/drill-result";
 import { InterviewRoom } from "@/components/interview-room";
+import { MomentsCard } from "@/components/moments";
 import { NoteForm } from "@/components/note-form";
 import { Report } from "@/components/report";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -188,6 +190,8 @@ export function SessionView({ id }: { id: string }) {
       </>
     );
 
+  if (session.drill) return <DrillView session={session} onUpdate={setSession} />;
+
   switch (session.status) {
     case "created":
       return joining ? (
@@ -229,6 +233,9 @@ export function SessionView({ id }: { id: string }) {
           <Holding>
             <Grading session={session} />
           </Holding>
+          <Page className="pt-0">
+            <MomentsCard sessionId={id} />
+          </Page>
         </>
       );
     case "done":

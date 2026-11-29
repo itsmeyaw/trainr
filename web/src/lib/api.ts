@@ -130,6 +130,58 @@ export type RecordResult = {
   next_steps: NextStep[];
 };
 
+// Drills (server/trainr_server/drills.py): a two-minute retry of one Moment of a graded Interview. Never graded.
+export type Told = { id: string; text: string; line: string };
+export type Outcome = {
+  told: Told[];
+  opened: string[];
+  openness: [number, number];
+  student_turns: number;
+  fallback: number; // student turns labelled by the keyword fallback
+};
+export type DrillCheck = {
+  id: string;
+  text: string;
+  polarity: number;
+  status: CheckStatus;
+  votes: string[];
+  quotes: string[];
+  note: string;
+  before: CheckStatus | null; // the Interview Report's status for the same check and cue
+};
+export type DrillResult = {
+  ok: boolean;
+  problems: string[];
+  turns: { speaker: "student" | "patient"; text: string; interrupted: boolean }[];
+  before: Outcome | null;
+  after: Outcome | null;
+  checks: { status: "running" | "done" | "failed" | "off" | "none"; criterion: string | null; items: DrillCheck[]; error?: string };
+};
+export type DrillInfo = {
+  parent_id: string;
+  turn_id: number;
+  cue: string;
+  kind: string;
+  line: string;
+  context: ["user" | "assistant", string][];
+  max_seconds: number;
+};
+export type DrillTry = { id: string; status: Status; created_at: string; result: DrillResult | null };
+export type Moment = {
+  turn_id: number;
+  cue: string;
+  kind: string;
+  line: string;
+  at_s: number | null;
+  before: Outcome;
+  checks: Record<string, CheckStatus>;
+  drills: DrillTry[];
+};
+export type Moments = {
+  enabled: boolean;
+  why: "off" | "drill" | "note" | "replay" | null;
+  reason: string | null; limit: number; used: number; seconds: number; moments: Moment[] };
+
 export type SessionSummary = {
   id: string;
   case_id: string;
@@ -141,13 +193,14 @@ export type SessionSummary = {
 export type SessionDetail = SessionSummary & {
   case: Case;
   note: Note;
-  result: { interview?: InterviewResult | Failed; record?: RecordResult | Failed };
+  result: { interview?: InterviewResult | Failed; record?: RecordResult | Failed; drill?: DrillResult };
   error: string | null;
   interview_started_at: string | null;
   interview_ended_at: string | null;
   submitted_at: string | null;
   graded_at: string | null;
   has_report: boolean;
+  drill: DrillInfo | null; // set when this Session is a Drill of another one
 };
 
 // client_log.json: `trainr ingest` reads it, so its shape matches the recording kit (kit/web/index.html).
@@ -215,6 +268,10 @@ export const api = {
     call<{ utterances: { id: string; t_start: number }[]; events: { id: string; t_start: number }[] }>(
       `${s(id)}/files/out/timeline.json`,
     ),
+  moments: (id: string) => call<Moments>(`${s(id)}/moments`),
+  // Not remembered in this browser's list: a Drill is reached from its Interview's Report.
+  createDrill: (id: string, turnId: number) => call<SessionDetail>(`${s(id)}/drills`, "POST", { turn_id: turnId }),
+  endDrill: (id: string) => call<SessionDetail>(`${s(id)}/end-drill`, "POST"),
 };
 
 // One MediaRecorder slice; the caller handles ordering, 409 resync and retries (lib/uploader.ts).

@@ -9,13 +9,13 @@ from typing import Literal
 
 from typing import Annotated
 
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
-from . import cases, config, db as store, record
+from . import cases, config, db as store, drills, record
 from .db import Session, Turn, now
 
 MAX_CHUNK = 64 << 20  # one MediaRecorder slice is a few MB
@@ -60,10 +60,18 @@ def _summary(s: Session) -> dict:
 
 
 def _detail(s: Session) -> dict:
-    return {**_summary(s), "case": cases.public(cases.load(s.case_id)), "note": s.note or {}, "result": s.result or {},
+    case = cases.load(s.case_id)
+    d = drills.drill_of(s)
+    return {**_summary(s), "case": cases.public(case), "note": s.note or {}, "result": s.result or {},
             "error": s.error, "interview_started_at": s.interview_started_at, "interview_ended_at": s.interview_ended_at,
             "submitted_at": s.submitted_at, "graded_at": s.graded_at,
-            "has_report": (config.DATA / "sessions" / s.id / "out" / "report.html").is_file()}
+            "has_report": (config.DATA / "sessions" / s.id / "out" / "report.html").is_file(),
+            "drill": drills.info(d, case) if d else None}
+
+
+def _not_drill(s: Session) -> None:
+    if drills.drill_of(s) is not None:
+        raise HTTPException(409, "this is a Drill: it has no note and is never graded")
 
 
 @app.get("/api/health")
@@ -137,7 +145,14 @@ async def connect(sid: str, db=Depends(get_db)):
     s = _get(db, sid)
     _need(s, "created")
     room = f"trainr-{sid}"
-    await dispatch_agent(room, {"session_id": sid, "case_id": s.case_id})
+    meta = {"session_id": sid, "case_id": s.case_id}
+    if (d := drills.drill_of(s)) is not None:
+        try:
+            drills.check_start(db, d)
+        except drills.Refused as e:
+            raise HTTPException(e.status, e.detail)
+        meta["resume"] = d.resume  # the patient starts at the Moment (drills.py)
+    await dispatch_agent(room, meta)
     s.status, s.interview_started_at = "interview", now()
     db.commit()
     return {"url": config.LIVEKIT_URL, "token": student_token(room), "room": room}
@@ -189,6 +204,7 @@ def client_log(sid: str, request: Request, log: dict = Body(...), db=Depends(get
 @app.post("/api/sessions/{sid}/end-interview")
 def end_interview(sid: str, db=Depends(get_db)):
     s = _get(db, sid)
+    _not_drill(s)
     _need(s, "interview")
     s.status, s.interview_ended_at = "note", now()
     db.commit()
@@ -215,6 +231,7 @@ class Note(BaseModel):
 @app.put("/api/sessions/{sid}/note")
 def save_note(sid: str, note: Note, db=Depends(get_db)):
     s = _get(db, sid)
+    _not_drill(s)
     _need(s, "interview", "note")
     s.note = note.model_dump()
     db.commit()
@@ -233,9 +250,42 @@ def submit(sid: str, db=Depends(get_db)):
 @app.post("/api/sessions/{sid}/regrade")
 def regrade(sid: str, db=Depends(get_db)):
     s = _get(db, sid)
+    _not_drill(s)
     _need(s, "done", "failed")
     s.status, s.error = "submitted", None
     db.commit()
+    return _detail(s)
+
+
+@app.get("/api/sessions/{sid}/moments")
+def moments(sid: str, db=Depends(get_db)):
+    """The Moments of a graded Interview that a Drill can go back to (drills.py)."""
+    return drills.listing(db, _get(db, sid))
+
+
+class NewDrill(BaseModel):
+    turn_id: int
+
+
+@app.post("/api/sessions/{sid}/drills")
+def create_drill(sid: str, body: NewDrill, db=Depends(get_db)):
+    try:
+        return _detail(drills.create(db, _get(db, sid), body.turn_id))
+    except drills.Refused as e:
+        raise HTTPException(e.status, e.detail)
+
+
+@app.post("/api/sessions/{sid}/end-drill")
+def end_drill(sid: str, background: BackgroundTasks, db=Depends(get_db)):
+    """The page ends a Drill (its clock or the student); the result follows in two steps (drills.finish)."""
+    s = _get(db, sid)
+    if drills.drill_of(s) is None:
+        raise HTTPException(409, "not a Drill")
+    if s.status == "interview":
+        s.status, s.interview_ended_at = "done", now()
+        db.commit()
+        background.add_task(drills.finish, sid)
+    _need(s, "done")
     return _detail(s)
 
 

@@ -15,3 +15,7 @@ LIVEKIT_URL = os.environ.get("LIVEKIT_URL", "")
 LIVEKIT_API_KEY = os.environ.get("LIVEKIT_API_KEY", "")
 LIVEKIT_API_SECRET = os.environ.get("LIVEKIT_API_SECRET", "")
 AGENT_NAME = os.environ.get("AGENT_NAME", "trainr-patient")
+DRILLS = os.environ.get("DRILLS", "") not in ("", "0")  # needs an agent that starts from a Drill's state (docs/adr/0010)
+DRILL_SECONDS = int(os.environ.get("DRILL_SECONDS", "120"))
+DRILL_LIMIT = int(os.environ.get("DRILL_LIMIT", "5"))  # Drills started per Interview
+DRILL_CHECKS = os.environ.get("DRILL_CHECKS", "1") not in ("", "0")  # the cue checks on Bedrock, about 5 s

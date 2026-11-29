@@ -53,6 +53,16 @@ class Turn(Base):
     metrics: Mapped[dict] = mapped_column(JSON, default=dict)
 
 
+class Drill(Base):
+    """A Drill (GLOSSARY): a two-minute retry of one Moment of a graded Interview, in a Session of its own."""
+    __tablename__ = "drills"
+    id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), primary_key=True)  # the Drill's Session
+    parent_id: Mapped[str] = mapped_column(ForeignKey("sessions.id", ondelete="CASCADE"), index=True)
+    turn_id: Mapped[int] = mapped_column(Integer)  # the parent's patient Turn that carried the cue
+    cue: Mapped[str] = mapped_column(String(16))
+    resume: Mapped[dict] = mapped_column(JSON, default=dict)  # exactly what the patient agent starts from
+
+
 engine = create_engine(config.DATABASE_URL, pool_pre_ping=True,
                        connect_args={"check_same_thread": False} if config.DATABASE_URL.startswith("sqlite") else {})
 SessionLocal = sessionmaker(engine, expire_on_commit=False)
