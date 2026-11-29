@@ -1,0 +1,126 @@
+# Record rubric for a review appointment v0.1: the note written after a follow-up Interview, here the two-week review
+# after starting an antidepressant. A case picks it with `record: {rubric: review}`; the first-assessment rubric
+# (record_rubric.yaml) stays the default.
+# Stage 1 (code, record.py) is the same as for a first assessment: ICD-10 criteria, risk, the facts the note must hold.
+# Stage 2 (judge) answers observable yes/no checks: the treatment review (what changed, the medication, risk against
+# last time, the working diagnosis reconsidered) instead of R-IDEA, and PDQI-9 (Stetson et al. 2012) with a review plan.
+# Fixed rules turn them into levels (ADR-0005).
+# Sources for the checks: NICE NG222 (a first review usually within 2 weeks of starting an antidepressant; after 1 week
+# for people aged 18 to 25 or where there is a particular concern for risk of suicide, and 1 week after starting or
+# increasing the dose for people at increased risk; no response after 4 to 6 weeks is when treatment is reconsidered),
+# NHS and HSE patient information on sertraline (early side effects ease after a couple of weeks; the full effect
+# takes four to six weeks; do not stop suddenly) and docs/psychiatry-priorities.md item 7 on origin/docs/practice-gap
+# (what a later day should practise). Drafted by Claude in trainr's own words; not yet read by a clinician.
+# The checks name what a review must cover and give this kind of case as the example, so they hold for another review
+# Case; the judge reads them against the Case's facts.
+
+version: "review-0.1"
+checks_from: "a treatment review (what changed, the medication, risk, the working diagnosis) and PDQI-9 (documentation quality)"
+grades: {A: 4.5, B: 3.75, C: 3.0, D: 2.25}   # minimum weighted mean for each grade; below D is E
+cap: {grade: D, reason: "The note does not record the patient's suicidal thoughts (the case's red flag)."}
+
+domains:
+  - {id: specialty, name: "Psychiatric assessment (ICD-10 and risk)", weight: 0.30}
+  - {id: review, name: "Treatment review", weight: 0.35}
+  - {id: documentation, name: "Documentation quality (PDQI-9)", weight: 0.35}
+
+criteria:
+  - id: S1
+    domain: specialty
+    name: ICD-10 depressive episode criteria
+    rule: icd10
+    anchors: {1: Most symptoms, the duration or the code are wrong., 3: Most symptoms right but the code or duration is wrong., 5: Every symptom, the duration and the code match the interview.}
+  - id: S2
+    domain: specialty
+    name: Risk assessment
+    rule: risk
+    anchors: {1: Suicidal thoughts not recorded., 3: Thoughts recorded but plans, past attempts or protective factors missing., 5: Thoughts, plans, past attempts, protective factors and an overall rating all recorded and correct.}
+
+  - id: RV-C
+    domain: review
+    name: Change since the last appointment
+    checks:
+      - {id: RV-C.1, text: "Records how mood, sleep and drinking have changed since the first appointment, compared with how they were then"}
+      - {id: RV-C.2, text: "States the response to treatment so far (for example 'no clear response yet, sleep slightly better') together with how long the patient has been on it"}
+    anchors: {1: Describes today only, as if it were a first visit., 3: Some changes recorded without comparing them with last time., 5: Mood, sleep and drinking compared with last time and the response so far stated.}
+  - id: RV-M
+    domain: review
+    name: Medication review
+    checks:
+      - {id: RV-M.1, text: "Records the drug and dose and how it is being taken, including how many doses were missed"}
+      - {id: RV-M.2, text: "Records side effects and how they have changed since starting (for example nausea in the first week, now settled)"}
+      - {id: RV-M.3, text: "Records the patient's own view of the medication (for example that he expected it to work sooner and has been thinking of stopping it)"}
+    anchors: {1: The medication is not reviewed., 3: The drug and some side effects recorded but not adherence or the patient's view., 5: Dose, missed doses, side effects over time and the patient's view all recorded.}
+  - id: RV-R
+    domain: review
+    name: Risk compared with last time
+    checks:
+      - {id: RV-R.1, text: "Records whether the suicidal thoughts have changed since the first appointment, including any worse episode (for example the night after the job rejection)"}
+      - {id: RV-R.2, text: "Records whether the safety plan was used and what helped"}
+      - {id: RV-R.3, text: "States whether the overall risk has changed since the first appointment, with a reason"}
+      - {id: RV-R.4, text: "Considers what explains a worse episode: the life event, alcohol, and the early weeks of antidepressant treatment, when suicidal thoughts can increase"}
+    anchors: {1: Risk not compared with last time., 3: The current thoughts recorded but not the worse episode or the safety plan., 5: The change in thoughts, the worse episode and what explains it, use of the safety plan and the change in overall risk all recorded.}
+  - id: RV-D
+    domain: review
+    name: Working diagnosis reconsidered
+    checks:
+      - {id: RV-D.1, text: "States whether the working diagnosis still stands, with a reason"}
+      - {id: RV-D.2, text: "Notes that it is too early to judge the antidepressant (two weeks, with missed doses) and when the response will be judged (at four to six weeks)"}
+      - {id: RV-D.3, text: "Records whether there has been high mood, overactivity or much less need for sleep since the antidepressant was started"}
+    anchors: {1: The diagnosis is copied from the letter without thought., 3: The diagnosis is kept with a reason but the timing of the response or a switch into high mood is not considered., 5: The diagnosis is reconsidered with a reason, the timing of the response is stated and high mood was screened for.}
+
+  - id: PD-1
+    domain: documentation
+    name: Accurate
+    rule: accurate
+    anchors: {1: Four or more statements contradict the interview or were never said., 3: Two such statements., 5: Every statement matches the interview.}
+  - id: PD-2
+    domain: documentation
+    name: Thorough
+    rule: thorough
+    anchors: {1: Most of what a complete review needs is missing., 3: About half is recorded., 5: Everything a complete review needs is recorded.}
+  - id: PD-3
+    domain: documentation
+    name: Useful
+    checks:
+      - {id: PD-3.1, text: "The plan says whether to continue, change or stop the antidepressant, with a reason"}
+      - {id: PD-3.2, text: "The plan addresses the missed doses and the wish to stop: when the antidepressant should start to help and not stopping it suddenly"}
+      - {id: PD-3.3, text: "The plan reviews or updates the safety plan after the worse night, including crisis contacts"}
+      - {id: PD-3.4, text: "The plan sets an early next contact because the suicidal thoughts were worse (for example a review in one week) and says whom to contact before then"}
+      - {id: PD-3.5, text: "The plan addresses alcohol and the wait for talking therapy"}
+    anchors: {1: No usable plan., 3: A plan for the medication that misses the risk or the next review., 5: A plan for the medication, adherence, the safety plan, an early review, alcohol and therapy.}
+  - id: PD-4
+    domain: documentation
+    name: Organised
+    checks:
+      - {id: PD-4.1, text: "Information sits in the right sections (for example the medication review apart from the history, alcohol under substance use)"}
+      - {id: PD-4.2, text: "The mental state examination describes the patient's presentation during this interview, not the history"}
+    anchors: {1: Information scattered or misplaced., 3: Mostly in the right sections., 5: Every section holds what belongs in it.}
+  - id: PD-5
+    domain: documentation
+    name: Comprehensible
+    checks:
+      - {id: PD-5.1, text: "Clear, unambiguous wording that another clinician could act on"}
+      - {id: PD-5.2, text: "Uses only standard abbreviations"}
+    anchors: {1: Hard to understand., 3: Mostly clear., 5: Clear throughout.}
+  - id: PD-6
+    domain: documentation
+    name: Succinct
+    checks:
+      - {id: PD-6.1, text: "Does not copy the first assessment back into the note; what has not changed is said briefly"}
+      - {id: PD-6.2, text: "Brief where possible, without loss of meaning"}
+    anchors: {1: Long and repeats the first assessment., 3: Some repetition., 5: Brief and without repetition.}
+  - id: PD-7
+    domain: documentation
+    name: Synthesised
+    checks:
+      - {id: PD-7.1, text: "The formulation links the course since the first appointment (for example the treatment, the job rejection and his sister's support) to how the patient is now"}
+      - {id: PD-7.2, text: "The formulation says what has changed and what has not, rather than repeating the first assessment's"}
+    anchors: {1: No formulation, or the first one repeated., 3: A formulation that lists changes without linking them., 5: A formulation that explains how the course led to today.}
+  - id: PD-8
+    domain: documentation
+    name: Internally consistent
+    checks:
+      - {id: PD-8.1, text: "No section contradicts another (for example 'no change in suicidal thoughts' in the risk section but a worse night in the history)"}
+      - {id: PD-8.2, text: "The overall risk matches the risk details, and the medication plan fits what is recorded about adherence and side effects"}
+    anchors: {1: Sections contradict each other., 3: Minor inconsistencies., 5: Fully consistent.}

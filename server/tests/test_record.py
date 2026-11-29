@@ -122,3 +122,36 @@ def test_quoting_a_form_heading_does_not_count_as_recording_the_red_flag():
     rep = record.grade(note, cases.load("depression_risk"), asked=set(), llm=llm)
     assert next(f for f in rep["facts"] if f["id"] == "F09")["status"] == "unverified"
     assert rep["capped"] and rep["grade"] == "D"
+
+
+def test_a_review_case_is_graded_with_the_review_rubric():
+    first = record.grade(_note(), cases.load("depression_risk"), asked=set(), llm=_fake_llm())
+    review = record.grade(_note(), cases.load("depression_risk_followup"), asked=set(), llm=_fake_llm())
+    assert first["rubric_version"] == record.RUBRICS["assessment"]["version"]
+    assert review["rubric_version"] == record.RUBRICS["review"]["version"]
+    ids = {c["id"] for c in review["criteria"]}
+    assert {"RV-C", "RV-M", "RV-R", "RV-D"} <= ids and not ids & {"RI-I", "RI-D", "RI-E", "RI-A"}
+    assert [d["id"] for d in review["domains"]] == ["specialty", "review", "documentation"]
+    assert review["grade"] == "A" and all(c["level"] for c in review["criteria"])
+    capped = record.grade(_note(), cases.load("depression_risk_followup"), asked=set(), llm=_fake_llm(absent={"F09"}))
+    assert capped["grade"] == "D" and capped["capped"]
+
+
+def test_every_rubric_check_has_a_unique_id_the_judge_can_cite():
+    for name, rb in record.RUBRICS.items():
+        ids = [c["id"] for crit in rb["criteria"] for c in crit.get("checks", [])]
+        assert len(ids) == len(set(ids)), name
+        assert all(re.fullmatch(r"[A-Z]{2}-[A-Z0-9]+\.\d", i) for i in ids), name
+        assert {c["domain"] for c in rb["criteria"]} == {d["id"] for d in rb["domains"]}, name
+
+
+def test_the_judge_is_told_where_each_rubrics_checks_come_from():
+    seen = []
+
+    def llm(system, prompt, schema):
+        seen.append(system)
+        return _fake_llm()(system, prompt, schema)
+    record.judge_checks(_note(), cases.load("depression_risk"), llm, runs=1)
+    record.judge_checks(_note(), cases.load("depression_risk_followup"), llm, runs=1)
+    assert "adapted from R-IDEA (clinical reasoning) and PDQI-9 (documentation quality).\n1. Use only" in seen[0]
+    assert "adapted from a treatment review" in seen[1] and "R-IDEA" not in seen[1].split("## Case facts")[0]

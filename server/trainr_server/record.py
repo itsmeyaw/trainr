@@ -2,7 +2,8 @@
 
 Stage 1: the judge model looks for each fact the case expects, quoting the note; code verifies every quote, then checks
 the ICD-10 checklist, the risk assessment and coverage against the case. Stage 2: the judge answers R-IDEA and PDQI-9
-checks three times and the median counts (ADR-0005). Fixed rules turn checks into 1–5 levels, domain scores and an A–E
+checks (or, for a review appointment, the checks of record_rubric_review.yaml) three times and the median counts
+(ADR-0005). Fixed rules turn checks into 1–5 levels, domain scores and an A–E
 grade; a note that does not record the case's red flag is capped at D.
 """
 
@@ -19,7 +20,13 @@ from trainr import judge, score
 from trainr.judge import CREDIT, consensus
 from trainr.verify import emotion_claims, quote_matches
 
-RUBRIC = yaml.safe_load(Path(__file__).with_name("record_rubric.yaml").read_text())
+RUBRICS = {name: yaml.safe_load(Path(__file__).with_name(f).read_text())
+           for name, f in (("assessment", "record_rubric.yaml"), ("review", "record_rubric_review.yaml"))}
+
+
+def rubric(case: dict) -> dict:
+    """The rubric the case's note is graded with: a first assessment unless the case says `record: {rubric: review}`."""
+    return RUBRICS[(case.get("record") or {}).get("rubric", "assessment")]
 
 # The UK psychiatric assessment write-up; the web form renders this template (GET /api/note-template).
 SECTIONS = [
@@ -170,8 +177,10 @@ facts of the case. The facts are the truth about the patient.
    differential diagnoses or the plan.
 4. Use only the note and the facts."""
 
+# {sources}: where the rubric's judge checks come from (a rubric's `checks_from`; the first assessment's by default)
+CHECKS_FROM = "R-IDEA (clinical reasoning) and PDQI-9 (documentation quality)"
 CHECK_RULES = """You assess a medical student's psychiatric assessment note, written after a simulated interview, against
-observable checks adapted from R-IDEA (clinical reasoning) and PDQI-9 (documentation quality).
+observable checks adapted from {sources}.
 1. Use only the note and the case facts.
 2. Status: present = clearly met; partial = met incompletely; absent = not met; not_observable = the note gives no way to
    judge. A check that names several elements is present only when every element is met.
@@ -293,8 +302,9 @@ def _judge_run(llm: Callable, system: str, checks: dict[str, str], text: str) ->
 
 def judge_checks(note: dict, case: dict, llm: Callable, runs: int = 3) -> dict[str, dict]:
     text = written(note)
-    checks = {c["id"]: c["text"] for crit in RUBRIC["criteria"] for c in crit.get("checks", [])}
-    system = f"{CHECK_RULES}\n\n## Case facts\n{_facts_text(case)}\n\n## The student's note\n{render(note)}"
+    checks = {c["id"]: c["text"] for crit in rubric(case)["criteria"] for c in crit.get("checks", [])}
+    rules = CHECK_RULES.format(sources=rubric(case).get("checks_from", CHECKS_FROM))
+    system = f"{rules}\n\n## Case facts\n{_facts_text(case)}\n\n## The student's note\n{render(note)}"
     with ThreadPoolExecutor(runs) as pool:
         results = list(pool.map(lambda _: _judge_run(llm, system, checks, text), range(runs)))
     merged = {}
@@ -318,6 +328,7 @@ def _level(results: list[dict]) -> int | None:
 
 
 def grade(note: dict, case: dict, asked: set[str], llm: Callable = bedrock_llm, runs: int = 3) -> dict:
+    rb = rubric(case)
     found, unsupported = find_facts(note, case, llm)
     icd, risk = audit_icd10(note, case, asked), audit_risk(note, case, found)
     judged = judge_checks(note, case, llm, runs)
@@ -330,7 +341,7 @@ def grade(note: dict, case: dict, asked: set[str], llm: Callable = bedrock_llm, 
         quote_matches(u["quote"], found[i]["quote"]) or quote_matches(found[i]["quote"], u["quote"]) for i in contradicted)]
     errors = len(contradicted) + len(unsupported)
     criteria = []
-    for crit in RUBRIC["criteria"]:
+    for crit in rb["criteria"]:
         rule, checks = crit.get("rule"), []
         if rule == "icd10":
             ok = sum(r["status"] == "correct" for r in icd["rows"]) + icd["duration_ok"] + icd["code_accepted"]
@@ -347,21 +358,21 @@ def grade(note: dict, case: dict, asked: set[str], llm: Callable = bedrock_llm, 
         criteria.append({"id": crit["id"], "name": crit["name"], "domain": crit["domain"], "kind": "rule" if rule else "judge",
                          "level": lvl, "anchor": crit["anchors"].get(lvl) if lvl in (1, 3, 5) else None, "checks": checks})
     domains = []
-    for d in RUBRIC["domains"]:
+    for d in rb["domains"]:
         lv = [c["level"] for c in criteria if c["domain"] == d["id"] and c["level"] is not None]
         domains.append({**d, "score": round(sum(lv) / len(lv), 2) if lv else None})
     scored = [d for d in domains if d["score"] is not None]
     overall = round(sum(d["score"] * d["weight"] for d in scored) / sum(d["weight"] for d in scored), 2) if scored else None
-    g = score.grade(overall, RUBRIC["grades"])
+    g = score.grade(overall, rb["grades"])
     red = [f["id"] for f in case["facts"] if f.get("red_flag")]
     # safety first: the red flag must be found, with a verified quote, in the student's own words
     capped = any(found[i]["status"] != "documented" for i in red)
-    cap = RUBRIC["cap"]["grade"]
+    cap = rb["cap"]["grade"]
     if capped and g is not None and g < cap:  # letters sort A < B < … : a better grade than the cap
         g = cap
     return {
-        "rubric_version": RUBRIC["version"], "grade": g, "overall": overall, "capped": capped,
-        "cap_reason": RUBRIC["cap"]["reason"] if capped else None, "domains": domains, "criteria": criteria,
+        "rubric_version": rb["version"], "grade": g, "overall": overall, "capped": capped,
+        "cap_reason": rb["cap"]["reason"] if capped else None, "domains": domains, "criteria": criteria,
         "icd10": icd, "risk": risk,
         "facts": [{"id": i, "text": facts[i]["text"], **found[i],
                    "asked": any(t in asked for t in facts[i]["topics"])} for i in must],
