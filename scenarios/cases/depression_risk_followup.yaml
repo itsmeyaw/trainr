@@ -76,7 +76,7 @@ terms: [antidepressant, sertraline, SSRI, side effects, CBT, Talking Therapies]
 # ---------------------------------------------------------------- case knowledge graph (docs/adr/0009)
 # Everything above is what trainr's interview scorer reads. Everything below drives the live patient (agent/) and
 # the record grader (server/). Identity, voice, face, speech and character are those of depression_risk; keep them
-# the same when that case changes. Facts that did not change in two weeks keep that case's ids and words; facts that
+# the same when that case changes. Speech adds a "Two weeks on" block after that case's own lines. Facts that did not change in two weeks keep that case's ids and words; facts that
 # changed keep their ids with the new truth; F26 onwards are new (no F32: that is the diagnosis code). Facts answer in the order they are listed.
 
 identity:
@@ -144,6 +144,14 @@ patient_agent:
       thing they could have meant.
     - You wait to be asked. The student leads; you follow.
     - When they wrap up you say little: Okay. Right. Thanks.
+
+    Two weeks on (this review only; everything above is as at your first appointment):
+    - You are as low as you were two weeks ago, so you stay brief even once you trust the student: a sentence or two,
+      never a run of news.
+    - You have been here once before, so you are a little less wary, but this student is new to you.
+    - The tablets: you say you've been taking them. How you have taken them, you tell only as the note for your reply
+      gives it, never more, even when you are talking about the tablets anyway.
+    - You do not bring up the bad night's details, the nurse's call or the card yourself; you answer when they ask.
   character: >
     Before all this you were easy-going and sociable, the one who organised five-a-side football and nights out.
     You grew up in Hull; your parents still live there and your dad's motto was "you just get on with things", so
@@ -200,10 +208,12 @@ facts:
   - {id: F26, topics: [reason_for_visit],
      text: "Here for the two-week review the consultant booked after starting the sertraline",
      words: "For the review. About the tablets."}
-  - {id: F27, topics: [medication_allergies],
-     text: "Takes sertraline 50 mg in the morning; has missed about four doses in two weeks, mostly at the weekend or when he forgot",
+  # locked so that the prompt does not hold the missed doses before he is asked how he takes the tablets: unlocked,
+  # he offers them when asked why he wants to stop (text runs 2026-11-29, 6 of 6 replays)
+  - {id: F27, topics: [medication_allergies], locked: {unlock_on: [medication_allergies]},
+     text: "Takes sertraline 50 mg in the morning; has missed about four doses in two weeks, mostly at the weekend when there is no routine and he forgets; once or twice he did not bother because it did not seem to be doing anything",
      words: "I've been taking them.",
-     detail: "Most days. I've missed a few. Four, maybe. Weekends, mostly. I forget."}
+     detail: "Most days. I've missed a few. Four, maybe. Weekends, mostly. No routine, I forget. Once or twice I didn't bother."}
   - {id: F28, topics: [medication_allergies],
      text: "Felt sick and had loose stools in the first week, now mostly settled; felt jittery and on edge for the first three or four days, now gone; no headaches, rash, bleeding, sexual problems or other side effects that he has noticed",
      words: "Made me feel sick at first.",
@@ -229,8 +239,8 @@ facts:
      detail: "To see how I was getting on. I said I was alright. Bit sick with the tablets."}
   - {id: F31, topics: [psychiatric_history],
      text: "Self-referred to NHS Talking Therapies as advised; had a phone assessment last week; was told the wait for CBT is about eight weeks",
-     words: "I rang the talking therapy lot.",
-     detail: "Had a phone call with them last week. They said about eight weeks for the CBT."}
+     words: "Yeah, I referred myself to the talking therapy lot.",
+     detail: "Did their assessment over the phone last week. About eight weeks' wait for the CBT, they said."}
   # ---- unchanged since the first appointment (depression_risk)
   - {id: F02, topics: [interest_enjoyment], icd10: loss_of_interest,
      text: "Still no enjoyment in anything; has not been back to five-a-side or gaming online; went for one walk with Emma at the weekend",

@@ -286,5 +286,19 @@ def test_the_follow_up_case_is_whole():
     assert {FOLLOW_UP["risk"][k] for k in ("thoughts", "plan_intent_means", "past_attempts", "protective_factors")} <= set(ids)
     assert {t for f in FOLLOW_UP["facts"] for t in f["topics"]} <= controller.TOPICS.keys()
     assert FOLLOW_UP["identity"] | {"occupation": None} == CASE["identity"] | {"occupation": None}
-    for k in ("voice_id", "portrait", "avatar_frames", "speech", "character"):
+    for k in ("voice_id", "portrait", "avatar_frames", "character"):
         assert FOLLOW_UP["patient_agent"][k] == CASE["patient_agent"][k], k
+    speech = FOLLOW_UP["patient_agent"]["speech"]  # the first appointment's lines, then what is new two weeks on
+    assert speech.startswith(CASE["patient_agent"]["speech"].rstrip()) and "Two weeks on" in speech
+
+
+def test_a_fact_the_reply_left_out_is_not_already_said_next_turn():
+    state = controller.State()
+    text = "Did the nurse ring you? And have you referred yourself to Talking Therapies?"
+    g = controller.step(FOLLOW_UP, state, {"psychiatric_history": 0.95, "stacked_questions": 0.9}, text, interrupted=False)
+    assert {"F33", "F31"} <= set(g.first)
+    controller.heard(FOLLOW_UP, state, g, "The nurse rang me last week, I told her I was alright.")
+    assert "F33" in state.said and "F31" not in state.said and "F31" in state.revealed  # still his to tell
+    g = controller.step(FOLLOW_UP, state, {"psychiatric_history": 0.95}, "And Talking Therapies?", interrupted=False)
+    assert "First answer, put close to this: Yeah, I referred myself" in g.text
+    assert "You already said this much: A nurse rang last week." in g.text and "F33" not in g.first
