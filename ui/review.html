@@ -173,6 +173,17 @@
   /* the patient's side */
   .side p.lead { margin: 0 0 14px; color: var(--muted); }
   .side h3 { margin: 18px 0 8px; font-size: 13px; }
+  /* the two-week review: what changed for Jordan, and you at visit 1 next to visit 2 */
+  .changes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+  .changes li { display: grid; grid-template-columns: 22px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); font-size: 14px; }
+  .changes .ic { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; }
+  .changes .ic.good { background: color-mix(in srgb, var(--good) 16%, transparent); color: var(--good); }
+  .changes .ic.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+  .changes li.miss span:nth-child(2) { color: var(--muted); }
+  .visits { display: grid; grid-template-columns: 1fr auto auto; gap: 10px 22px; align-items: baseline; font-size: 14px; }
+  .visits .hd { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+  .visits b { font-size: 18px; font-variant-numeric: tabular-nums; }
+  .visits .up { color: var(--good); } .visits .down { color: var(--bad); }
   .fact { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
   .fact .chiprow { margin-bottom: 6px; }
   .fact > b { display: block; margin-bottom: 4px; }
@@ -240,6 +251,7 @@
 <main><div class="inner" id="inner"></div></main>
 
 <script src="session.js"></script>
+<script src="visit.js"></script>
 <script>
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -294,7 +306,10 @@ function fbHtml(line, label = "") {
 const vstate = (mood, title, text, acts = "") => `<div class="vstate ${mood}"><img src="vippy-coat.svg" alt="">
   ${mood === "busy" ? `<div class="dots3" aria-hidden="true"><i></i><i></i><i></i></div>` : ""}
   <h3>${title}</h3><p>${text}</p>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
-const DEMO = new URLSearchParams(location.search).get("demo");   // ?demo=grading or ?demo=failed shows those states
+const V = trainrVisit, REVIEW = V.key === "review";   // first assessment, or the two-week review
+const DEMO_Q = new URLSearchParams(location.search).get("demo");
+const DEMO = ["grading", "failed"].includes(DEMO_Q) ? DEMO_Q : null;   // ?demo=grading or ?demo=failed shows those states
+const WEAK = REVIEW && DEMO_Q === "weak";   // ?demo=weak: the two-week review's thin example note
 let commState = DEMO === "failed" ? "failed" : "grading";      // what to show while COMM is missing
 const retry = `<button class="primary" id="regrade">Try again</button>`;
 function commCard() {
@@ -310,10 +325,53 @@ function commCard() {
         ${COMM.gates?.length ? `<div class="chiprow">${COMM.gates.map((x) => `<span class="badge bad">Capped at ${x.cap}: ${esc(x.reason)}</span>`).join("")}</div>` : ""}
       </div></div></div>`;
 }
+/* ---------- the two-week review ---------- */
+// What changed for Jordan in two weeks, and whether the note carries it (the grade's facts)
+function changesCard() {
+  if (!REVIEW || !R || failed(R)) return "";
+  const by = Object.fromEntries((R.facts || []).map((f) => [f.id, f]));
+  const rows = V.CHANGES.filter((c) => by[c.id]);
+  if (!rows.length) return "";
+  const got = rows.filter((c) => by[c.id].status === "documented").length;
+  return `<div class="card"><h2>What changed for Jordan <small>${got}/${rows.length}</small></h2>
+    <p class="note" style="margin:-6px 0 14px">Two weeks on sertraline. A review note should carry each change; the ones it misses are left for the next appointment.</p>
+    <ul class="changes">${rows.map((c) => { const ok = by[c.id].status === "documented";
+      return `<li class="${ok ? "" : "miss"}"><span class="ic ${ok ? "good" : "bad"}">${ok ? "✓" : "✕"}</span><span>${esc(c.text)}</span>
+        <span class="badge ${ok ? "good" : by[c.id].asked === false ? "bad" : "mid"}">${ok ? "In your note" : by[c.id].asked === false ? "Not asked" : "Not in your note"}</span></li>`; }).join("")}</ul></div>`;
+}
+// You at visit 1 next to visit 2: the saved result of the first appointment, else the example one
+let FIRST = null;
+function visitsCard() {
+  if (!REVIEW || !R || failed(R)) return "";
+  const a = FIRST, b = { grade: R.grade, overall: R.overall, comm: COMM?.overall ?? null };
+  if (!a) return `<div class="card"><h2>You, visit 1 and visit 2</h2><p class="note">Do visit 1 first to see both side by side.</p></div>`;
+  const cell = (x, y) => x == null || y == null ? "" : y > x + 0.05 ? "up" : y < x - 0.05 ? "down" : "";
+  const num = (x, d = 1) => x == null ? "–" : x.toFixed(d);
+  return `<div class="card"><h2>You, visit 1 and visit 2 <small>${a.example ? `<span class="badge soft">Example data</span>` : ""}</small></h2>
+    <div class="visits"><span></span><span class="hd">Visit 1</span><span class="hd">Visit 2</span>
+      <span>Your note</span><b>${esc(a.grade || "–")} <small class="note">${num(a.overall)}</small></b><b class="${cell(a.overall, b.overall)}">${esc(b.grade || "–")} <small class="note">${num(b.overall)}</small></b>
+      <span>Communication <small class="note">of 5</small></span><b>${num(a.comm)}</b><b class="${cell(a.comm, b.comm)}">${num(b.comm)}</b>
+    </div>
+    <p class="note" style="margin:12px 0 0">The two notes are graded with different rubrics: a first assessment, then a treatment review.</p></div>`;
+}
+function saveVisit() {   // a finished visit, for the home page and for the review's comparison
+  if (state !== "done" || !R || failed(R)) return;
+  V.saveResult(V.key, { grade: R.grade, overall: R.overall, comm: COMM?.overall ?? null, example: !!R.example,
+    note: NOTE ? { sections: NOTE.sections, risk: NOTE.risk, icd10: NOTE.icd10 } : null });
+}
+async function loadFirst() {
+  if (!REVIEW) return;
+  FIRST = V.result("first");
+  if (!FIRST && EXAMPLE_MODE) {   // no visit 1 in this browser: the example first appointment stands in
+    const [rec, c] = await Promise.all([getJson("record_example.json"), getJson("communication_example.json")]);
+    if (rec?.record) FIRST = { grade: rec.record.grade, overall: rec.record.overall, comm: c?.overall ?? null, example: true };
+  }
+}
+
 /* ---------- the assessment note (Record): record.py grade() ---------- */
-const clinTitle = () => `<h2>Assessment note <small>${R?.example ? `<span class="badge soft">Example data</span>` : ""}</small></h2>`;
+const clinTitle = () => `<h2>${V.noteTitle} <small>${R?.example ? `<span class="badge soft">Example data</span>` : ""}</small></h2>`;
 function clinCard() {
-  if (state === "none") return `<div class="card">${clinTitle()}<div class="nodata"><p class="note">Write your assessment note and press Submit.</p><a class="primary" href="${trainr.link("form.html")}">Open the note</a></div></div>`;
+  if (state === "none") return `<div class="card">${clinTitle()}<div class="nodata"><p class="note">Write your ${V.noteName} and press Submit.</p><a class="primary" href="${trainr.link("form.html")}">Open the note</a></div></div>`;
   if (failed(R) || (!R && state === "failed")) return `<div class="card">${clinTitle()}${vstate("oops", "Your note couldn't be graded", "Something went wrong while grading. Your note is saved.", retry)}</div>`;
   if (!R) return `<div class="card">${clinTitle()}${vstate("busy", "Grading your note", "Checking each fact, the ICD-10 checklist and the risk assessment against the interview. This takes a minute or two.")}</div>`;
   const o = R.overall ?? 0, icd = R.icd10, inNote = R.facts.filter((f) => f.status === "documented").length;
@@ -540,10 +598,10 @@ function celebrate(which, force) {
 function render() {
   $("#inner").innerHTML = `
     <div class="menu" role="tablist">
-      <button role="tab" data-tab="clin" aria-selected="${tab === "clin"}">Assessment note</button>
+      <button role="tab" data-tab="clin" aria-selected="${tab === "clin"}">${V.noteTitle}</button>
       <button role="tab" data-tab="comm" aria-selected="${tab === "comm"}">Communication</button>
     </div>
-    <section class="col">${tab === "clin" ? clinCard() + clinPane() + factsCard() + `<div class="two split">${icdCard()}${riskCard()}</div>` + errorsCard() + observedCard()
+    <section class="col">${tab === "clin" ? clinCard() + changesCard() + visitsCard() + clinPane() + factsCard() + `<div class="two split">${icdCard()}${riskCard()}</div>` + errorsCard() + observedCard()
       : commCard() + recordingCard() + commPane() + sideCard()}</section>`;
   document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
   document.querySelectorAll("[data-seek]").forEach((b) => b.onclick = () => seek(+b.dataset.seek));
@@ -576,11 +634,14 @@ const getJson = (url) => fetch(url).then((r) => r.ok ? r.json() : null).catch(()
 const LATER = ["submitted", "grading", "done", "failed"];
 async function load() {
   if (EXAMPLE_MODE) {
-    const [rec, c, d, o] = await Promise.all([getJson("record_example.json"), getJson("communication_example.json"), getJson("debrief_example.json"), getJson("observed_example.json")]);
-    NOTE = JSON.parse(localStorage.getItem("trainr-note-example") || "null") || rec?.note || null;
+    await loadFirst();
+    const recFile = REVIEW ? (WEAK ? "record_review_weak_example.json" : "record_review_example.json") : "record_example.json";
+    const [rec, c, d, o] = await Promise.all([getJson(recFile), getJson("communication_example.json"), getJson("debrief_example.json"), getJson("observed_example.json")]);
+    NOTE = JSON.parse(localStorage.getItem(`trainr-note-${V.example}`) || "null") || rec?.note || null;
     R = DEMO ? null : rec?.record || null; COMM = DEMO ? null : c; DEBRIEF = d; OBSERVED = o;
     state = DEMO === "failed" ? "failed" : DEMO ? "grading" : "done";
     if (DEMO) tab = "comm";
+    if (!REVIEW || !WEAK) saveVisit();
     return render();
   }
   try { SESSION = await trainr.session(); } catch (err) {
@@ -599,6 +660,7 @@ async function load() {
   }
   OBSERVED = SESSION.observed ? { lines: SESSION.observed } : null;
   if (LATER.includes(SESSION.status) && !DEBRIEF) DEBRIEF = await trainr.debrief().catch(() => null);
+  await loadFirst(); saveVisit();
   render();
   if (state === "grading") setTimeout(load, 5000);   // the worker grades in the background; check again
 }

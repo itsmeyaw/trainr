@@ -189,6 +189,15 @@
   .caption.empty { font-size: 13px; color: rgba(255,255,255,.7); }
   .level-pill { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .02em;
     background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); color: #fff; }
+  .visit-pill { background: #fff; color: #2e2a7a; border-color: #fff; }
+  /* the two-week review: the student's own note from visit 1, folded under the clinic letter */
+  .slip.letter dd { font-size: 14px; }
+  .slip details.last { margin-top: 12px; border: 1px solid #e4e1d8; border-radius: 6px; background: #f4f2ec; }
+  .slip details.last > summary { cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 600; color: #4f4a8f; }
+  .slip details.last dl { padding: 0 12px 6px; grid-template-columns: 110px 1fr; }
+  .slip details.last dd { font-size: 13px; color: #45424d; }
+  .slip details.last .ex { font-weight: 500; color: #8a8794; }
+  .postit .last-note { white-space: pre-line; }
 
   /* ---------- right: notes (grey paper in dark, white in light) ---------- */
   .notes { display: flex; flex-direction: column; }
@@ -238,7 +247,7 @@
   @media (max-width: 520px) { .slip dl { grid-template-columns: 1fr; } .slip dt { border-bottom: 0; padding-bottom: 0; } }
 
   /* camera and microphone check beside the referral */
-  .intro { overflow-y: auto; }
+  .intro { overflow-y: auto; align-content: safe center; }   /* a long clinic letter scrolls instead of losing its top */
   .prep { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 380px); gap: 22px; align-items: start; }
   .check {
     background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px;
@@ -345,6 +354,7 @@
     <b>trainr</b>
   </div>
   <div class="top-right">
+    <span class="level-pill visit-pill" id="visitPill" title="Which appointment, chosen on the home page" hidden></span>
     <span class="level-pill" id="levelPill" title="Difficulty, chosen on the home page"></span>
     <div class="clock" id="clock" title="Time left in the interview">
       <span class="dot"></span>
@@ -465,6 +475,7 @@
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="vippy-state.js"></script>
 <script src="session.js"></script>
+<script src="visit.js"></script>
 <script>
 /* What the student sees before the call. Later from scenarios/ground_truth/case_001.json. */
 const CASE = {
@@ -475,13 +486,22 @@ const CASE = {
   investigations: ["Bloods incl. TFTs: normal"],
   interview_minutes: 15, note_minutes: 15,
 };
+/* the two-week review: same Jordan and the same call; the clinic letter from visit 1 instead of the GP's referral */
+const REVIEW = trainrVisit.key === "review";
+CASE.id = trainrVisit.case;
+if (REVIEW) Object.assign(CASE, {
+  setting: "Psychiatry outpatient · video consultation · two-week review",
+  patient: { ...CASE.patient, job: "Software tester (made redundant twelve weeks ago)" },
+  referral: trainrVisit.LETTER.text, investigations: [trainrVisit.LETTER.since],
+});
 
 const $ = (id) => document.getElementById(id);
 const rows = [["Name", CASE.patient.name], ["Age", CASE.patient.age], ["Sex", CASE.patient.sex], ["Job", CASE.patient.job]];
 $("postit").innerHTML = `<div class="postit"><button class="fold" id="fold" title="Hide">
   <svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg></button><h3>Patient</h3><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
-  <h4>Referral</h4><p>${CASE.referral}</p>
-  <h4>Investigations</h4><ul>${CASE.investigations.map((x) => `<li>${x}</li>`).join("")}</ul>
+  <h4>${REVIEW ? "Clinic letter, 16 Nov" : "Referral"}</h4><p>${CASE.referral}</p>
+  <h4>${REVIEW ? "Since then" : "Investigations"}</h4><ul>${CASE.investigations.map((x) => `<li>${x}</li>`).join("")}</ul>
+  <div id="lastNotePostit"></div>
 </div>`;
 
 /* ---- fold the post-it away: the call gets wider ---- */
@@ -566,7 +586,7 @@ async function finish(why) {
   }
   stopMedia();
   localStorage.setItem(`trainr-note-deadline-${CASE.id}`, String(Date.now() + CASE.note_minutes * 60_000));
-  vippyState.show({ mood: "ok", title: "Saved", text: `Now write the assessment note. You have ${CASE.note_minutes} minutes.`, progress: 1 });
+  vippyState.show({ mood: "ok", title: "Saved", text: `Now write the ${trainrVisit.noteName}. You have ${CASE.note_minutes} minutes.`, progress: 1 });
   await wait(1100);
   location.href = trainr.link("form.html");
 }
@@ -613,15 +633,48 @@ $("ccBtn").onclick = () => {
 /* ---- difficulty chosen on the home page ---- */
 const LEVEL = ["easy", "normal", "hard"].includes(localStorage.getItem("trainr-difficulty")) ? localStorage.getItem("trainr-difficulty") : "normal";
 $("levelPill").textContent = LEVEL[0].toUpperCase() + LEVEL.slice(1);
+if (REVIEW) { $("visitPill").hidden = false; $("visitPill").textContent = "Two-week review"; }
 
 /* ---- referral slip first, then the call ---- */
 const P = CASE.patient;
-$("slipFields").innerHTML = [
+const L = trainrVisit.LETTER;
+$("slipFields").innerHTML = (REVIEW ? [
+  ["Patient", `${P.name}, ${P.age}, ${P.sex}`],
+  ["From", `${L.from} · ${L.date}`],
+  ["Letter", L.text],
+  ["Since then", L.since],
+  ["Today", L.task],
+] : [
   ["Patient", `${P.name}, ${P.age}, ${P.sex}`],
   ["Occupation", P.job],
   ["Reason", CASE.referral],
   ["Findings", CASE.investigations.join("; ")],
-].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+if (REVIEW) {
+  $("slipTitle").textContent = "Clinic letter";
+  document.querySelector(".slip").classList.add("letter");
+  $("goText").textContent = "Read the clinic letter and check your camera. Vippy then shows you three spots to look at, and the review starts.";
+  showFirstNote();
+}
+/* your own note from visit 1: under the letter before the call, on the post-it during it */
+async function showFirstNote() {
+  const got = await trainrVisit.firstNote();
+  if (!got) return;
+  const n = got.note, sec = n.sections || {}, risk = n.risk || {}, esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const cut = (t, k = 220) => { t = String(t || "").trim(); return t.length > k ? `${t.slice(0, k).replace(/\s+\S*$/, "")}…` : t; };
+  const rows = [
+    ["Diagnosis", sec.diagnosis || n.icd10?.code],
+    ["Risk", [risk.overall && `${risk.overall[0].toUpperCase()}${risk.overall.slice(1)}.`, risk.thoughts].filter(Boolean).join(" ")],
+    ["Plan", sec.plan],
+  ].filter(([, v]) => v);
+  if (!rows.length) return;
+  const d = document.createElement("details"); d.className = "last";
+  d.innerHTML = `<summary>Your note from visit 1${got.example ? ` <span class="ex">(example)</span>` : ""}</summary>
+    <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(cut(v))}</dd>`).join("")}</dl>`;
+  document.querySelector(".slip").appendChild(d);
+  $("lastNotePostit").innerHTML = `<h4>Your note last time${got.example ? " (example)" : ""}</h4>
+    <p class="last-note">${rows.map(([k, v]) => `<b>${k}:</b> ${esc(cut(v, 160))}`).join("\n")}</p>`;
+}
 $("tile").classList.remove("speaking");
 
 /* ---- camera and microphone check (same raw microphone the call records) ---- */

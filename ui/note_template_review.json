@@ -1,0 +1,169 @@
+{
+  "_comment": "Two-week review note (depression_risk_followup). Same keys as the server's note template (record.py SECTIONS), so the server stores and grades it as it is; labels follow record_rubric_review.yaml. History fields that did not change since the first appointment are left out.",
+  "sections": [
+    {
+      "group": "History",
+      "fields": [
+        {
+          "key": "presenting_complaint",
+          "label": "How he is today, in his words"
+        },
+        {
+          "key": "hpc",
+          "label": "What changed since the first appointment: mood, sleep, events"
+        },
+        {
+          "key": "medication_allergies",
+          "label": "Sertraline: how he takes it, missed doses, side effects"
+        },
+        {
+          "key": "past_psychiatric",
+          "label": "Care since last time: the nurse's call, Talking Therapies"
+        },
+        {
+          "key": "social",
+          "label": "Work, money and support"
+        },
+        {
+          "key": "substance_use",
+          "label": "Alcohol and drugs since last time"
+        }
+      ]
+    },
+    {
+      "group": "Mental state examination",
+      "fields": [
+        {
+          "key": "mse_appearance",
+          "label": "Appearance and behaviour"
+        },
+        {
+          "key": "mse_speech",
+          "label": "Speech"
+        },
+        {
+          "key": "mse_mood_affect",
+          "label": "Mood and affect"
+        },
+        {
+          "key": "mse_thought",
+          "label": "Thought form and content"
+        },
+        {
+          "key": "mse_perception",
+          "label": "Perception"
+        },
+        {
+          "key": "mse_cognition",
+          "label": "Cognition"
+        },
+        {
+          "key": "mse_insight",
+          "label": "Insight and judgement"
+        }
+      ]
+    },
+    {
+      "group": "Assessment",
+      "fields": [
+        {
+          "key": "formulation",
+          "label": "What explains the change, or the lack of it"
+        },
+        {
+          "key": "diagnosis",
+          "label": "Does the working diagnosis still stand? (ICD-10)"
+        },
+        {
+          "key": "differentials",
+          "label": "Differentials to look at again, with findings for and against"
+        },
+        {
+          "key": "plan",
+          "label": "Plan: the medication, the safety plan, the next contact, alcohol and therapy"
+        }
+      ]
+    }
+  ],
+  "risk": [
+    {
+      "key": "thoughts",
+      "label": "Thoughts of suicide or self-harm, compared with last time"
+    },
+    {
+      "key": "plan_intent_means",
+      "label": "Plans, intent, preparations and access to means"
+    },
+    {
+      "key": "past_attempts",
+      "label": "Previous self-harm or suicide attempts"
+    },
+    {
+      "key": "to_others",
+      "label": "Risk to others"
+    },
+    {
+      "key": "from_others",
+      "label": "Risk from others and vulnerability"
+    },
+    {
+      "key": "self_neglect",
+      "label": "Self-neglect"
+    },
+    {
+      "key": "protective_factors",
+      "label": "Protective factors, and how he used the safety plan"
+    }
+  ],
+  "risk_levels": [
+    "low",
+    "moderate",
+    "high"
+  ],
+  "icd10": {
+    "core": [
+      {
+        "key": "depressed_mood",
+        "label": "Depressed mood"
+      },
+      {
+        "key": "loss_of_interest",
+        "label": "Loss of interest and enjoyment"
+      },
+      {
+        "key": "reduced_energy",
+        "label": "Reduced energy and increased fatigability"
+      }
+    ],
+    "other": [
+      {
+        "key": "concentration",
+        "label": "Reduced concentration and attention"
+      },
+      {
+        "key": "self_esteem",
+        "label": "Reduced self-esteem and confidence"
+      },
+      {
+        "key": "guilt",
+        "label": "Ideas of guilt and unworthiness"
+      },
+      {
+        "key": "hopelessness",
+        "label": "Bleak and pessimistic views of the future"
+      },
+      {
+        "key": "self_harm_ideas",
+        "label": "Ideas or acts of self-harm or suicide"
+      },
+      {
+        "key": "sleep",
+        "label": "Disturbed sleep"
+      },
+      {
+        "key": "appetite",
+        "label": "Diminished appetite"
+      }
+    ]
+  }
+}

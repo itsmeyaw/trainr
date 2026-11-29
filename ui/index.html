@@ -89,6 +89,20 @@
   .level button:hover { color: #fff; }
   .level button[aria-checked="true"] { background: #fff; color: #2e2a7a; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
 
+  /* visits: Jordan's first appointment, then his review two weeks later (same patient, same video call) */
+  .visits { display: grid; grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr); align-items: center; width: min(520px, 100%); margin: 0 0 20px; }
+  .visit { display: grid; gap: 2px; text-align: left; padding: 12px 16px; border-radius: 16px; color: #fff;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.28); transition: background .2s, border-color .2s, transform .2s; }
+  .visit:hover { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.5); }
+  .visit small { font-size: 12px; color: rgba(255,255,255,.75); font-weight: 600; letter-spacing: .02em; }
+  .visit b { font-size: 16px; }
+  .visit .st { font-size: 12px; color: rgba(255,255,255,.8); min-height: 18px; }
+  .visit[aria-checked="true"] { background: #fff; color: #2e2a7a; border-color: #fff; box-shadow: 0 8px 22px rgba(0,0,0,.2); }
+  .visit[aria-checked="true"] small, .visit[aria-checked="true"] .st { color: #5b56a8; }
+  .gap { display: grid; justify-items: center; gap: 2px; font-size: 11px; color: rgba(255,255,255,.75); font-weight: 600; }
+  .gap svg { width: 26px; height: 12px; stroke: rgba(255,255,255,.7); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 520px) { .visits { grid-template-columns: 1fr; gap: 6px; } .gap { display: none; } }
+
 
   /* ---------- violet band ---------- */
   .band {
@@ -172,7 +186,13 @@
     </div>
   </div>
 
-  <h1>Practise the psychiatric first interview.</h1>
+  <h1 id="headline">Practise the psychiatric first interview.</h1>
+
+  <div class="visits" role="radiogroup" aria-label="Which appointment">
+    <button type="button" class="visit" role="radio" data-v="first"><small>Visit 1 · 16 Nov</small><b>First appointment</b><span class="st" id="st-first"></span></button>
+    <div class="gap" aria-hidden="true"><svg viewBox="0 0 26 12"><path d="M1 6h22M18 1l5 5-5 5"/></svg>2 weeks</div>
+    <button type="button" class="visit" role="radio" data-v="review"><small>Visit 2 · 30 Nov</small><b>Two-week review</b><span class="st" id="st-review"></span></button>
+  </div>
 
   <div class="level" role="radiogroup" aria-label="Difficulty" id="level">
     <button type="button" role="radio" data-v="easy">Easy</button>
@@ -193,9 +213,11 @@
 </svg>
 </section>
 
+<script src="vippy-state.js"></script>
+<script src="visit.js"></script>
 <script>
 /* The case the next interview uses (no diagnosis here). Later from scenarios/ground_truth/*.json. */
-const NEXT = "case_001";
+let NEXT = trainrVisit.case;
 const $ = (s) => document.querySelector(s);
 
 /* ---------------- Vippy talks ---------------- */
@@ -237,11 +259,49 @@ $("#stepNext").onclick = () => { step++; showStep(); };
 $("#say").textContent = HELLO;
 
 /* ---------------- start: always a fresh interview (no pause, no resume) ---------------- */
-$("#startBtn").onclick = () => {
-  ["notes", "form", "submitted", "review", "note-deadline", "calibration"].forEach((k) => localStorage.removeItem(`trainr-${k}-${NEXT}`));
-  ["trainr-session", "trainr-note-example", "trainr-submitted-example"].forEach((k) => localStorage.removeItem(k));
+$("#startBtn").onclick = async () => {
+  const v = trainrVisit.all[visit];
+  ["notes", "form", "submitted", "review", "note-deadline", "calibration"].forEach((k) => localStorage.removeItem(`trainr-${k}-${v.case}`));
+  ["trainr-session", `trainr-note-${v.example}`, `trainr-submitted-${v.example}`].forEach((k) => localStorage.removeItem(k));
+  trainrVisit.set(visit);
+  if (visit === "review") await twoWeeksLater();
   location.href = "call.html";
 };
+
+/* ---------------- visit: first appointment or the review two weeks later ---------------- */
+const VISIT_SAY = {
+  first: "Visit 1: Jordan's first appointment. His GP referred him with two months of low mood.",
+  review: "Visit 2: two weeks later. Jordan started sertraline after his first appointment. Find out how it's going.",
+};
+const HEADLINE = { first: "Practise the psychiatric first interview.", review: "Practise the two-week review." };
+let visit = trainrVisit.key;
+function showVisit() {
+  document.querySelectorAll(".visit").forEach((b) => b.setAttribute("aria-checked", b.dataset.v === visit));
+  $("#headline").textContent = HEADLINE[visit];
+  $("#startBtn").firstChild.textContent = visit === "review" ? "Start the review " : "Start interview ";
+  NEXT = trainrVisit.all[visit].case;
+  for (const k of ["first", "review"]) {   // a finished visit says so; nothing is locked, the course is fixed
+    const r = trainrVisit.result(k);
+    $(`#st-${k}`).textContent = r ? `Done${r.grade ? ` · note ${r.grade}` : ""}${r.comm != null ? ` · talk ${r.comm.toFixed(1)}` : ""}`
+      : k === "review" && !trainrVisit.result("first") ? "Best after visit 1" : k === "first" ? "Start here" : "";
+  }
+}
+document.querySelectorAll(".visit").forEach((b) => b.onclick = () => { visit = b.dataset.v; showVisit(); step = -1; $("#stepNav").hidden = true; $("#howBtn").hidden = false; say(VISIT_SAY[visit]); });
+showVisit();
+
+/* time passes: Vippy on the plain background, the date moves on two weeks, then the call */
+function twoWeeksLater() {
+  const L = trainrVisit.LETTER, MS = 3200, t0 = performance.now();
+  return new Promise((done) => {
+    const frame = (t) => {
+      const k = Math.min(1, (t - t0) / MS);
+      const day = 16 + Math.round(14 * k);
+      vippyState.show({ mood: "busy", title: "Two weeks later", text: `${day} Nov. Jordan started sertraline after his first appointment. ${L.since}`, progress: k });
+      if (k < 1) requestAnimationFrame(frame); else setTimeout(done, 600);
+    };
+    requestAnimationFrame(frame);
+  });
+}
 
 /* theme (shared) */
 const sw = $("#themeSwitch");

@@ -266,12 +266,17 @@
 <script src="vippy-state.js"></script>
 <script src="session.js"></script>
 <script src="form_example.js"></script>
+<script src="form_example_review.js"></script>
+<script src="visit.js"></script>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const ID = trainr.id;
 const EXAMPLE_MODE = !ID;   // no session: UI only, the note stays in this browser
+const V = trainrVisit, REVIEW = V.key === "review";   // first assessment, or the two-week review
+document.querySelector(".page-title").textContent = V.noteTitle;
+document.title = document.title.replace("Assessment note", V.noteTitle);
 
 /* placeholders, from web/src/components/note-form.tsx; fields whose label already says it have none */
 const HINT = {
@@ -301,16 +306,35 @@ const HINT = {
   self_neglect: "Eating, hygiene, managing at home",
   protective_factors: "People, reasons and plans that keep them safe",
 };
+// the review asks what changed, not the whole history again
+if (REVIEW) Object.assign(HINT, {
+  presenting_complaint: "What he says when you ask how he has been",
+  hpc: "Mood, sleep, interest and concentration against last time; anything that happened since",
+  medication_allergies: "Dose and time, missed doses, side effects, what he thinks of it, wanting to stop",
+  past_psychiatric: "The nurse's call at one week, Talking Therapies and the wait",
+  social: "Job search, money, who supports him",
+  substance_use: "Units a week now against last time; drugs",
+  thoughts: "How often and how strong now, any worse night, against last time",
+  protective_factors: "Who and what keeps him safe; did he use the safety plan, and how",
+  formulation: "Why things are the same, better or worse: life events, alcohol, the early weeks of an antidepressant",
+  diagnosis: "Name and ICD-10 code; whether it still stands and when you will judge the response",
+  differentials: "High mood since starting the antidepressant, alcohol, a physical cause",
+  plan: "Continue or change the drug, adherence, side effects, safety plan, next contact, alcohol, the therapy wait",
+});
 const SHORT = new Set(["past_medical", "medication_allergies", "forensic", "diagnosis", "mse_perception"]);
 // History is long, so it is split into blocks; a field the template adds later still shows, at the end
-const HISTORY_GROUPS = [
+const HISTORY_GROUPS = REVIEW ? [
+  ["How he is now", ["presenting_complaint", "hpc"]],
+  ["The medication", ["medication_allergies"]],
+  ["Since last time", ["past_psychiatric", "social", "substance_use"]],
+] : [
   ["The problem now", ["presenting_complaint", "hpc"]],
   ["Background", ["past_psychiatric", "past_medical", "medication_allergies", "family"]],
   ["Personal and social", ["personal", "social", "substance_use", "forensic", "premorbid"]],
 ];
 
 /* ---------------- state: the server's Note (api.py Note, GET /api/note-template) ---------------- */
-const KEY = `trainr-note-${ID || "example"}`;
+const KEY = `trainr-note-${ID || V.example}`;
 const blank = () => ({ scratchpad: "", sections: {}, risk: {}, icd10: { duration_2_weeks: false, symptoms: {}, code: "" } });
 const merge = (n) => { const b = blank(); n = n || {}; return { ...b, ...n, icd10: { ...b.icd10, ...(n.icd10 || {}) } }; };
 let T = null;          // the template
@@ -351,14 +375,15 @@ const symptoms = (title, fields) => {
 
 /* ---------------- tabs: history and mental state first, then risk and the ICD-10 checklist, the assessment last ---------------- */
 const TABS = [
-  { id: "history", name: "History", render: () => {
+  { id: "history", name: REVIEW ? "Since last time" : "History", render: () => {
     const fields = group("History").fields, used = new Set(HISTORY_GROUPS.flatMap(([, ks]) => ks));
     const rest = fields.filter((f) => !used.has(f.key));
     const by = (ks) => ks.map((k) => fields.find((f) => f.key === k)).filter(Boolean);
-    return `<h1>History</h1><p class="sub">In the order of a psychiatric assessment.</p>
+    return `${REVIEW ? `<h1>Since last time</h1><p class="sub">What changed since his first appointment two weeks ago. The rest of his history is in the clinic letter.</p>`
+      : `<h1>History</h1><p class="sub">In the order of a psychiatric assessment.</p>`}
       ${HISTORY_GROUPS.map(([title, ks], i) => `<div class="block"><h3>${title}</h3>
-        ${i ? `<div class="grid2">${by(ks).map((f) => `<div>${fld("sections", f.key, f.label, 3)}</div>`).join("")}</div>`
-            : by(ks).map((f) => fld("sections", f.key, f.label, f.key === "hpc" ? 6 : 2)).join("")}</div>`).join("")}
+        ${i && by(ks).length > 1 ? `<div class="grid2">${by(ks).map((f) => `<div>${fld("sections", f.key, f.label, 3)}</div>`).join("")}</div>`
+            : by(ks).map((f) => fld("sections", f.key, f.label, f.key === "hpc" ? 6 : i ? 4 : 2)).join("")}</div>`).join("")}
       ${rest.length ? `<div class="block">${rest.map((f) => fld("sections", f.key, f.label)).join("")}</div>` : ""}`;
   }, filled: () => group("History").fields.map((f) => filled(S.sections[f.key])) },
 
@@ -368,7 +393,7 @@ const TABS = [
     filled: () => group("Mental state examination").fields.map((f) => filled(S.sections[f.key])) },
 
   { id: "risk", name: "Risk", render: () => `
-    <h1>Risk</h1><p class="sub">Danger to self and others.</p>
+    <h1>Risk</h1><p class="sub">${REVIEW ? "Danger to self and others, now and against last time." : "Danger to self and others."}</p>
     <div class="block">${T.risk.map((f) => `<div class="rrow"><label class="f" for="f-${f.key}">${esc(f.label)}</label>
       <textarea id="f-${f.key}" data-risk="${f.key}" rows="2" placeholder="${esc(HINT[f.key] || "")}">${esc(S.risk[f.key] || "")}</textarea></div>`).join("")}</div>
     <div class="block"><h3>Overall risk</h3><p class="hint">Your rating of the risk now.</p>
@@ -386,7 +411,7 @@ const TABS = [
 
   { id: "assess", name: "Assessment", render: () => {
     const f = group("Assessment").fields;
-    return `<h1>Assessment</h1><p class="sub">Formulation, diagnosis, what else it could be, and the plan.</p>
+    return `<h1>Assessment</h1><p class="sub">${REVIEW ? "What explains the change, whether the diagnosis still stands, and the plan from here." : "Formulation, diagnosis, what else it could be, and the plan."}</p>
       ${f.map((x) => `<div class="block">${fld("sections", x.key, x.label, x.key === "diagnosis" ? 2 : 5)}</div>`).join("")}`;
   }, filled: () => group("Assessment").fields.map((f) => filled(S.sections[f.key])) },
 ];
@@ -446,7 +471,7 @@ $("#exampleBtn").hidden = !EXAMPLE_MODE && new URLSearchParams(location.search).
 $("#exampleBtn").onclick = () => {
   const empty = JSON.stringify({ ...S, scratchpad: "" }) === JSON.stringify(blank());
   if (!empty && !confirm("Replace your answers with the example?")) return;
-  S = merge(structuredClone(window.FORM_EXAMPLE));
+  S = merge(structuredClone(REVIEW ? window.FORM_EXAMPLE_REVIEW : window.FORM_EXAMPLE));
   save(); renderTabs(); renderPane();
 };
 
@@ -462,7 +487,7 @@ async function submit(forced = false) {
   }
   submitting = true; hideToast();
   $("#submitTop").disabled = true; $("#saved").textContent = "Submitting…";
-  if (EXAMPLE_MODE) { flush(); localStorage.setItem("trainr-submitted-example", "1"); return (location.href = "review.html"); }
+  if (EXAMPLE_MODE) { flush(); localStorage.setItem(`trainr-submitted-${V.example}`, "1"); return (location.href = "review.html"); }
   try {
     if (!(await flush())) throw new Error("Your note could not be saved. Check your connection and try again.");
     await trainr.submit();
@@ -487,7 +512,7 @@ function noteCountdown(end) {
     const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
     $("#noteLeft").textContent = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
     if (left <= 120 && !warned) { warned = true; clock.classList.add("warn"); toast("<b>2 minutes left.</b> The note submits itself at 0:00."); }
-    if (left === 0) { clearInterval(timer); localStorage.removeItem("trainr-note-deadline-case_001"); submit(true); }
+    if (left === 0) { clearInterval(timer); localStorage.removeItem(`trainr-note-deadline-${V.case}`); submit(true); }
   };
   const timer = setInterval(tick, 250); tick();
 }
@@ -501,7 +526,7 @@ sw.onchange = () => applyTheme(sw.checked);
 /* ---------------- interview notes (written in call.html) ---------------- */
 const notesEl = $("#notes");
 function loadNotes() {
-  const html = localStorage.getItem("trainr-notes-case_001") || "";
+  const html = localStorage.getItem(`trainr-notes-${V.case}`) || "";
   const tmp = document.createElement("div"); tmp.innerHTML = html;
   // the call notes are contenteditable: text before the first <div> is a bare line, wrap it too
   const lines = []; let loose = document.createElement("div");
@@ -517,7 +542,7 @@ loadNotes();
 function notesText() {
   return [...notesEl.children].map((l) => l.textContent.replace(/\u00a0/g, " ").trim()).filter(Boolean).join("\n");
 }
-addEventListener("storage", (e) => e.key === "trainr-notes-case_001" && loadNotes());
+addEventListener("storage", (e) => e.key === `trainr-notes-${V.case}` && loadNotes());
 let lastField = null;
 document.addEventListener("focusin", (e) => { if (e.target.matches("textarea, input[type=text]")) lastField = e.target; });
 notesEl.addEventListener("click", (e) => {
@@ -556,9 +581,9 @@ const parseUtc = (t) => Date.parse(/Z|[+-]\d\d:?\d\d$/.test(t) ? t : `${t}Z`);
 const LATER = ["submitted", "grading", "done", "failed"];
 (async function start() {
   try {
-    T = await trainr.template();
+    T = await V.template();
     if (EXAMPLE_MODE) {
-      if (!localStorage.getItem("trainr-submitted-example")) noteCountdown(+localStorage.getItem("trainr-note-deadline-case_001") || 0);
+      if (!localStorage.getItem(`trainr-submitted-${V.example}`)) noteCountdown(+localStorage.getItem(`trainr-note-deadline-${V.case}`) || 0);
     } else {
       SESSION = await trainr.session();
       if (LATER.includes(SESSION.status)) return location.replace(trainr.link("review.html"));
