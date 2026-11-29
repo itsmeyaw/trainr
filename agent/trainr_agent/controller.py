@@ -486,7 +486,8 @@ def instructions(case: dict, state: State) -> str:
         "# Hard facts: the truth about you. Never contradict them.",
         f"You are {who['name']}, {who['age']}, born {who['date_of_birth']}, living at {who['address']}. Your GP is {who['gp']}. "
         f"Your next of kin is {who['next_of_kin']}. {who['occupation']}.",
-        f"You are a patient at your first appointment with {enc['service']}. {enc['mode']} You are talking to a medical student.",
+        f"You are a patient at {pa.get('visit', 'your first appointment')} with {enc['service']}. {enc['mode']} "
+        "You are talking to a medical student.",
         "What is true about you. This is for you to know; you never recite it. The note that comes with each question "
         "says how much of it you say:",
         *[_fact_line(f) for f in facts],

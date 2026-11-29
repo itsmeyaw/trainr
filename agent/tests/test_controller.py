@@ -251,3 +251,40 @@ def test_a_cue_left_out_of_an_uninterrupted_reply_is_owed():
     controller.cut_off(state, "C2")
     g = controller.step(CASE, state, {**NO, "open_question": 0.9}, "Go on, tell me more.", interrupted=False)
     assert g.cue == "C2" and not state.owed
+
+
+FOLLOW_UP = yaml.safe_load((Path(__file__).resolve().parents[2] / "scenarios" / "cases" / "depression_risk_followup.yaml").read_text())
+
+
+def test_the_follow_up_patient_knows_it_is_his_review():
+    assert "first appointment with" in controller.instructions(CASE, controller.State())
+    prompt = controller.instructions(FOLLOW_UP, controller.State())
+    assert "at your two-week review" in prompt and "at your first appointment with" not in prompt
+
+
+def test_the_follow_up_safety_plan_night_stays_locked_until_risk_or_the_safety_plan_is_asked():
+    rang, nurse = "I rang Emma", "asked whether the thoughts were any worse"  # F30: how he used the plan, what he kept back
+    state = controller.State()
+    g = controller.step(FOLLOW_UP, state, {"mood": 0.9, "medication_allergies": 0.9, "psychiatric_history": 0.9},
+                        "How have the tablets been? Has anyone been in touch?", interrupted=False)
+    assert "F33" in g.revealed  # that the nurse rang is no secret
+    assert all(x not in g.text + controller.instructions(FOLLOW_UP, state) for x in (rang, nurse, SECRET))
+    g = controller.step(FOLLOW_UP, state, {"protective_factors": 0.9}, "Did you need your safety plan?", interrupted=False)
+    assert "F30" in state.unlocked and rang in g.text and "F09" not in state.unlocked
+    assert nurse in controller.instructions(FOLLOW_UP, state) and SECRET not in controller.instructions(FOLLOW_UP, state)
+
+
+def test_the_follow_up_medication_question_is_answered_by_the_medication_facts_first():
+    g = controller.step(FOLLOW_UP, controller.State(), {"medication_allergies": 0.9}, "How are the tablets?", interrupted=False)
+    assert g.revealed[:2] == ["F27", "F28"] and g.text.index("I've been taking them.") < g.text.index("Nothing else, no.")
+
+
+def test_the_follow_up_case_is_whole():
+    ids = [f["id"] for f in FOLLOW_UP["facts"]]
+    assert len(ids) == len(set(ids))
+    assert set(FOLLOW_UP["record"]["must_document"]) <= set(ids)
+    assert {FOLLOW_UP["risk"][k] for k in ("thoughts", "plan_intent_means", "past_attempts", "protective_factors")} <= set(ids)
+    assert {t for f in FOLLOW_UP["facts"] for t in f["topics"]} <= controller.TOPICS.keys()
+    assert FOLLOW_UP["identity"] | {"occupation": None} == CASE["identity"] | {"occupation": None}
+    for k in ("voice_id", "portrait", "avatar_frames", "speech", "character"):
+        assert FOLLOW_UP["patient_agent"][k] == CASE["patient_agent"][k], k
