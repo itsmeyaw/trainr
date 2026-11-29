@@ -21,8 +21,9 @@ class Classification(BaseModel):
     duration_weeks: float = Field(description="how long the current episode has lasted")
     age: int
     sex: Literal["male", "female"]
-    present: list[CriterionId] = Field(description="depressive symptoms the description says are present")
-    absent: list[CriterionId] = Field(description="depressive symptoms the description says are absent")
+    present: list[CriterionId] = Field(description="only the depressive symptoms the description itself states are "
+                                                   "present; never typical ones added (the rules choose the rest)")
+    absent: list[CriterionId] = Field(description="only the depressive symptoms the description itself states are absent")
     ideation: Literal["none", "passive", "active"] = Field(description="suicidal thoughts: none, passive (wishing to be "
                                                                       "dead, not waking up) or active (thinking of killing oneself)")
     plan: bool

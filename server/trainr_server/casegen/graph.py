@@ -56,7 +56,10 @@ CLASSIFY = """You turn a teacher's short description of a psychiatric patient in
 a medical-student interview (adult community mental health team, UK). Read only the description. Record what it says;
 where it says nothing, choose what is most typical and list that choice under assumptions. Do not invent anything the
 description contradicts. A description that is not an adult psychiatric presentation, is self-contradictory, or is
-clinically impossible is not feasible: say why in one sentence."""
+clinically impossible is not feasible: say why in one sentence.
+Symptoms are the exception: list as present or absent only those the description itself states. Leave every other
+symptom out of both lists, and do not list it as an assumption: the ICD-10 rules choose the rest to fit the severity, so a
+typical symptom you add can push a mild case over into moderate."""
 
 
 def classify(state: State, config: RunnableConfig) -> State:
