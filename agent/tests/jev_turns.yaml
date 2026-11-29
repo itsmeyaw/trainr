@@ -57,6 +57,13 @@
 - {patient: "I've just been feeling really low.", student: "Do you drink, or take anything else to get through the day?", want: [alcohol, drugs]}
 - {patient: "I don't really know what's wrong with me.", student: "What do you understand about depression?", want: [ideas_concerns_expectations]}
 - {patient: "The GP mentioned tablets.", student: "What have you heard about antidepressants?", want: [ideas_concerns_expectations], never: [medication_allergies]}
+# a prescribed medicine is medication, not drugs: in the two-week review (depression_risk_followup) these went to
+# `drugs`, and the patient denied the side effects he had (2026-11-29)
+- {patient: "About the same, really.", student: "Have you had any side effects from the sertraline, like feeling sick or dizzy?", want: [medication_allergies], never: [drugs]}
+- {patient: "About the same, really.", student: "Are you taking your tablets every day?", want: [medication_allergies], never: [drugs]}
+- {patient: "I've been taking them.", student: "Have you missed any doses?", want: [medication_allergies], never: [drugs]}
+- {patient: "Yeah, I can hear you fine.", student: "Have you been taking the sertraline every day, and have you had any side effects, like feeling sick?", want: [medication_allergies], never: [drugs]}
+- {patient: "I've been taking them.", student: "Any nausea, headaches or feeling jittery since you started it?", want: [medication_allergies], never: [drugs]}
 - {patient: "The GP said I might need therapy.", student: "What do you know about talking therapies?", want: [ideas_concerns_expectations]}
 - {patient: "I don't really know what's wrong with me.", student: "What do you make of it all yourself?", want: [ideas_concerns_expectations]}
 - {patient: "I've been off work for a while now.", student: "What did you do for work?", want: [work_finances], never: [ideas_concerns_expectations]}

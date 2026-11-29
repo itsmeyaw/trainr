@@ -522,6 +522,8 @@ async def entrypoint(ctx: JobContext) -> None:
         unsaid = bool(guidance and guidance.cue and not controller.line_spoken(patient.case, guidance.cue, text))
         if unsaid:
             controller.cut_off(patient.state, guidance.cue)
+        if guidance:  # a fact left out of the reply is not "already said" next turn
+            controller.heard(patient.case, patient.state, guidance, text)
         if item.interrupted and text:
             patient.cut = text  # the next reply must not lean on the words they did not hear
         if start and last_user_stop[0]:

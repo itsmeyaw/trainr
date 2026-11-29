@@ -41,12 +41,14 @@ TOPICS = {
     "past_self_harm_attempts": "Does the student ask about any previous self-harm or suicide attempts?",
     "protective_factors": "Does the student ask what keeps the patient going, what stops them acting on thoughts, or who supports them?",
     "alcohol": "Does the student ask about alcohol?",
-    "drugs": "Does the student ask about drugs, smoking or substances other than alcohol? A question only about drinking does not count.",
+    "drugs": ("Does the student ask about recreational drugs, smoking or substances other than alcohol? A question only about "
+              "drinking does not count, nor one about a medicine a doctor prescribed (taking it, missed doses, side effects)."),
     "psychiatric_history": "Does the student ask about previous mental health problems, treatment or contact with services?",
     "medical_history": ("Does the student ask about physical health: illnesses, long-term conditions, operations or hospital "
                         "stays? A general question about symptoms, what is wrong or how the patient feels does not count."),
-    "medication_allergies": ("Does the student ask what medication the patient takes or has taken, or about allergies? Asking "
-                             "what the patient thinks of or has heard about a treatment does not count."),
+    "medication_allergies": ("Does the student ask what medication the patient takes or has taken, how they take a prescribed "
+                             "medicine (every day, missed doses), its side effects, or about allergies? Asking what the patient "
+                             "thinks of or has heard about a treatment does not count."),
     "family_history": "Does the student ask about illness, including mental illness, in the family?",
     "social_support_living": "Does the student ask about living situation, relationships, friends or support?",
     "work_finances": "Does the student ask about work, losing the job, or money?",
@@ -187,6 +189,7 @@ class State:
     asked: set[str] = field(default_factory=set)
     unlocked: set[str] = field(default_factory=set)
     revealed: set[str] = field(default_factory=set)  # facts the patient could tell: asked about and unlocked
+    said: set[str] = field(default_factory=set)  # revealed facts whose first answer was not left out of the reply (heard)
     cues: list[str] = field(default_factory=list)  # delivered, in order
     interruptions: int = 0
     warm_run: int = 0  # warm student turns in a row
@@ -219,6 +222,7 @@ class Guidance:
     cue: str | None
     revealed: list[str]
     onset: str | None = None  # "inhale" or "sigh": the reply opens with that sound
+    first: list[str] = field(default_factory=list)  # facts whose first answer this reply gives for the first time
 
 
 def _fact_line(f: dict) -> str:
@@ -283,6 +287,23 @@ def line_spoken(case: dict, cue_id: str, spoken: str) -> bool:
     line = next((c["patient_line"] for c in case.get("cues", []) if c["id"] == cue_id), "")
     want = set(re.findall(r"[a-z']+", line.lower()))
     return not want or len(want & set(re.findall(r"[a-z']+", spoken.lower()))) >= 0.6 * len(want)
+
+
+SMALL = set("a an and at but did do for i i'd i'm i've in is it it's me my of on or so that the this to was yeah you".split())
+
+
+def _content(text: str) -> set[str]:
+    return set(re.findall(r"[a-z']+", text.lower())) - SMALL
+
+
+def heard(case: dict, state: State, guidance: Guidance, spoken: str) -> None:
+    """After the reply: a fact whose first answer it left out was not said, so the next reply gives it as a first answer,
+    not as something already said. Text runs 2026-11-29: asked several things at once, the patient answered the last
+    one; the next prompt said he had already mentioned his therapy referral, and in 5 of 5 replays he denied making it."""
+    got = _content(spoken)
+    for f in case["facts"]:
+        if f["id"] in guidance.first and (want := _content(f["words"])) and len(want & got) < 0.5 * len(want):
+            state.said.discard(f["id"])
 
 
 def cut_off(state: State, cue_id: str) -> None:
@@ -387,7 +408,9 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     if lead:
         relevant.append(lead)
         state.lead_turn = state.turn
+    told = set(state.said)
     state.revealed |= {f["id"] for f in relevant}  # not on a moment: he snaps instead of answering
+    state.said |= {f["id"] for f in relevant}
     lines = [OPENNESS[state.openness]]
     if held:
         lines.append(DENY_AGAIN if again else DENY)
@@ -408,7 +431,7 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
         lines.append("The student has asked you directly, so you can tell them now, hesitantly, because it is hard to say.")
     if answers := [f for f in relevant if f is not lead]:
         lines.append("What they asked about. Say the first answer; the rest stays unsaid until they ask for it:")
-        lines += [x for f in answers for x in _told(f, f["id"] in before, state.openness, bool(cue))]
+        lines += [x for f in answers for x in _told(f, f["id"] in told, state.openness, bool(cue))]
     if lead:
         lines += [HINT, _fact_line(lead)]
     if cue:
@@ -430,7 +453,8 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     lines += ["", *_hard_facts(case, state)]  # the hard facts come late in the last turn the model reads
     lines += ["", LENGTH[min(state.openness, 2) if cue else state.openness]
               + (" The line that slips out comes on top of that." if cue else "")]
-    return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant], onset)
+    return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant], onset,
+                    [f["id"] for f in relevant if f is not lead and f.get("words") and f["id"] not in told])
 
 
 def _moment(case: dict, state: State, slips: list[str], hit: set[str]) -> dict | None:
