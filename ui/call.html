@@ -251,41 +251,10 @@
   .start-call:hover { transform: scale(1.05); }
   @media (max-width: 520px) { .slip dl { grid-template-columns: 1fr; } .slip dt { border-bottom: 0; padding-bottom: 0; } }
 
-  /* camera and microphone check beside the referral */
+  /* the referral alone, then the call: no camera or microphone check (the call asks for them) */
   .intro { overflow-y: auto; align-content: safe center; }   /* a long clinic letter scrolls instead of losing its top */
-  .prep { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 380px); gap: 22px; align-items: start; }
-  .check {
-    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px;
-    box-shadow: 0 22px 50px rgba(0,0,0,.35); animation: slip-in .45s .08s cubic-bezier(.2,.8,.2,1) both;
-  }
-  .check h2 { margin: 0 0 12px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
-  .cam { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: var(--panel-2); }
-  .cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
-  .cam-tip { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
-    background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(6px); }
-  .meter { display: flex; gap: 3px; height: 6px; margin: 12px 0 6px; }
-  .meter span { flex: 1; border-radius: 3px; background: var(--line); transition: background .08s; }
-  .meter span.on { background: var(--accent); }
-  .checks { list-style: none; margin: 0; padding: 0; }
-  .checks li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
-  .checks li:first-child { border-top: 0; }
-  .checks li > span:nth-child(2) { flex: 1; min-width: 0; }
-  .checks b { display: block; font-weight: 600; font-size: 13px; }
-  .checks small { display: block; color: var(--muted); font-size: 12px; }
-  .checks .mark { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center;
-    font-size: 11px; font-weight: 700; line-height: 1; transition: background .2s, border-color .2s; }
-  .checks .ok .mark { background: var(--ok); border-color: var(--ok); color: #04342c; }
-  .checks .ok .mark::after { content: "✓"; }
-  .checks .bad .mark { background: var(--danger); border-color: var(--danger); color: #fff; }
-  .checks .bad .mark::after { content: "✕"; }
-  .checks .warn .mark { background: #f5a524; border-color: #f5a524; color: #412402; }
-  .checks .warn .mark::after { content: "!"; }
-  .checks .bad small { color: var(--danger); }
-  .seg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); flex: none; }
-  .seg button { border: 0; background: none; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); }
-  .seg button.on { background: var(--accent); color: var(--accent-ink); }
+  .prep { display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; }
   .go small { color: var(--muted); font-size: 12px; min-height: 1em; }
-  @media (max-width: 900px) { .prep { grid-template-columns: minmax(0, 520px); } }
 
   /* gaze calibration: Vippy moves to each spot, a ring fills in 4 s */
   .veil { position: fixed; inset: 0; z-index: 45; background: color-mix(in srgb, var(--bg) 40%, transparent);
@@ -421,27 +390,11 @@
       <header><span class="kind" id="slipTitle">Referral</span></header>
       <dl id="slipFields"></dl>
     </article>
-    <!-- camera and microphone check, after Canva / Mercor / Descript pre-join screens (Mobbin) -->
-    <section class="check" aria-labelledby="checkTitle">
-      <h2 id="checkTitle">Camera and microphone</h2>
-      <div class="cam">
-        <video id="cam" autoplay muted playsinline aria-label="Your camera"></video>
-        <span class="cam-tip" id="camTip">Starting your camera…</span>
-      </div>
-      <div class="meter" id="meter" aria-hidden="true"></div>
-      <ul class="checks">
-        <li class="wait" id="ckCam"><span class="mark"></span><span><b>Camera</b><small id="ckCamText">Waiting for permission</small></span></li>
-        <li class="wait" id="ckMic"><span class="mark"></span><span><b>Microphone</b><small id="ckMicText">Say a few words</small></span></li>
-        <li class="wait" id="ckPhones"><span class="mark"></span><span><b>Headphones on?</b><small id="ckPhonesText">Keeps the patient's voice out of your microphone</small></span>
-          <div class="seg" role="group" aria-label="Headphones on?"><button type="button" data-v="yes">Yes</button><button type="button" data-v="no">No</button></div></li>
-      </ul>
-    </section>
   </div>
   <div class="go">
-    <p id="goText">Read the referral and check your camera. Vippy then asks you to look at the patient's face for a moment, and the interview starts.</p>
-    <button class="start-call" id="startCall" disabled>Start the call
+    <p id="goText">Read the referral. When you start, Vippy asks you to look at the patient's face for a moment, and the interview begins.</p>
+    <button class="start-call" id="startCall">Start the call
       <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-    <small id="goHint" aria-live="polite">Needs a working camera and microphone.</small>
   </div>
 </div>
 
@@ -670,7 +623,7 @@ $("slipFields").innerHTML = (REVIEW ? [
 if (REVIEW) {
   $("slipTitle").textContent = "Clinic letter";
   document.querySelector(".slip").classList.add("letter");
-  $("goText").textContent = "Read the clinic letter and check your camera. Vippy then asks you to look at Jordan's face for a moment, and the review starts.";
+  $("goText").textContent = "Read the clinic letter. When you start, Vippy asks you to look at Jordan's face for a moment, and the review begins.";
   showFirstNote();
 }
 }
@@ -696,66 +649,13 @@ async function showFirstNote() {
 }
 $("tile").classList.remove("speaking");
 
-/* ---- camera and microphone check (same raw microphone the call records) ---- */
-const MEDIA = {
-  video: { width: 1280, height: 720 },
-  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
-};
-const SEGMENTS = 14, HEARD = 0.35; // a meter this full counts as "hears you"
-$("meter").innerHTML = "<span></span>".repeat(SEGMENTS);
-const media = { stream: null, ac: null, frame: 0, cam: false, mic: false, phones: null };
-const setCheck = (id, state, text) => {
-  $(id).className = state;
-  if (text) $(`${id}Text`).textContent = text;
-};
-const refreshGo = () => {
-  const ready = media.cam && media.mic;
-  $("startCall").disabled = !ready;
-  $("goHint").textContent = !media.cam ? "Needs a working camera." : !media.mic ? "Say a few words so the microphone check can hear you." : "";
-};
-function startCheck() {
-  navigator.mediaDevices.getUserMedia(MEDIA).then((s) => {
-    media.stream = s;
-    const v = $("cam"); v.srcObject = s;
-    v.onloadeddata = () => {
-      media.cam = true; setCheck("ckCam", "ok", "Working");
-      $("camTip").textContent = "Your camera";
-      refreshGo();
-    };
-    media.ac = new AudioContext(); void media.ac.resume();
-    const an = media.ac.createAnalyser();
-    media.ac.createMediaStreamSource(s).connect(an);
-    const buf = new Float32Array(an.fftSize), bars = [...$("meter").children];
-    const tick = () => {
-      an.getFloatTimeDomainData(buf);
-      const rms = Math.sqrt(buf.reduce((sum, x) => sum + x * x, 0) / buf.length);
-      const level = Math.min(1, Math.sqrt(rms) * 1.5);
-      bars.forEach((b, i) => b.classList.toggle("on", i < Math.round(level * SEGMENTS)));
-      if (!media.mic && level >= HEARD) { media.mic = true; setCheck("ckMic", "ok", "Hears you"); refreshGo(); }
-      media.frame = requestAnimationFrame(tick);
-    };
-    tick();
-  }).catch((e) => {
-    setCheck("ckCam", "bad", "Blocked. Allow camera and microphone in your browser, then reload.");
-    setCheck("ckMic", "bad", "Blocked");
-    $("camTip").textContent = e.name === "NotFoundError" ? "No camera found" : "Camera blocked";
-    refreshGo();
-  });
-}
-document.querySelectorAll("#ckPhones .seg button").forEach((b) => b.onclick = () => {
-  media.phones = b.dataset.v === "yes";
-  document.querySelectorAll("#ckPhones .seg button").forEach((x) => x.classList.toggle("on", x === b));
-  setCheck("ckPhones", media.phones ? "ok" : "warn",
-    media.phones ? "Good, the patient's voice stays out of your recording" : "Use headphones if you can: speakers can echo the patient into your recording");
-});
+/* ---- no camera or microphone check: the call asks for them when it connects (live/call.js) ---- */
+const media = { stream: null, ac: null, frame: 0 };
 const stopMedia = () => {
   cancelAnimationFrame(media.frame);
   media.stream?.getTracks().forEach((t) => t.stop());
   if (media.ac && media.ac.state !== "closed") void media.ac.close();
 };
-addEventListener("pagehide", stopMedia);
-startCheck();
-refreshGo();
 
 /* ---- gaze calibration: one spot, the patient's face, 4 s, before the patient speaks (the grader's "patient" target) ---- */
 const HOLD_MS = 4000, MOVE_MS = 650;
@@ -804,7 +704,6 @@ async function calibrate(clock) {
 const joinCall = async () => {
   if ($("startCall").disabled) return;
   if (LIVE) return joinLive();
-  cancelAnimationFrame(media.frame);          // the meter stops; the stream stays for the call
   $("intro").classList.add("gone");
   // UI only: the waits stand in for joining the LiveKit room and the patient agent joining it
   vippyState.show({ mood: "busy", title: "Connecting to the call", text: "Setting up a secure video call." });
@@ -824,7 +723,6 @@ $("clock").classList.add("paused");
 $("startCall").onclick = joinCall;
 document.addEventListener("keydown", function onEnter(e) {
   if (e.key !== "Enter" || $("intro").classList.contains("gone") || $("startCall").disabled) return;
-  if (e.target.closest?.(".seg")) return;
   e.preventDefault(); document.removeEventListener("keydown", onEnter); joinCall();
 });
 /* give up: leave without filling in the form; notes stay saved */
@@ -909,8 +807,6 @@ const liveUi = () => ({
 });
 async function joinLive() {
   if (!SESSION || live) return;
-  cancelAnimationFrame(media.frame);
-  stopMedia();   // the check's preview: LiveKit opens the camera and microphone again with the same settings
   $("intro").classList.add("gone");
   const ui = liveUi();
   ui.ac = new AudioContext({ sampleRate: 48000 });   // in the click, so the browser lets the audio start
