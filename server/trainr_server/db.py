@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from datetime import datetime, timezone
+from typing import TypeVar
 
 from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, create_engine, inspect, text
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 
 from . import config
+
+T = TypeVar("T")
 
 
 class Base(DeclarativeBase):
@@ -71,3 +75,34 @@ def init() -> None:
             for name, ddl in cols.items():
                 if name not in have:
                     conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {name} {ddl}"))
+
+
+# Session.result holds one entry per part: absent (not started), a marker {"state": "running" | "interrupted", ...},
+# {"error": ...} or the part's result. The Interview part may finish while the Student is still writing the Record.
+PARTS = ("interview", "record")
+
+
+def pending(r) -> bool:
+    """Not finished: not started, being graded, or cut off by a restart (then graded again)."""
+    return not isinstance(r, dict) or r.get("state") in ("running", "interrupted")
+
+
+def failed(r) -> bool:
+    return isinstance(r, dict) and "error" in r
+
+
+def patch(sid: str, change: Callable[[Session | None], T]) -> T:
+    """The one way to change Session.result: a fresh database session locks the row before reading it, so `change`
+    sees the latest result and no other writer (worker, regrade) can come in between."""
+    with SessionLocal() as db, db.begin():
+        return change(db.get(Session, sid, with_for_update=True))
+
+
+def settle(s: Session) -> None:
+    """Once the Record is submitted and both parts are finished, the Session is done, or failed if both failed."""
+    res = s.result or {}
+    if s.submitted_at is None or s.status not in ("submitted", "grading") or any(pending(res.get(p)) for p in PARTS):
+        return
+    bad = [p for p in PARTS if failed(res[p])]
+    s.status, s.graded_at = ("failed" if len(bad) == len(PARTS) else "done"), now()
+    s.error = "; ".join(f"{p}: {res[p]['error'][:300]}" for p in bad) or None

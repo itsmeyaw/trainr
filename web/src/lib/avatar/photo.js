@@ -200,7 +200,7 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
     const pitchAt = settler(), headAt = settler();
     let ready = null, last = null, layer = null;
 
-    (async () => {
+    const loaded = (async () => {
       const m = await (await fetch(dir + 'manifest.json')).json();
       const levels = await Promise.all([m, ...(m.poses ?? [])].map((spec) => level(dir, m, spec)));
       const fine = await bases(dir, m, levels);
@@ -208,7 +208,8 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
       [layer.width, layer.height] = m.size;
       ready = { m, levels, fine };
       if (last) draw(...last);
-    })().catch((e) => console.error('photo figure:', e));
+    })();
+    loaded.catch((e) => console.error('photo figure:', e));
 
     function draw(p, s) {
       const dt = last ? clamp(s.t - last[1].t, 0, 0.1) : 0;
@@ -261,6 +262,6 @@ export function photoFigure(dir, { focus = [512, 380] } = {}) {
       const se = mix(sa, sb, t);
       drawTears(ctx, moveLids(mixLids(levels[a].lids, levels[b].lids, t), se[0], se[1]), p.tears, s.tear);
     }
-    return { draw };
+    return { draw, loaded };
   };
 }

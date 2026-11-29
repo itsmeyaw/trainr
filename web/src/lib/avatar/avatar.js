@@ -59,7 +59,7 @@ export const BEHAVIOURS = {
   sigh: { label: 'Sighs', seg: [{ in: 0.7, hold: 0.2, out: 0.3, slump: -0.3, brow: 0.3, shut: 0.3 },
     { at: 1.2, in: 0.3, hold: 0.5, out: 1, slump: 0.45, shut: 0.55, gaze: [0.05, 0.6] }] },
   lips_press: { label: 'Presses the lips together', seg: [{ in: 0.25, hold: 1.6, out: 0.5, press: 1, mouth: -0.2 }] },
-  holds_back_tears: { label: 'Fights tears: lips pressed, looks down', seg: [{ in: 0.5, hold: 3, out: 1, press: 1, brow: 0.6, tears: 0.6, gaze: [0.1, 0.75] }] },
+  holds_back_tears: { label: 'Lips pressed, looks down, eyes glisten', seg: [{ in: 0.5, hold: 3, out: 1, press: 1, brow: 0.6, tears: 0.6, gaze: [0.1, 0.75] }] },
   eye_roll: { label: 'Rolls the eyes', seg: [{ in: 0.12, hold: 0.3, out: 0.2, gaze: [0.45, -0.9], brow: 0.15, shut: 0.15 },
     { at: 0.55, in: 0.1, hold: 0.35, out: 0.25, gaze: [-0.6, 0.15] }] },
   // With an irritated line (MOMENTS): the brows drop and the eyes fix on the Student as the words start, the lips
@@ -75,7 +75,7 @@ export const BEHAVIOURS = {
     { in: 0.1, hold: 2.6, out: 0.9, brow: -1.6, lids: -0.28, lean: 0.55, pitch: -0.18, mouth: -0.45, gaze: [0, 0], still: true },
     { in: 0.1, hold: 0.35, out: 0.2, press: 1 },
     { at: 2.4, in: 0.9, hold: 2.1, out: 1.4, slump: 0.35, brow: -0.25, pitch: 0.25, gaze: [0.2, 0.7] }] },
-  hard_stare: { label: 'Holds a hard stare', seg: [{ in: 0.2, hold: 2.5, out: 0.6, gaze: [0, 0], brow: -0.6, lids: -0.12, press: 0.5, still: true }] },
+  hard_stare: { label: 'Stares without blinking, brows lowered', seg: [{ in: 0.2, hold: 2.5, out: 0.6, gaze: [0, 0], brow: -0.6, lids: -0.12, press: 0.5, still: true }] },
 };
 
 // Cue emotions the figure acts out with the line that carries them: the agent sends {type: 'avatar_moment', emotion}
@@ -124,6 +124,10 @@ function envelope(s, x, speed) {
   return x < a ? smooth(x / a) : x < a + s.hold ? 1 : smooth(1 - (x - a - s.hold) / r);
 }
 
+// Seconds drawn per turn ([all, with eye contact]), seconds of gaze away and of those down, blinks, posture shifts.
+const newTally = () => ({ time: 0, listening: [0, 0], speaking: [0, 0], waiting: [0, 0], away: 0, down: 0, blinks: 0, shifts: 0 });
+const GAZE_DOWN = 0.35;   // pose.gy above this, away from the Student, counts as looking down
+
 const duration = (def, speed) => Math.max(...def.seg.map((s) => (s.at ?? 0) + ((s.in ?? 0.25) + (s.out ?? 0.4)) / speed + s.hold));
 
 // Head and shoulders, drawn around the face centre (0, 0) so that the face stays in the middle of the tile.
@@ -159,6 +163,11 @@ const FIGURE = (id) => `
 // `figure(container)` returns { draw(pose, { t, eyelids, tear }) }. pose: gx, gy (gaze, -1..1, x to the
 // viewer's right, y down), lid (eyelids with the droop of a lowered gaze), rest (eyelids without it),
 // brow, raise, mouth, press, open, yaw, pitch, roll, sway, lean, slump, tears, inhale. eyelids: 1 open, 0 shut (a blink, or shut).
+/**
+ * @param {HTMLElement} container
+ * @param {{ seed?: number, onEvent?: (e: { t: number, type: string, [k: string]: unknown }) => void, now?: () => number,
+ *   figure?: (container: HTMLElement) => { draw: Function, loaded?: Promise<unknown> } }} [options]
+ */
 export function createAvatar(container, { seed = Date.now(), onEvent, now, figure = drawnFigure } = {}) {
   const fig = figure(container);
   const rand = mulberry32(seed);
@@ -171,6 +180,7 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
   let tear = -1;                                                          // seconds since a tear began to fall
   let habits = {};                                                        // behaviour id -> times a minute
   let seen = { time: 0, contact: 0 };                                     // what was drawn since the last change
+  let tally = newTally();                                                 // what was drawn since resetSummary()
   const emit = (e) => onEvent?.({ t: f(now ? now() : t), ...e });
 
   function step(dt) {
@@ -223,11 +233,12 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     }
 
     if (!still) {
-      if (t >= nextBlink) { blink = 0; nextBlink = t + (2.5 + 3.5 * rand()) / (1 + pose.tears); }
+      if (t >= nextBlink) { blink = 0; tally.blinks++; nextBlink = t + (2.5 + 3.5 * rand()) / (1 + pose.tears); }
       if (t >= nextShift) {
         const amount = sig.move_amount;
         shift = { sway: (2 * rand() - 1) * 5.5 * amount, roll: (2 * rand() - 1) * 2.4 * amount, lean: (2 * rand() - 1) * 0.09 * amount };
         nextShift = t + (9 / Math.max(amount, 0.05)) * (0.5 + rand());
+        tally.shifts++;
       }
     }
     blink += dt;
@@ -249,8 +260,13 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     if (pose.tears > 0.8 && tear < 0) tear = 0; else if (pose.tears < 0.05) tear = -1;
     if (tear >= 0) tear += dt;
 
+    const contact = Math.hypot(pose.gx, pose.gy) < 0.3;
     seen.time += dt;
-    if (Math.hypot(pose.gx, pose.gy) < 0.3) seen.contact += dt;
+    if (contact) seen.contact += dt;
+    tally.time += dt;
+    tally[turn][0] += dt;
+    if (contact) tally[turn][1] += dt;
+    else { tally.away += dt; if (pose.gy > GAZE_DOWN) tally.down += dt; }
   }
 
   const draw = () => fig.draw(pose, { t, eyelids: eyelids * (1 - pose.shut), tear });
@@ -293,6 +309,7 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
         if (turn === 'listening' && t - lastBreath >= BREATH_GAP) {
           lastBreath = t;
           blink = 0;
+          tally.blinks++;
           nextBlink = t + 2.5 + 3.5 * rand();
           react('breath_in');
         }
@@ -325,6 +342,16 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
     get signals() { return { ...sig }; },
     /** What was actually drawn since the signals or the turn last changed. */
     get measured() { return { seconds: f(seen.time), eye_contact: seen.time ? f(seen.contact / seen.time) : null }; },
+    /** What was drawn since resetSummary(): eye contact while listening and while speaking (shares of that time),
+     *  the share of gaze away that went down, blinks and posture shifts a minute, seconds drawn, and the seed. */
+    get summary() {
+      const share = ([all, part]) => (all ? f(part / all) : null), perMinute = (n) => (tally.time ? f((60 * n) / tally.time) : null);
+      return { seconds: f(tally.time), eye_contact_listening: share(tally.listening), eye_contact_speaking: share(tally.speaking),
+        gaze_down: share([tally.away, tally.down]), blinks_per_min: perMinute(tally.blinks), shifts_per_min: perMinute(tally.shifts), seed };
+    },
+    resetSummary() { tally = newTally(); },
+    /** Resolves when the figure has what it needs to draw (the photo figure loads its frames). */
+    loaded: fig.loaded ?? Promise.resolve(),
   };
   return api;
 }

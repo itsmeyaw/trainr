@@ -149,6 +149,7 @@ export type SessionDetail = SessionSummary & {
   submitted_at: string | null;
   graded_at: string | null;
   has_report: boolean;
+  observed: string[]; // what the Patient's figure showed (server observed.py), once the note is submitted
 };
 
 // client_log.json: `trainr ingest` reads it, so its shape matches the recording kit (kit/web/index.html).
