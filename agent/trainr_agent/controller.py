@@ -72,11 +72,13 @@ MANNER = {
                           "related details of one thing counts as one question: 'your name and date of birth', 'do you smoke "
                           "or take any drugs?', 'how's your mood and how have you been feeling?'."),
 }
-# Gates the topics and stacked_questions (counted): Jev gave topics to words said to someone in the room (2026-11-29)
+# Gates the topics and stacked_questions (counted): Jev gave topics to words said to someone in the room (2026-11-29).
+# A reflection or summary passes: it invites the patient to say more, so the topics it names count. Adding "reflecting
+# back counts" to each topic as well found more of them but put topics on plain questions too (held-out, 2026-11-29).
 GATE = {
-    "asks_patient": ("Does the student, in this turn, ask the patient a question or invite the patient to say more? Garbled or "
-                     "oddly worded questions count. Statements, thinking aloud, lists of words and talk to someone else do "
-                     "not count."),
+    "asks_patient": ("Does the student, in this turn, ask the patient a question, invite the patient to say more, or reflect "
+                     "back or sum up what the patient has said? Garbled or oddly worded questions count. Giving information "
+                     "or advice, thinking aloud, lists of words and talk to someone else do not count."),
 }
 OPENNESS = {
     0: "You feel guarded: answer in a few words and volunteer nothing.",
