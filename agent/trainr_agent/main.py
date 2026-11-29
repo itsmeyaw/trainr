@@ -613,7 +613,9 @@ async def entrypoint(ctx: JobContext) -> None:
         async def _drill() -> None:
             with contextlib.suppress(asyncio.TimeoutError):
                 await asyncio.wait_for(patient.begun.wait(), 60)  # "begin": the page can play the patient
-                # said in full: speech before its end would step the state, or count as talking over a known line
+                # said in full: speech before its end would step the state, or count as talking over a known line;
+                # in the Cue's tone, as llm_node would have opened it
+                patient.reply_tag = patient.cue_tags.get(resume["cue"])
                 await session.say(resume["opening"], allow_interruptions=False)
                 await asyncio.sleep(resume["max_seconds"] + 30)  # the page ends a Drill; this ends a forgotten one
             await ctx.delete_room()
