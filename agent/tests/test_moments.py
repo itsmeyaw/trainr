@@ -60,8 +60,7 @@ def test_easy_never_snaps_and_normal_snaps_at_most_twice_with_turns_between():
 
 def test_walking_past_a_cue_is_a_slip_only_when_the_labels_can_tell():
     def after_c3(labels):
-        state = controller.State(strain=1)
-        neutral(state)
+        state = controller.State(strain=1, openness=2, turn=2)  # he confides a worry only once he trusts the student
         g = controller.step(CASE, state, {"mood": 0.9}, "How's your mood been?", interrupted=False)
         assert g.cue == "C3"  # "I'm worried you'll think I'm just being weak."
         return controller.step(CASE, state, labels, "Okay. Do you drink?", interrupted=False)
@@ -109,8 +108,7 @@ def test_stacked_questions_count_without_question_marks():
 
 
 def test_a_cue_he_was_cut_off_before_saying_was_not_walked_past():
-    state = controller.State()
-    neutral(state)
+    state = controller.State(openness=2, turn=2)
     assert controller.step(CASE, state, {"mood": 0.9}, "How's your mood been?", interrupted=False).cue == "C3"
     g = controller.step(CASE, state, {**NO, "alcohol": 0.9}, "Right. Do you drink?", interrupted=True)
     assert g.cue is None and state.strain == 1  # the interruption counts, walking past it does not
@@ -120,3 +118,19 @@ def test_regular_cues_ignore_the_moments():
     state = controller.State(difficulty="easy")
     cues = [controller.step(CASE, state, {"mood": 0.9}, "How has your mood been?", interrupted=False).cue for _ in range(10)]
     assert not MOMENT_IDS & set(cues) and "C2" in cues
+
+
+def test_a_snap_that_is_due_goes_before_a_feelings_cue_and_the_cue_comes_later():
+    state = controller.State(openness=2, strain=1)  # he trusts the student enough to confide a feeling
+    neutral(state, 2)
+    g = controller.step(CASE, state, {**NO, "mood": 0.9}, "And your mood?", interrupted=True)
+    assert g.cue == "M1" and state.cues == []  # C1 and C3 were due on mood: they wait
+    g = controller.step(CASE, state, {**NO, "mood": 0.9, "acknowledges_feelings": 0.9}, "Sorry. How has your mood been?",
+                        interrupted=False)
+    assert g.cue in ("C1", "C3")
+
+
+def test_a_risk_cue_still_goes_before_a_snap():
+    state = controller.State(strain=1, turn=5, cues=["C1", "C3"])
+    g = controller.step(CASE, state, {**NO, "sleep": 0.9}, "And sleep?", interrupted=True)
+    assert g.cue == "C2" and state.moments == []
