@@ -13,7 +13,7 @@ const signal = (msg) => new TextEncoder().encode(msg);
 /* ui (from call.html):
    session            GET /api/sessions/{id}
    tile, figureBox, notesBox   elements: the patient tile, where the photo figure draws, the notes paper
-   calibrate(now)     runs Vippy's calibration (the camera spot); returns [{target, t_start, t_end, x, y}] on the clock `now`
+   calibrate(now)     runs Vippy's calibration (the patient's face); returns [{target, t_start, t_end, x, y}] on the clock `now`
    state(s)           vippyState.show / hide, as call.html words them: "connecting" | "waiting" | null
    speaking(on), caption(text), selfView(track), needSound(allow), reconnecting(on), startCountdown(ms)
    saving({sent, total, retrying, error}, why), failed(message, retry), flushNotes() -> Promise<boolean>, done()
