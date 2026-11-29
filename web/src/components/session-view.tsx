@@ -236,8 +236,6 @@ export function SessionView({ id }: { id: string }) {
           </Holding>
           <Page className="pt-0">
             <MomentsCard sessionId={id} />
-            {/* ready at once: no model is called (GLOSSARY: Debrief) */}
-            <PatientDebrief id={id} />
           </Page>
         </>
       );
