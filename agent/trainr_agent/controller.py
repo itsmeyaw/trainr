@@ -10,14 +10,19 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 
+MODEL = "jev-1.14.0"  # pinned: an alias moves and shifts the labels
 THRESHOLD = 0.5  # a label counts when Jev gives it at least this probability
+# Below this asks_patient the turn asks the patient nothing. Low on purpose: real asides scored at most 0.26, real
+# questions at least 0.70, "I'd like to ask about alcohol, if that's okay." 0.41 (agent/tests/jev_turns.yaml)
+ASKS_PATIENT_MIN = 0.3
 ONSET_EVERY = 5  # at most one routine in-breath in five replies, never two in a row (docs/research/11 §6)
 
 # Things a student can ask about; case facts list the topics that make them relevant.
 TOPICS = {
     "identity_check": "Does the student ask the patient to confirm their name, date of birth or address?",
-    "reason_for_visit": "Does the student ask what brings the patient here today or what has been happening?",
-    "mood": "Does the student ask about the patient's mood or how they have been feeling in themselves?",
+    "reason_for_visit": "Does the student ask what brings the patient here today, what has been happening or what symptoms they have?",
+    "mood": ("Does the student ask about the patient's mood or how they have been feeling in themselves? Questions only about "
+             "tiredness, sleep or suicidal thoughts do not count."),
     "interest_enjoyment": "Does the student ask about interest in or enjoyment of usual activities or hobbies?",
     "energy": "Does the student ask about energy levels, tiredness or motivation?",
     "sleep": "Does the student ask about sleep?",
@@ -37,7 +42,8 @@ TOPICS = {
     "alcohol": "Does the student ask about alcohol?",
     "drugs": "Does the student ask about drugs, smoking or other substances?",
     "psychiatric_history": "Does the student ask about previous mental health problems, treatment or contact with services?",
-    "medical_history": "Does the student ask about physical health problems?",
+    "medical_history": ("Does the student ask about physical health: illnesses, long-term conditions, operations or hospital "
+                        "stays? A general question about symptoms, what is wrong or how the patient feels does not count."),
     "medication_allergies": "Does the student ask about medication or allergies?",
     "family_history": "Does the student ask about illness, including mental illness, in the family?",
     "social_support_living": "Does the student ask about living situation, relationships, friends or support?",
@@ -45,7 +51,10 @@ TOPICS = {
     "forensic": "Does the student ask about trouble with the police or the law?",
     "psychotic_symptoms": "Does the student ask about hearing voices, seeing things or unusual beliefs?",
     "mania_symptoms": "Does the student ask about periods of very high mood, overactivity or needing much less sleep?",
-    "ideas_concerns_expectations": "Does the student ask about the patient's own ideas, worries or what they hope for from the appointment?",
+    "ideas_concerns_expectations": ("Does the student ask what the patient themself thinks is causing the problem, what worries "
+                                    "them most about it, or what they hope to get from this appointment? Asking what brings "
+                                    "them in, or about mood, symptoms, the reason for a feeling or suicidal thoughts, does not "
+                                    "count."),
     "timeline": "Does the student ask when the problems started or how they have changed over time?",
 }
 MANNER = {
@@ -53,12 +62,19 @@ MANNER = {
                       "that' or 'how has that been?') rather than a yes/no or one-word question?"),
     "acknowledges_feelings": ("Does the student acknowledge or reflect back something the patient said about how they feel "
                               "(for example 'that sounds really hard')?"),
-    "closing": "Is the student ending the consultation, for example summarising, explaining next steps or saying goodbye?",
+    "closing": ("Is the student ending the whole consultation, for example summarising at the end, explaining next steps or "
+                "saying goodbye? A bare 'thank you' or 'okay' after an answer does not count."),
     # wording checked on 10 lines (2026-11-28): looser ones counted "your name and date of birth" as two questions
     "stacked_questions": ("Does the student ask about two or more different subjects in this one turn, so the patient would "
                           "have to give several separate answers (for example sleep, then appetite, then weight)? Asking for "
                           "related details of one thing counts as one question: 'your name and date of birth', 'do you smoke "
                           "or take any drugs?', 'how's your mood and how have you been feeling?'."),
+}
+# Gates the topics and stacked_questions (counted): Jev gave topics to words said to someone in the room (2026-11-29)
+GATE = {
+    "asks_patient": ("Does the student, in this turn, ask the patient a question or invite the patient to say more? Garbled or "
+                     "oddly worded questions count. Statements, thinking aloud, lists of words and talk to someone else do "
+                     "not count."),
 }
 OPENNESS = {
     0: "You feel guarded: answer in a few words and volunteer nothing.",
@@ -74,6 +90,7 @@ OPENNESS = {
 # STARTING VALUES, to be tuned by ear and checked by a mentor.
 DIFFICULTY = {"easy": None, "normal": {"strain": 2, "most": 2}, "hard": {"strain": 1, "most": 3}}
 COOLDOWN = 3  # student turns at least between two moments
+# risk talk: never interrupted by a moment, and counted even when Jev doubts it is said to the patient (counted)
 CALM = {"suicidal_thoughts", "suicide_plan_intent_means", "past_self_harm_attempts", "risk_vague", "protective_factors"}
 SLIPS = {"interrupted": "talked over you", "stacked": "fired several questions at you at once",
          "walked_past": "went straight past what you just told them"}
@@ -81,7 +98,12 @@ APOLOGY = re.compile(r"\bsorry\b|apologi[sz]e|my (bad|fault)", re.I)
 
 
 def questions() -> dict[str, dict]:
-    return {k: {"type": "noul", "instructions": v} for k, v in (TOPICS | MANNER).items()}
+    return {k: {"type": "noul", "instructions": v} for k, v in (TOPICS | MANNER | GATE).items()}
+
+
+def situation(patient: str, student: str) -> str:
+    """What Jev reads for one student turn (main.py; scripts/check_jev.py)."""
+    return f'Psychiatric consultation. The patient last said: "{patient}"\nThe student now says: "{student}"'
 
 
 # Used only when the Jev call fails or times out, so a direct risk question still unlocks what it should.
@@ -99,6 +121,24 @@ FALLBACK = {
 
 def fallback_labels(text: str) -> dict[str, float]:
     return {k: 1.0 for k, rx in FALLBACK.items() if re.search(rx, text, re.I)}
+
+
+def _asks_patient(labels: dict[str, float]) -> bool:
+    return labels.get("asks_patient", 1.0) >= ASKS_PATIENT_MIN  # the keyword fallback has no such label
+
+
+def counted(labels: dict[str, float]) -> set[str]:
+    """The labels that count for this turn: at least THRESHOLD, and topics only when the turn asks the patient
+    something (risk talk always counts)."""
+    hit = {k for k, p in labels.items() if p >= THRESHOLD}
+    return hit if _asks_patient(labels) else hit - (TOPICS.keys() - CALM)
+
+
+def stacks_questions(labels: dict[str, float], text: str) -> bool:
+    """Several questions at once, said to the patient. Counted in code, as trainr counts stacked questions;
+    speech-to-text often drops the "?", so the label counts too (from 0.8: "your name and date of birth" scored 0.26
+    and 0.61 in two calls, real stacked lines 0.98 to 1.0)."""
+    return _asks_patient(labels) and (text.count("?") >= 2 or labels.get("stacked_questions", 0) >= 0.8)
 
 
 @dataclass
@@ -146,22 +186,20 @@ def _visible(case: dict, state: State) -> list[dict]:
 def step(case: dict, state: State, labels: dict[str, float], text: str, interrupted: bool, cut: str | None = None) -> Guidance:
     """One student turn: update the state and say what this reply may reveal and how open it is."""
     prev, state.turn = state.turn, state.turn + 1
-    hit = {k for k, p in labels.items() if p >= THRESHOLD}
+    hit, to_patient = counted(labels), _asks_patient(labels)
     asked = hit & TOPICS.keys()
     state.asked |= asked
-    # counted in code, as trainr counts stacked questions; speech-to-text often drops the "?", so the label counts too
-    # (from 0.8: "your name and date of birth" scored 0.26 and 0.61 in two calls, real stacked lines 0.98 to 1.0)
-    stacked = text.count("?") >= 2 or labels.get("stacked_questions", 0) >= 0.8
+    stacked = stacks_questions(labels, text)
     state.interruptions += interrupted
     warmth = ("acknowledges_feelings" in hit) + ("open_question" in hit and not stacked) - interrupted - stacked
     repairing = prev and state.moment_turn == prev  # the patient snapped in the last reply
     amends = "acknowledges_feelings" in hit or bool(APOLOGY.search(text))
     change = (1 if amends else -1) if repairing else (warmth > 0) - (warmth < 0)
     state.openness = max(0, min(3, state.openness + change))
-    # Walked past: the last reply carried a cue, he got to say it, and the student took up nothing of it. The keyword
-    # fallback has no manner labels, so it cannot tell walking past a cue from taking it up.
+    # Walked past: the last reply carried a cue, he got to say it, and the student, talking to him, took up nothing of
+    # it. The keyword fallback has no manner labels, so it cannot tell walking past a cue from taking it up.
     walked_past = (prev and state.cue_turn == prev and not interrupted and "acknowledges_feelings" in labels
-                   and not hit & {"acknowledges_feelings", "open_question"})
+                   and to_patient and not hit & {"acknowledges_feelings", "open_question"})
     slips = [s for s, on in (("interrupted", interrupted), ("stacked", stacked), ("walked_past", walked_past)) if on]
     soothed = warmth > 0 or (amends and not slips)  # "Sorry, and ..." while talking over him soothes nothing
     state.strain = max(0, state.strain + len(slips) - soothed)
