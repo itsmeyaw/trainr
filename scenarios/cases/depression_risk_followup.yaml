@@ -1,6 +1,6 @@
 id: depression_risk_followup
-title: Low mood, two-week review after starting sertraline
-tags: [mood, risk, follow_up]
+title: "Patient over time (test): low mood, two-week review after starting sertraline"
+tags: [mood, risk, follow_up, patient_over_time_test]
 setting: Psychiatry outpatient video consultation, two-week review after the first appointment.
 presenting_complaint: Two weeks on sertraline for a moderate depressive episode; mood about the same, a bad night after a job rejection.
 background: >
@@ -11,6 +11,8 @@ patient_persona: >
   As at the first appointment: quiet, brief at first, opens up when listened to. Embarrassed about missed tablets and
   says so only when asked how many. Still has passing thoughts of not waking up; one worse night after a job
   rejection, when he rang his sister as the safety plan said. No plan, no intent.
+# A test of the patient followed over time (docs/patient-over-time-test.md): the first later appointment of one
+# patient, on a course fixed in advance. Not yet a feature: see that note for what it proves and what it does not.
 hidden_concerns:
   - Has missed about four doses and is thinking of stopping the sertraline because it is not doing anything yet.
   - Had a worse night of suicidal thoughts eight days ago and will only say so if asked directly.
