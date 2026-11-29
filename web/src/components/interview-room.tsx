@@ -19,7 +19,6 @@ import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Countdown, useCountdown } from "@/components/countdown";
 import { PatientFigure } from "@/components/patient-figure";
-import { figureOn } from "@/lib/avatar/lite.js";
 import { Setup } from "@/components/setup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -272,8 +271,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     await room.connect(url, token);
     room.on(RoomEvent.Disconnected, () => void end()); // dropped mid-call: keep what was recorded
     const mic = await room.localParticipant.setMicrophoneEnabled(true, {
-      // NEXT_PUBLIC_MIC_ECHO_CANCEL=on at build time: for trying the call on speakers; it alters the recorded voice
-      echoCancellation: process.env.NEXT_PUBLIC_MIC_ECHO_CANCEL === "on",
+      echoCancellation: false,
       noiseSuppression: false,
       autoGainControl: false,
       channelCount: 1,
@@ -401,7 +399,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
         >
           {patientVideo ? (
             <TrackVideo track={patientVideo} className="size-full object-contain" />
-          ) : c.avatar && figureOn() ? (
+          ) : c.avatar ? (
             <>
               <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} mic={studentAudio} />
               <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-sm text-white">
