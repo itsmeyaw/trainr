@@ -267,6 +267,7 @@
 <script src="session.js"></script>
 <script src="form_example.js"></script>
 <script src="form_example_review.js"></script>
+<script src="demo_note.js"></script>
 <script src="visit.js"></script>
 <script>
 const $ = (s, el = document) => el.querySelector(s);
@@ -357,6 +358,20 @@ function flush() {
   saving = trainr.putNote(S).then(() => { $("#saved").textContent = "Saved"; return true; },
     (err) => { $("#saved").textContent = err.status ? "Not saved" : "Not saved: no connection"; return false; });
   return saving;
+}
+
+/* ---------------- ?demo=1: the demo video's note (demo_note.js), filled once into an empty note ---------------- */
+// Empty = nothing in the sections, risk or ICD-10 parts (the call's scratchpad does not count and is kept).
+const hasContent = (n) => Object.values(n.sections || {}).some(filled) || Object.values(n.risk || {}).some(filled) ||
+  !!n.icd10?.duration_2_weeks || filled(n.icd10?.code) || Object.values(n.icd10?.symptoms || {}).some((v) => mark(v));
+function fillDemo(caseId) {
+  const done = `trainr-demo-filled-${ID || V.example}`;
+  if (!trainr.demo || caseId !== "depression_risk" || !window.DEMO_NOTE || hasContent(S) || localStorage.getItem(done)) return;
+  const d = structuredClone(window.DEMO_NOTE);
+  d.icd10.symptoms = Object.fromEntries(Object.entries(d.icd10.symptoms).filter(([, v]) => v));   // null: not assessed
+  S = merge({ ...d, scratchpad: S.scratchpad });
+  localStorage.setItem(done, "1");
+  flush();   // the normal autosave: what Submit grades is this note
 }
 
 /* ---------------- small builders ---------------- */
@@ -584,11 +599,13 @@ const LATER = ["submitted", "grading", "done", "failed"];
     T = await V.template();
     if (EXAMPLE_MODE) {
       if (!localStorage.getItem(`trainr-submitted-${V.example}`)) noteCountdown(+localStorage.getItem(`trainr-note-deadline-${V.case}`) || 0);
+      fillDemo(V.serverCase);
     } else {
       SESSION = await trainr.session();
       if (LATER.includes(SESSION.status)) return location.replace(trainr.link("review.html"));
       if (Object.keys(SESSION.note || {}).length) S = merge(SESSION.note);   // the server's copy is the one graded
       if (SESSION.interview_ended_at) noteCountdown(parseUtc(SESSION.interview_ended_at) + SESSION.case.door_note.note_minutes * 60_000);
+      fillDemo(SESSION.case_id);
       if (SESSION.status === "created") toast("<b>The interview has not started.</b> You can write, but you can submit only after the interview.", 0);
     }
   } catch (err) {

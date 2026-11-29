@@ -263,7 +263,7 @@ $("#say").textContent = HELLO;
 $("#startBtn").onclick = async () => {
   const v = trainrVisit.all[visit];
   ["notes", "form", "submitted", "review", "note-deadline", "calibration"].forEach((k) => localStorage.removeItem(`trainr-${k}-${v.case}`));
-  ["trainr-session", `trainr-note-${v.example}`, `trainr-submitted-${v.example}`].forEach((k) => localStorage.removeItem(k));
+  ["trainr-session", `trainr-note-${v.example}`, `trainr-submitted-${v.example}`, `trainr-demo-filled-${v.example}`].forEach((k) => localStorage.removeItem(k));
   trainrVisit.set(visit);
   if (visit === "review") await twoWeeksLater();
   // With a trainr server behind /api the interview is real: a new Session with the chosen difficulty.
@@ -272,7 +272,7 @@ $("#startBtn").onclick = async () => {
   if (await trainr.online()) {
     try {
       const s = await trainr.create(v.serverCase, level);
-      location.href = `call.html?session=${encodeURIComponent(s.id)}`;
+      location.href = `call.html?session=${encodeURIComponent(s.id)}${trainr.demo ? "&demo=1" : ""}`;
     } catch (e) {
       vippyState.show({ mood: "oops", title: "The interview could not start",
         text: e.status === 404 ? `This server has no ${v.title.toLowerCase()} case yet (${v.serverCase}).` : "The server did not answer. Try again in a moment.",
@@ -280,7 +280,7 @@ $("#startBtn").onclick = async () => {
     }
     return;
   }
-  location.href = "call.html";
+  location.href = trainr.demo ? "call.html?demo=1" : "call.html";
 };
 
 /* ---------------- visit: first appointment or the review two weeks later ---------------- */
