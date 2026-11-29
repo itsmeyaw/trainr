@@ -1,0 +1,23 @@
+# Xiao's static pages (ui/) next to the API, the second front end beside web/ (compose.yaml service `ui`).
+# The pages call /api on their own origin; the photo figure and the room tone are web/'s files, served as they are.
+:80 {
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle /lib/avatar/* {
+		root * /srv/web/src
+		file_server
+	}
+	handle /avatar/* {
+		root * /srv/web/public
+		file_server
+	}
+	handle /sounds/* {
+		root * /srv/web/public
+		file_server
+	}
+	handle {
+		root * /srv/ui
+		file_server
+	}
+}

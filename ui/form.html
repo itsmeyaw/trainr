@@ -1,0 +1,604 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trainr · Assessment note</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* Same look as call.html: dark after Spline / Discord (Mobbin "Trainer"), light after the Uiverse switch */
+  :root {
+    --bg: #0f0f11; --panel: #18181b; --panel-2: #222227; --panel-3: #2a2a30; --line: #2b2b31;
+    --text: #ececf1; --muted: #a2a2ad; --ok-text: #3dd68c; --accent: #5b63f0; --accent-ink: #fff; --accent-text: #8f9bff; --accent-soft: rgba(109,123,255,.16);
+    --danger: #d0383d; --ok: #3dd68c; --warn: #f5a524; --card-shadow: none; --radius: 18px;
+    --mark: rgba(150,130,255,.45); --paper: #232329; --paper-line: #2f2f37; --paper-ink: #e6e6ee; --paper-margin: rgba(150,130,255,.35);
+  }
+  :root.light {
+    --bg: #e8e8e8; --panel: #f6f6f6; --panel-2: #ececec; --panel-3: #e2e2e2; --line: #dcdcdc;
+    --text: #26242e; --muted: #5f5d68; --ok-text: #0f7a3d; --accent-soft: rgba(109,123,255,.14); --accent-text: #4f56d8;
+    --card-shadow: 0 4px 35px rgba(0,0,0,.08);
+    --mark: rgba(140,120,255,.28); --paper: #fff; --paper-line: #eceaf6; --paper-ink: #26242e; --paper-margin: rgba(140,120,255,.4);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.45 "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text); display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+    transition: background .4s, color .4s;
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+
+  /* top bar */
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 20px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 34px; height: 34px; flex: none; background: url("vippy-logo.svg") center / contain no-repeat; }
+  .brand b { font-weight: 600; }
+  .brand span { color: var(--muted); white-space: nowrap; }
+  .crumb { color: var(--muted); }
+  .page-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
+  .top-right { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+  .saved { font-size: 12px; color: var(--muted); }
+  .clock { display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); }
+  .clock[hidden] { display: none; }
+  .clock .dot { width: 8px; height: 8px; border-radius: 50%; background: #d0383d; }
+  .clock time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 15px; min-width: 46px; }
+  .clock.warn .dot { background: #f5a524; }
+  .clock.warn time { color: #f5a524; }
+  body > header.topbar .clock.warn { border-color: #f5a524; }
+  .primary {
+    background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 600;
+  }
+  .primary:hover { filter: brightness(1.1); }
+  .ghost {
+    background: var(--panel-2); border: 1px solid var(--line); border-radius: 999px; padding: 7px 16px;
+  }
+  .ghost:hover { border-color: var(--muted); }
+
+  .switch { position: relative; }
+  .switch input { appearance: none; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 2; }
+  .switch label { display: flex; gap: 18px; padding: 7px 16px; border-radius: 50px; position: relative; background: rgba(127,127,127,.16); font-size: 12px; font-weight: 700; isolation: isolate; }
+  .switch label::before { content: ""; position: absolute; inset: 0; width: 50%; border-radius: inherit; z-index: -1; background: #fff; box-shadow: 0 2px 15px rgba(0,0,0,.15); transition: transform .3s cubic-bezier(.25,.46,.45,.94); }
+  .switch input:not(:checked) + label::before { transform: translateX(100%); background: #3a3842; }
+  .switch label span { color: var(--muted); transition: color .3s; }
+  .switch input:checked + label .l, .switch input:not(:checked) + label .d { color: var(--text); }
+  :root.light .switch input:checked + label .l { color: #26242e; }
+
+  /* layout: tab sidebar (Spline-style nav) + content card */
+  .wrap { display: grid; grid-template-columns: 1fr var(--nw, 330px); grid-template-rows: auto 1fr; gap: 14px; padding: 0 14px 14px; min-height: 0; transition: grid-template-columns .3s ease, gap .3s; }
+  .tabs { grid-column: 1; grid-row: 1; }
+  .content { grid-column: 1; grid-row: 2; }
+  .notes { grid-column: 2; grid-row: 1 / span 2; }
+  /* notes on the left: chosen with the ⇄ button or a long press on "Notes" */
+  .wrap.notes-left { grid-template-columns: var(--nw, 330px) 1fr; }
+  .wrap.notes-left .notes { grid-column: 1; }
+  .wrap.notes-left .tabs, .wrap.notes-left .content { grid-column: 2; }
+  .notes .head .acts { display: flex; gap: 2px; }
+  .x svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .x.swap:hover { color: var(--text); }
+  .wrap.no-notes { --nw: 0px; gap: 0 14px; }
+  .wrap.no-notes .notes { opacity: 0; pointer-events: none; }
+  .brand a { display: contents; color: inherit; text-decoration: none; }
+  .ghost.on { border-color: var(--accent); background: var(--accent-soft); }
+
+  /* interview notes (read from call.html, same localStorage key) */
+  .notes { display: flex; flex-direction: column; overflow: hidden; min-width: 0; transition: opacity .2s; }
+  .notes .head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 10px; gap: 8px; }
+  .notes h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .paper { flex: 1; margin: 0 14px 14px; border-radius: 14px; background: var(--paper); color: var(--paper-ink); box-shadow: 0 2px 12px rgba(0,0,0,.12); position: relative; overflow: auto; min-height: 0; transition: background .4s; }
+  .paper::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 1px; background: var(--paper-margin); }
+  #notes { min-height: 100%; padding: 4px 14px 14px 40px; font: 14px/26px "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif; white-space: pre-wrap; word-wrap: break-word;
+    background-image: linear-gradient(to bottom, transparent 25px, var(--paper-line) 25px); background-size: 100% 26px; }
+  #notes > div { border-radius: 6px; cursor: copy; }
+  #notes > div:hover { background: var(--accent-soft); }
+  #notes mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 1px 2px; }
+  #notes .stamp { color: var(--accent-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  #notes .empty { color: var(--muted); cursor: default; }
+  #notes .empty:hover { background: none; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); box-shadow: var(--card-shadow); min-height: 0; transition: background .4s, border-color .4s; }
+
+  .tabs { padding: 6px; display: flex; align-items: center; gap: 2px; overflow-x: auto; }
+  .tab {
+    display: flex; align-items: center; gap: 8px; flex: none; text-align: left; white-space: nowrap;
+    padding: 10px 12px; border-radius: 12px; border: 0; background: transparent; color: var(--muted);
+  }
+  .tab:hover { background: var(--panel-2); color: var(--text); }
+  .tab.active { background: var(--panel-3); color: var(--text); }
+  .tab .n { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 700; background: var(--panel-2); border: 1px solid var(--line); flex: none; }
+  .tab.active .n { background: var(--accent); border-color: transparent; color: var(--accent-ink); }
+  .tab .t { flex: 1; }
+  .tab .t small { display: none; }
+  .tab .done { width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: none; }
+  .tab .done.part { background: var(--warn); }
+  .tab .done.full { background: var(--ok); }
+  .steps { display: flex; gap: 8px; }
+  .progress { padding: 0; font-size: 12px; color: var(--muted); display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+  .bar { width: 110px; height: 6px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
+  .bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--bar-a, #4f8cff), var(--bar-b, #a26bff)); width: 0; transition: width .3s; }
+
+  .content { display: flex; flex-direction: column; overflow: hidden; }
+  .pane { flex: 1; overflow-y: auto; padding: 26px 30px 30px; display: none; }
+  .pane.active { display: block; }
+  .pane > h1 { margin: 0 0 2px; font-size: 22px; letter-spacing: -.01em; }
+  .pane > .sub { color: var(--muted); margin: 0 0 22px; }
+  .footer { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-top: 1px solid var(--line); }
+
+  /* blocks + fields */
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .block { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 16px; margin-bottom: 14px; }
+  .block h3 { margin: 0 0 4px; font-size: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .block h3 small { font-weight: 400; color: var(--muted); }
+  .hint { color: var(--muted); font-size: 12px; margin: 0 0 10px; }
+  label.f { display: block; font-size: 12px; color: var(--muted); margin: 10px 0 6px; font-weight: 600; }
+  label.f:first-child { margin-top: 0; }
+  textarea, input[type=text], input[type=number], select {
+    width: 100%; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; outline: none;
+  }
+  textarea { resize: vertical; min-height: 74px; line-height: 1.5; }
+  textarea:focus, input:focus, select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+  /* segmented control */
+  .seg { display: inline-flex; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+  .seg button { border: 0; background: transparent; padding: 5px 12px; border-radius: 999px; font-size: 12px; color: var(--muted); }
+  .seg button:hover { color: var(--text); }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); }
+  .seg.sev button.on[data-v=mild] { background: #c7a43a; }
+  .seg.sev button.on[data-v=moderate] { background: #d9822b; }
+  .seg.sev button.on[data-v=severe] { background: var(--danger); }
+  .seg.tri button.on[data-v=present] { background: var(--ok); color: #0b2a1b; }
+  .rrow { display: grid; grid-template-columns: 220px 1fr; gap: 6px 16px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+  .rrow:first-child { border-top: 0; padding-top: 0; }
+  .rrow label.f { margin: 8px 0 0; font-size: 13px; color: var(--text); font-weight: 500; }
+  .rrow textarea { min-height: 52px; }
+  .seg.tri button.on[data-v=absent] { background: var(--panel-3); color: var(--text); }
+
+  /* toggle chips */
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: var(--panel); color: var(--muted); border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .chip:hover { color: var(--text); border-color: var(--muted); }
+  .chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--text); }
+
+  /* rows */
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 9px 0; border-top: 1px solid var(--line); }
+  .row:first-of-type { border-top: 0; }
+  .row .lbl { min-width: 0; }
+  .row .lbl b { font-weight: 500; }
+  .row .lbl small { display: block; color: var(--muted); font-size: 12px; }
+
+  /* AMDP sections */
+  .sec { border: 1px solid var(--line); border-radius: 14px; margin-bottom: 10px; background: var(--panel-2); overflow: hidden; }
+  .sec > summary { list-style: none; cursor: pointer; padding: 12px 16px; display: flex; align-items: center; gap: 12px; }
+  .sec > summary::-webkit-details-marker { display: none; }
+  .sec > summary .nm { flex: 1; font-weight: 600; }
+  .sec > summary .nm small { font-weight: 400; color: var(--muted); margin-left: 6px; }
+  .sec > summary .count { font-size: 12px; color: var(--muted); }
+  .sec > summary .chev { transition: transform .2s; color: var(--muted); }
+  .sec[open] > summary .chev { transform: rotate(90deg); }
+  .sec .items { padding: 0 16px 8px; }
+  .sec.normal .items { opacity: .35; pointer-events: none; }
+  .pill-ok { font-size: 12px; border-radius: 999px; padding: 4px 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .pill-ok.on { background: color-mix(in srgb, var(--ok-text) 14%, transparent); border-color: var(--ok-text); color: var(--ok-text); font-weight: 600; }
+
+  /* diagnosis rows */
+  .dx { display: grid; grid-template-columns: 1fr auto auto; gap: 10px; align-items: center; margin-bottom: 8px; }
+  .dx .main { font-size: 11px; font-weight: 700; color: var(--accent-text); text-transform: uppercase; letter-spacing: .05em; }
+  .x { border: 0; background: transparent; color: var(--muted); width: 30px; height: 30px; border-radius: 50%; }
+  .x:hover { background: var(--panel-3); color: var(--danger); }
+  .add { border: 1px dashed var(--line); background: transparent; color: var(--muted); border-radius: 10px; padding: 8px 12px; }
+  .add:hover { color: var(--text); border-color: var(--muted); }
+  .group-title { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 14px 0 2px; font-weight: 700; }
+
+  .list-item { display: flex; gap: 8px; margin-bottom: 8px; }
+  .list-item input { flex: 1; }
+
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(120px); transition: transform .3s;
+    background: var(--panel); border: 1px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.3); border-radius: 14px; padding: 12px 16px; max-width: 520px;
+  }
+  .toast.show { transform: translateX(-50%) translateY(0); }
+  .toast code { background: var(--panel-2); padding: 1px 5px; border-radius: 5px; }
+  .toast ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+  svg.i { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ---------- narrower screens: notes become a drawer, tabs a strip ---------- */
+  .top-right button { white-space: nowrap; }
+  @media (max-width: 1200px) {
+    .wrap { grid-template-columns: 1fr var(--nw, 290px); }
+    .wrap.notes-left { grid-template-columns: var(--nw, 290px) 1fr; }
+    .tab .done { display: none; }
+  }
+  @media (max-width: 760px) {
+    body { grid-template-rows: auto 1fr; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding: 10px 14px; }
+    .crumb, .page-title, .saved { display: none; }
+    .top-right { gap: 6px; }
+    .top-right .switch { display: none; }
+    .top-right .ghost, .top-right .primary { padding: 7px 12px; }
+    .wrap, .wrap.no-notes { grid-template-columns: 1fr; grid-template-rows: auto 1fr; }
+    .progress .bar { width: 60px; }
+    .tab { padding: 8px 12px; }
+    .pane { padding: 20px 18px 24px; }
+    .grid2 { grid-template-columns: 1fr; }
+    .dx { grid-template-columns: 1fr auto; }
+    .dx select { grid-column: 1 / -1; }
+    .row { flex-wrap: wrap; }
+    .rrow { grid-template-columns: 1fr; }
+    .notes { position: fixed; z-index: 20; left: 14px; right: 14px; bottom: 14px; height: 70vh; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand"><a href="index.html" title="Home"><div class="logo"></div><b>trainr</b></a><span class="crumb">/</span><h1 class="page-title">Assessment note</h1></div>
+  <div class="top-right">
+    <span class="saved" id="saved">Saved</span>
+    <div class="clock" id="noteClock" title="Time left for the note" hidden><span class="dot"></span><time id="noteLeft">15:00</time></div>
+    <div class="switch">
+      <input id="themeSwitch" type="checkbox" aria-label="Light mode">
+      <label for="themeSwitch"><span class="l">light</span><span class="d">dark</span></label>
+    </div>
+    <button class="ghost on" id="notesBtn" title="Show your interview notes">Notes</button>
+    <button class="ghost" id="exampleBtn" title="Fill in example answers for this case">Fill example</button>
+    <button class="primary" id="submitTop">Submit</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <nav class="card tabs" id="tabs"></nav>
+  <section class="card content">
+    <div id="panes" style="display:contents"></div>
+    <div class="footer">
+      <div class="progress">Completed <span id="pct"></span><div class="bar"><i id="barFill"></i></div></div>
+      <div class="steps"><button class="ghost" id="prev">← Back</button><button class="primary" id="next">Next →</button></div>
+    </div>
+  </section>
+  <aside class="card notes">
+    <div class="head"><h2>Interview notes</h2><div class="acts">
+      <button class="x swap" id="notesSwap" title="Move notes to the other side"><svg viewBox="0 0 24 24"><path d="M7 7h13M16 3l4 4-4 4M17 17H4M8 13l-4 4 4 4"/></svg></button>
+      <button class="x" id="notesClose" title="Hide notes">✕</button></div></div>
+    <div class="paper"><div id="notes"></div></div>
+  </aside>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script src="vippy-state.js"></script>
+<script src="session.js"></script>
+<script src="form_example.js"></script>
+<script src="form_example_review.js"></script>
+<script src="visit.js"></script>
+<script>
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const ID = trainr.id;
+const EXAMPLE_MODE = !ID;   // no session: UI only, the note stays in this browser
+const V = trainrVisit, REVIEW = V.key === "review";   // first assessment, or the two-week review
+document.querySelector(".page-title").textContent = V.noteTitle;
+document.title = document.title.replace("Assessment note", V.noteTitle);
+
+/* placeholders, from web/src/components/note-form.tsx; fields whose label already says it have none */
+const HINT = {
+  hpc: "Onset, duration and course; triggers; effect on work, sleep and daily life",
+  past_psychiatric: "Previous episodes, diagnoses, treatment, admissions",
+  past_medical: "Physical illness, operations",
+  medication_allergies: "Current medication and doses; allergies",
+  family: "Mental illness or suicide in the family",
+  personal: "Upbringing, education, work, relationships",
+  social: "Home, who they live with, support, money, a typical day",
+  substance_use: "Alcohol in units a week, drugs, smoking",
+  forensic: "Police contact, charges, convictions",
+  premorbid: "What they were like before this began",
+  mse_appearance: "Self-care, clothing, eye contact, movement, rapport",
+  mse_speech: "Rate, volume, tone, amount",
+  mse_mood_affect: "Mood in their words; affect as you saw it",
+  mse_thought: "Form; content, including preoccupations and thoughts of self-harm",
+  mse_perception: "Hallucinations, illusions",
+  mse_cognition: "Orientation, attention and memory, as observed",
+  mse_insight: "What they make of it; willingness to accept help",
+  diagnosis: "Name and ICD-10 code, the same code as in the checklist",
+  thoughts: "What, how often, when",
+  plan_intent_means: "Any plan or intent, preparations, access to means",
+  past_attempts: "When, how, what happened after",
+  to_others: "Thoughts or acts of harming anyone",
+  from_others: "Exploitation, abuse, being at risk from others",
+  self_neglect: "Eating, hygiene, managing at home",
+  protective_factors: "People, reasons and plans that keep them safe",
+};
+// the review asks what changed, not the whole history again
+if (REVIEW) Object.assign(HINT, {
+  presenting_complaint: "What he says when you ask how he has been",
+  hpc: "Mood, sleep, interest and concentration against last time; anything that happened since",
+  medication_allergies: "Dose and time, missed doses, side effects, what he thinks of it, wanting to stop",
+  past_psychiatric: "The nurse's call at one week, Talking Therapies and the wait",
+  social: "Job search, money, who supports him",
+  substance_use: "Units a week now against last time; drugs",
+  thoughts: "How often and how strong now, any worse night, against last time",
+  protective_factors: "Who and what keeps him safe; did he use the safety plan, and how",
+  formulation: "Why things are the same, better or worse: life events, alcohol, the early weeks of an antidepressant",
+  diagnosis: "Name and ICD-10 code; whether it still stands and when you will judge the response",
+  differentials: "High mood since starting the antidepressant, alcohol, a physical cause",
+  plan: "Continue or change the drug, adherence, side effects, safety plan, next contact, alcohol, the therapy wait",
+});
+const SHORT = new Set(["past_medical", "medication_allergies", "forensic", "diagnosis", "mse_perception"]);
+// History is long, so it is split into blocks; a field the template adds later still shows, at the end
+const HISTORY_GROUPS = REVIEW ? [
+  ["How he is now", ["presenting_complaint", "hpc"]],
+  ["The medication", ["medication_allergies"]],
+  ["Since last time", ["past_psychiatric", "social", "substance_use"]],
+] : [
+  ["The problem now", ["presenting_complaint", "hpc"]],
+  ["Background", ["past_psychiatric", "past_medical", "medication_allergies", "family"]],
+  ["Personal and social", ["personal", "social", "substance_use", "forensic", "premorbid"]],
+];
+
+/* ---------------- state: the server's Note (api.py Note, GET /api/note-template) ---------------- */
+const KEY = `trainr-note-${ID || V.example}`;
+const blank = () => ({ scratchpad: "", sections: {}, risk: {}, icd10: { duration_2_weeks: false, symptoms: {}, code: "" } });
+const merge = (n) => { const b = blank(); n = n || {}; return { ...b, ...n, icd10: { ...b.icd10, ...(n.icd10 || {}) } }; };
+let T = null;          // the template
+let SESSION = null;    // GET /api/sessions/<id>
+let S = merge(JSON.parse(localStorage.getItem(KEY) || "null"));
+const mark = (v) => v === true || v === "present" ? "present" : v === "absent" ? "absent" : "";
+const filled = (v) => !!String(v ?? "").trim();
+
+let saveT, saving = Promise.resolve(true);
+function save() {
+  $("#saved").textContent = "Saving…"; clearTimeout(saveT);
+  saveT = setTimeout(flush, 600);
+  updateProgress();
+}
+function flush() {
+  clearTimeout(saveT);
+  S.scratchpad = notesText();
+  localStorage.setItem(KEY, JSON.stringify(S));
+  if (EXAMPLE_MODE) { $("#saved").textContent = "Saved"; return Promise.resolve(true); }
+  saving = trainr.putNote(S).then(() => { $("#saved").textContent = "Saved"; return true; },
+    (err) => { $("#saved").textContent = err.status ? "Not saved" : "Not saved: no connection"; return false; });
+  return saving;
+}
+
+/* ---------------- small builders ---------------- */
+const fld = (group, key, label, rows) =>
+  `<label class="f" for="f-${key}">${esc(label)}</label><textarea id="f-${key}" data-${group}="${key}" rows="${rows ?? (SHORT.has(key) ? 2 : 3)}" placeholder="${esc(HINT[key] || "")}">${esc(S[group][key] || "")}</textarea>`;
+const seg = (attr, value, opts, cls = "") =>
+  `<div class="seg ${cls}" ${attr}>${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(value ?? "") === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
+const row = (label, sub, control) => `<div class="row"><div class="lbl"><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</div>${control}</div>`;
+const group = (name) => T.sections.find((g) => g.group === name) || { fields: [] };
+const MARKS = [["present", "Present"], ["absent", "Absent"], ["", "Not assessed"]];
+const symptoms = (title, fields) => {
+  const n = fields.filter((f) => mark(S.icd10.symptoms[f.key])).length;
+  return `<div class="block"><h3>${title} <small>${n}/${fields.length} assessed</small></h3>
+    ${fields.map((f) => row(esc(f.label), "", seg(`data-sym="${f.key}"`, mark(S.icd10.symptoms[f.key]), MARKS, "tri"))).join("")}</div>`;
+};
+
+/* ---------------- tabs: history and mental state first, then risk and the ICD-10 checklist, the assessment last ---------------- */
+const TABS = [
+  { id: "history", name: REVIEW ? "Since last time" : "History", render: () => {
+    const fields = group("History").fields, used = new Set(HISTORY_GROUPS.flatMap(([, ks]) => ks));
+    const rest = fields.filter((f) => !used.has(f.key));
+    const by = (ks) => ks.map((k) => fields.find((f) => f.key === k)).filter(Boolean);
+    return `${REVIEW ? `<h1>Since last time</h1><p class="sub">What changed since his first appointment two weeks ago. The rest of his history is in the clinic letter.</p>`
+      : `<h1>History</h1><p class="sub">In the order of a psychiatric assessment.</p>`}
+      ${HISTORY_GROUPS.map(([title, ks], i) => `<div class="block"><h3>${title}</h3>
+        ${i && by(ks).length > 1 ? `<div class="grid2">${by(ks).map((f) => `<div>${fld("sections", f.key, f.label, 3)}</div>`).join("")}</div>`
+            : by(ks).map((f) => fld("sections", f.key, f.label, f.key === "hpc" ? 6 : i ? 4 : 2)).join("")}</div>`).join("")}
+      ${rest.length ? `<div class="block">${rest.map((f) => fld("sections", f.key, f.label)).join("")}</div>` : ""}`;
+  }, filled: () => group("History").fields.map((f) => filled(S.sections[f.key])) },
+
+  { id: "mse", name: "Mental state", render: () => `
+    <h1>Mental state</h1><p class="sub">What you saw and heard in the interview.</p>
+    <div class="grid2">${group("Mental state examination").fields.map((f) => `<div class="block">${fld("sections", f.key, f.label)}</div>`).join("")}</div>`,
+    filled: () => group("Mental state examination").fields.map((f) => filled(S.sections[f.key])) },
+
+  { id: "risk", name: "Risk", render: () => `
+    <h1>Risk</h1><p class="sub">${REVIEW ? "Danger to self and others, now and against last time." : "Danger to self and others."}</p>
+    <div class="block">${T.risk.map((f) => `<div class="rrow"><label class="f" for="f-${f.key}">${esc(f.label)}</label>
+      <textarea id="f-${f.key}" data-risk="${f.key}" rows="2" placeholder="${esc(HINT[f.key] || "")}">${esc(S.risk[f.key] || "")}</textarea></div>`).join("")}</div>
+    <div class="block"><h3>Overall risk</h3><p class="hint">Your rating of the risk now.</p>
+      ${seg(`data-overall`, S.risk.overall || "", T.risk_levels.map((l) => [l, cap(l)]))}</div>`,
+    filled: () => [...T.risk.map((f) => filled(S.risk[f.key])), filled(S.risk.overall)] },
+
+  { id: "icd10", name: "ICD-10 checklist", render: () => `
+    <h1>ICD-10 checklist</h1><p class="sub">Depressive episode criteria: mark each symptom, then give the code they add up to.</p>
+    <div class="block">${row("Symptoms for at least two weeks", "", seg("data-duration", String(!!S.icd10.duration_2_weeks), [["true", "Yes"], ["false", "No"]]))}</div>
+    ${symptoms("Core symptoms", T.icd10.core)}
+    ${symptoms("Other symptoms", T.icd10.other)}
+    <div class="block"><label class="f" for="f-code">ICD-10 code</label>
+      <input type="text" id="f-code" data-code placeholder="e.g. F32.0" value="${esc(S.icd10.code || "")}" style="max-width:220px"></div>`,
+    filled: () => [...[...T.icd10.core, ...T.icd10.other].map((f) => !!mark(S.icd10.symptoms[f.key])), filled(S.icd10.code)] },
+
+  { id: "assess", name: "Assessment", render: () => {
+    const f = group("Assessment").fields;
+    return `<h1>Assessment</h1><p class="sub">${REVIEW ? "What explains the change, whether the diagnosis still stands, and the plan from here." : "Formulation, diagnosis, what else it could be, and the plan."}</p>
+      ${f.map((x) => `<div class="block">${fld("sections", x.key, x.label, x.key === "diagnosis" ? 2 : 5)}</div>`).join("")}`;
+  }, filled: () => group("Assessment").fields.map((f) => filled(S.sections[f.key])) },
+];
+
+let current = 0;
+function renderTabs() {
+  $("#tabs").innerHTML = TABS.map((t, i) => {
+    const f = t.filled(), k = f.filter(Boolean).length;
+    return `<button class="tab ${i === current ? "active" : ""}" data-tab="${i}"><span class="n">${i + 1}</span>
+      <span class="t">${t.name}</span><span class="done ${k === f.length ? "full" : k ? "part" : ""}"></span></button>`;
+  }).join("");
+  updateProgress();
+}
+function updateProgress() {
+  if (!T) return;
+  const all = TABS.flatMap((t) => t.filled());
+  const pct = Math.round(100 * all.filter(Boolean).length / all.length);
+  $("#pct").textContent = `${pct}%`; $("#barFill").style.width = `${pct}%`;
+  document.querySelectorAll(".tab").forEach((el, i) => {
+    const f = TABS[i].filled(), k = f.filter(Boolean).length;
+    el.querySelector(".done").className = `done ${k === f.length ? "full" : k ? "part" : ""}`;
+  });
+}
+function renderPane() {
+  const y = $(".pane")?.scrollTop || 0;
+  $("#panes").innerHTML = `<div class="pane active" id="pane">${TABS[current].render()}</div>`;
+  $(".pane").scrollTop = y;
+  $("#prev").hidden = !current;
+  $("#next").textContent = current === TABS.length - 1 ? "Submit" : "Next →";
+}
+function go(i) { current = i; history.replaceState(null, "", `${location.search}#${TABS[i].id}`); renderTabs(); renderPane(); $(".pane").scrollTop = 0; }
+
+/* ---------------- events (delegated) ---------------- */
+document.addEventListener("input", (e) => {
+  const el = e.target, d = el.dataset;
+  if (d.sections) S.sections[d.sections] = el.value;
+  else if (d.risk) S.risk[d.risk] = el.value;
+  else if (d.code !== undefined) S.icd10.code = el.value;
+  else return;
+  save();
+});
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  const p = b.parentElement, d = p.dataset;
+  if (b.dataset.tab) return go(+b.dataset.tab);
+  if (d.sym) { b.dataset.v ? S.icd10.symptoms[d.sym] = b.dataset.v : delete S.icd10.symptoms[d.sym]; }
+  else if (d.overall !== undefined) S.risk.overall = b.dataset.v;
+  else if (d.duration !== undefined) S.icd10.duration_2_weeks = b.dataset.v === "true";
+  else return;
+  save(); renderTabs(); renderPane();
+});
+$("#prev").onclick = () => current && go(current - 1);
+$("#next").onclick = () => current < TABS.length - 1 ? go(current + 1) : submit();
+$("#submitTop").onclick = () => submit();
+// example answers: for trying the UI, and in a session only with ?example=1
+$("#exampleBtn").hidden = !EXAMPLE_MODE && new URLSearchParams(location.search).get("example") !== "1";
+$("#exampleBtn").onclick = () => {
+  const empty = JSON.stringify({ ...S, scratchpad: "" }) === JSON.stringify(blank());
+  if (!empty && !confirm("Replace your answers with the example?")) return;
+  S = merge(structuredClone(REVIEW ? window.FORM_EXAMPLE_REVIEW : window.FORM_EXAMPLE));
+  save(); renderTabs(); renderPane();
+};
+
+/* ---------------- submit: the server grades the note; nothing is required, empty parts only warn ---------------- */
+let submitting = false;
+async function submit(forced = false) {
+  if (submitting) return;
+  const empty = TABS.map((t) => [t.name, t.filled().filter((x) => !x).length]).filter(([, n]) => n);
+  if (empty.length && forced !== true) {
+    return toast(`<b>Some parts are empty</b><ul>${empty.map(([n, k]) => `<li>${n}: ${k} empty</li>`).join("")}</ul>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="ghost" onclick="hideToast()">Keep writing</button>
+      <button class="primary" onclick="submit(true)">Submit anyway</button></div>`, 0);
+  }
+  submitting = true; hideToast();
+  $("#submitTop").disabled = true; $("#saved").textContent = "Submitting…";
+  if (EXAMPLE_MODE) { flush(); localStorage.setItem(`trainr-submitted-${V.example}`, "1"); return (location.href = "review.html"); }
+  try {
+    if (!(await flush())) throw new Error("Your note could not be saved. Check your connection and try again.");
+    await trainr.submit();
+    location.href = trainr.link("review.html");
+  } catch (err) {
+    submitting = false; $("#submitTop").disabled = false; $("#saved").textContent = "Not submitted";
+    toast(`<b>Could not submit</b><div class="hint" style="margin:4px 0 0">${esc(err.message)}</div>`);
+  }
+}
+function toast(html, ms = 5000) {
+  const t = $("#toast"); t.innerHTML = html; t.classList.add("show");
+  clearTimeout(t._h); if (ms) t._h = setTimeout(() => t.classList.remove("show"), ms);
+}
+function hideToast() { $("#toast").classList.remove("show"); }
+
+/* ---------------- note countdown: from the end of the interview, submits the note at 0:00 ---------------- */
+function noteCountdown(end) {
+  if (!end) return;
+  const clock = $("#noteClock"); clock.hidden = false;
+  let warned = false;
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    $("#noteLeft").textContent = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+    if (left <= 120 && !warned) { warned = true; clock.classList.add("warn"); toast("<b>2 minutes left.</b> The note submits itself at 0:00."); }
+    if (left === 0) { clearInterval(timer); localStorage.removeItem(`trainr-note-deadline-${V.case}`); submit(true); }
+  };
+  const timer = setInterval(tick, 250); tick();
+}
+
+/* ---------------- theme (shared with call.html) ---------------- */
+const sw = $("#themeSwitch");
+const applyTheme = (light) => { document.documentElement.classList.toggle("light", light); localStorage.setItem("trainr-theme", light ? "light" : "dark"); };
+sw.checked = localStorage.getItem("trainr-theme") === "light"; applyTheme(sw.checked);
+sw.onchange = () => applyTheme(sw.checked);
+
+/* ---------------- interview notes (written in call.html) ---------------- */
+const notesEl = $("#notes");
+function loadNotes() {
+  const html = localStorage.getItem(`trainr-notes-${V.case}`) || "";
+  const tmp = document.createElement("div"); tmp.innerHTML = html;
+  // the call notes are contenteditable: text before the first <div> is a bare line, wrap it too
+  const lines = []; let loose = document.createElement("div");
+  [...tmp.childNodes].forEach((n) => {
+    if (n.nodeName === "DIV") { if (loose.textContent.trim()) lines.push(loose); loose = document.createElement("div"); lines.push(n); }
+    else loose.appendChild(n);
+  });
+  if (loose.textContent.trim()) lines.push(loose);
+  notesEl.replaceChildren(...lines.filter((l) => l.textContent.trim()));
+}
+loadNotes();
+// the scratchpad the server keeps with the note: the call's notes as plain lines
+function notesText() {
+  return [...notesEl.children].map((l) => l.textContent.replace(/\u00a0/g, " ").trim()).filter(Boolean).join("\n");
+}
+addEventListener("storage", (e) => e.key === `trainr-notes-${V.case}` && loadNotes());
+let lastField = null;
+document.addEventListener("focusin", (e) => { if (e.target.matches("textarea, input[type=text]")) lastField = e.target; });
+notesEl.addEventListener("click", (e) => {
+  const line = e.target.closest("#notes > div"); if (!line || line.classList.contains("empty")) return;
+  if (!lastField || !document.contains(lastField)) return toast("Click into a text field first, then on a note line.");
+  const text = line.textContent.replace(/^\[\d+:\d{2}(:\d{2})?\]\s*/, "").replace(/\u00a0/g, " ").trim();
+  const v = lastField.value, a = lastField.selectionStart ?? v.length, b = lastField.selectionEnd ?? v.length;
+  const pre = v.slice(0, a), glue = pre && !/\s$/.test(pre) ? (lastField.tagName === "TEXTAREA" ? "\n" : " ") : "";
+  lastField.value = pre + glue + text + v.slice(b);
+  lastField.focus(); lastField.selectionStart = lastField.selectionEnd = (pre + glue + text).length;
+  lastField.dispatchEvent(new Event("input", { bubbles: true }));
+});
+const showNotes = (on) => {
+  document.querySelector(".wrap").classList.toggle("no-notes", !on);
+  $("#notesBtn").classList.toggle("on", on);
+};
+// open whenever you arrive; only on phones it is a sheet over the form, so it starts closed there
+showNotes(!matchMedia("(max-width: 760px)").matches);
+/* which side the notes sit on: ⇄ button in the panel, or press and hold "Notes" */
+const setSide = (left) => {
+  document.querySelector(".wrap").classList.toggle("notes-left", left);
+  localStorage.setItem("trainr-notes-side", left ? "left" : "right");
+};
+setSide(localStorage.getItem("trainr-notes-side") === "left");
+const swapSide = () => { setSide(!document.querySelector(".wrap").classList.contains("notes-left")); showNotes(true); };
+$("#notesSwap").onclick = swapSide;
+let holdT = 0, held = false;
+$("#notesBtn").addEventListener("pointerdown", () => { held = false; holdT = setTimeout(() => { held = true; swapSide(); }, 550); });
+["pointerup", "pointerleave", "pointercancel"].forEach((ev) => $("#notesBtn").addEventListener(ev, () => clearTimeout(holdT)));
+$("#notesBtn").title = "Show your interview notes · hold to move them to the other side";
+$("#notesBtn").onclick = () => { if (held) { held = false; return; } showNotes(document.querySelector(".wrap").classList.contains("no-notes")); };
+$("#notesClose").onclick = () => showNotes(false);
+
+/* ---------------- start: template and session, then the form ---------------- */
+const parseUtc = (t) => Date.parse(/Z|[+-]\d\d:?\d\d$/.test(t) ? t : `${t}Z`);
+const LATER = ["submitted", "grading", "done", "failed"];
+(async function start() {
+  try {
+    T = await V.template();
+    if (EXAMPLE_MODE) {
+      if (!localStorage.getItem(`trainr-submitted-${V.example}`)) noteCountdown(+localStorage.getItem(`trainr-note-deadline-${V.case}`) || 0);
+    } else {
+      SESSION = await trainr.session();
+      if (LATER.includes(SESSION.status)) return location.replace(trainr.link("review.html"));
+      if (Object.keys(SESSION.note || {}).length) S = merge(SESSION.note);   // the server's copy is the one graded
+      if (SESSION.interview_ended_at) noteCountdown(parseUtc(SESSION.interview_ended_at) + SESSION.case.door_note.note_minutes * 60_000);
+      if (SESSION.status === "created") toast("<b>The interview has not started.</b> You can write, but you can submit only after the interview.", 0);
+    }
+  } catch (err) {
+    return vippyState.show({ mood: "oops", title: "Could not load your note",
+      text: err.status === 404 ? "This session link is not valid." : "The trainr server did not answer. Check your connection and try again.",
+      actions: [{ label: "Try again", kind: "primary", onClick: () => location.reload() }, { label: "Home", onClick: () => (location.href = "index.html") }] });
+  }
+  go(Math.max(0, TABS.findIndex((t) => `#${t.id}` === location.hash)));
+})();
+addEventListener("pagehide", () => { if (saveT) flush(); });
+</script>
+</body>
+</html>

@@ -1,0 +1,968 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trainr · Interview room</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* Dark after Spline / Discord call (Mobbin "Trainer"); light after the Uiverse day/night switch */
+  :root {
+    --bg: #0f0f11;
+    --panel: #18181b;
+    --panel-2: #222227;
+    --line: #2b2b31;
+    --text: #ececf1;
+    --muted: #8b8b96;
+    --accent: #5b63f0; --accent-ink: #fff; --accent-text: #8f9bff;
+    --danger: #d0383d;
+    --ok: #3dd68c;
+    --tile: linear-gradient(160deg, #2b2f4a 0%, #1b1d2b 100%);
+    --card-shadow: none;
+    --radius: 18px;
+    /* post-it + highlighter: violet in dark, yellow in light */
+    --note: #fff6cf; --note-ink: #3a3112;
+    --mark: rgba(150, 130, 255, .45);
+    --paper: #232329; --paper-line: #2f2f37; --paper-ink: #e6e6ee; --paper-margin: rgba(150, 130, 255, .35);
+  }
+  :root.light {
+    --bg: #e8e8e8;
+    --panel: #f6f6f6;
+    --panel-2: #ececec;
+    --line: #dcdcdc;
+    --text: #26242e;
+    --muted: #7a7882;
+    --tile: linear-gradient(160deg, #d9dcf5 0%, #c3c9ec 100%);
+    --accent: #f5c518; --accent-ink: #3a3112; --accent-text: #a77b00;
+    --card-shadow: 0 4px 35px rgba(0, 0, 0, .08);
+    --note: #fff6cf; --note-ink: #3a3112;
+    --mark: #ffe58a;
+    --paper: #ffffff; --paper-line: #eceaf6; --paper-ink: #26242e; --paper-margin: rgba(229, 180, 40, .55);
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body {
+    font: 14px/1.45 "Hanken Grotesk", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: var(--bg); color: var(--text);
+    display: grid; grid-template-rows: auto 1fr; overflow: hidden;
+    transition: background .4s ease, color .4s ease;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  /* ---------- top bar ---------- */
+  .topbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 20px; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo { width: 34px; height: 34px; flex: none; background: url("vippy-logo.svg") center / contain no-repeat; }
+  .brand b { font-weight: 600; }
+  .brand span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-right { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
+
+  /* elapsed-time pill */
+  .clock {
+    display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 999px; box-shadow: var(--card-shadow);
+  }
+  .clock .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); }
+  .clock time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 15px; min-width: 46px; }
+  .clock.paused .dot { background: var(--muted); animation: none; }
+  .clock.paused time { color: var(--muted); }
+  .clock.warn .dot { background: #f5a524; }
+  .clock.warn time { color: #f5a524; }
+  body > header.topbar .clock.warn { border-color: #f5a524; }
+  .toast { position: fixed; left: 50%; top: 84px; z-index: 60; transform: translate(-50%, -10px); padding: 10px 16px; border-radius: 12px;
+    background: var(--panel); border: 1px solid #f5a524; color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,.3);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+  /* light / dark switch (from Uiverse 3bdel3ziz-T, scaled down) */
+  .switch { position: relative; }
+  .switch input { appearance: none; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 2; }
+  .switch label {
+    display: flex; gap: 18px; padding: 7px 16px; border-radius: 50px; position: relative;
+    background: rgba(127, 127, 127, .16); font-size: 12px; font-weight: 700; isolation: isolate;
+  }
+  .switch label::before {
+    content: ""; position: absolute; inset: 0; width: 50%; border-radius: inherit; z-index: -1;
+    background: #fff; box-shadow: 0 2px 15px rgba(0, 0, 0, .15);
+    transition: transform .3s cubic-bezier(.25, .46, .45, .94);
+  }
+  .switch input:not(:checked) + label::before { transform: translateX(100%); background: #3a3842; }
+  .switch label span { color: var(--muted); transition: color .3s; }
+  .switch input:checked + label .l,
+  .switch input:not(:checked) + label .d { color: var(--text); }
+  :root.light .switch input:checked + label .l { color: #26242e; }
+
+  /* ---------- layout: three rounded cards ---------- */
+  .room {
+    display: grid; grid-template-columns: var(--left, 250px) 1fr 340px; gap: 14px;
+    padding: 0 14px 14px; min-height: 0; transition: grid-template-columns .3s ease, gap .3s ease;
+  }
+  .room.collapsed { --left: 0px; gap: 0 14px; }
+  .room.collapsed .patient { opacity: 0; pointer-events: none; }
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--card-shadow); min-height: 0; overflow: hidden;
+    transition: background .4s ease, border-color .4s ease;
+  }
+  .side-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 16px 10px; gap: 8px; }
+  .side-head h2 { margin: 0; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+
+  /* ---------- left: patient post-it ---------- */
+  .patient { padding: 14px 6px 0 4px; overflow: hidden; transition: opacity .2s; min-width: 0; }
+  .postit {
+    background: var(--note); color: var(--note-ink); position: relative;
+    border-radius: 6px 6px 6px 18px; box-shadow: 0 6px 14px rgba(0,0,0,.2);
+    transform: rotate(-1deg); transition: transform .15s ease;
+  }
+  .postit::before {
+    content: ""; position: absolute; top: -8px; left: 50%; width: 54px; height: 16px;
+    transform: translateX(-50%) rotate(-3deg); background: rgba(255,255,255,.5); border-radius: 3px;
+  }
+  .postit:hover { transform: rotate(0deg); }
+  .postit .fold {
+    position: absolute; top: 8px; right: 8px; width: 24px; height: 24px; border-radius: 50%; border: 0;
+    background: rgba(255,255,255,.35); color: var(--note-ink); display: grid; place-items: center;
+  }
+  .postit .fold:hover { background: rgba(255,255,255,.6); }
+  .unfold {
+    position: absolute; left: 0; top: 50%; transform: translate(-100%, -50%); z-index: 3;
+    border: 0; background: var(--note); color: var(--note-ink); border-radius: 0 10px 10px 0;
+    padding: 12px 6px; writing-mode: vertical-rl; font-size: 12px; font-weight: 600;
+    box-shadow: 0 4px 12px rgba(0,0,0,.25); transition: transform .3s ease;
+  }
+  .room.collapsed .unfold { transform: translate(0, -50%); }
+  .postit h3 { margin: 0; padding: 14px 40px 8px 14px; font-size: 14px; font-weight: 700; }
+  .postit dl { margin: 0; padding: 0 14px 14px; font-size: 13px; display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; }
+  .postit dt { opacity: .65; }
+  .postit h4 { margin: 0; padding: 10px 14px 4px; border-top: 1px dashed color-mix(in srgb, var(--note-ink) 25%, transparent);
+    font-size: 13px; font-weight: 700; }
+  .postit p, .postit ul { margin: 0; padding: 0 14px 12px; font-size: 13px; }
+  .postit ul { padding-left: 30px; }
+  .patient { overflow-y: auto; }
+  .postit dd { margin: 0; font-weight: 500; }
+
+  /* ---------- center: call ---------- */
+  .call { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; }
+  .tile {
+    flex: 1; position: relative; border-radius: var(--radius); overflow: hidden; min-height: 0;
+    background: var(--tile); display: grid; place-items: center;
+    border: 1px solid var(--line);
+    box-shadow: 0 12px 36px rgba(0,0,0,.28);
+  }
+  .avatar {
+    width: min(34vh, 240px); aspect-ratio: 1; border-radius: 50%; overflow: hidden;
+    background: radial-gradient(circle at 35% 30%, #f2c9a5, #c98e66 70%);
+  }
+  .avatar svg { width: 100%; height: 100%; display: block; }
+  .tile.speaking .avatar { animation: talk 1.4s ease-out infinite; }
+  @keyframes talk {
+    0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); }
+    100% { box-shadow: 0 0 0 22px transparent; }
+  }
+  /* live call: the photo figure fills the tile, your camera in the corner */
+  .tile .figure { position: absolute; inset: 0; }
+  .tile.live-figure .avatar { display: none; }
+  .tile.live-figure.speaking { box-shadow: 0 0 0 3px var(--ok), 0 12px 36px rgba(0,0,0,.28); }
+  .tile .self { position: absolute; top: 14px; right: 14px; width: min(22%, 200px); border-radius: 12px; transform: scaleX(-1);
+    border: 2px solid rgba(255,255,255,.75); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
+  .tile .name-tag { position: absolute; top: 14px; left: 14px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
+  .glass { background: rgba(0,0,0,.5); color: #fff; backdrop-filter: blur(6px); border-radius: 10px; }
+
+  /* magnification dock (macOS style): items grow with mouse distance, spring physics, tooltips */
+  .dock-wrap { display: flex; justify-content: center; padding-top: 8px; }
+  .dock {
+    display: flex; align-items: flex-end; gap: 12px; height: 68px; padding: 9px 16px; border-radius: 24px;
+    border: 1px solid var(--line); background: color-mix(in srgb, var(--panel) 60%, transparent);
+    backdrop-filter: blur(12px); box-shadow: 0 10px 30px rgba(0,0,0,.25);
+  }
+  .dock-item {
+    width: 50px; height: 50px; flex: none; position: relative; border-radius: 50%;
+    border: 1px solid var(--line); background: var(--panel); color: var(--text);
+    display: grid; place-items: center; box-shadow: 0 4px 12px rgba(0,0,0,.18); padding: 0;
+  }
+  .dock-item svg.i { width: 40%; height: 40%; }
+  .dock-item.off, .dock-item.hang { background: var(--danger); color: #fff; border-color: transparent; }
+  .dock-item.on { background: color-mix(in srgb, var(--accent) 22%, var(--panel)); border-color: var(--accent); }
+  .dock-item .tip {
+    position: absolute; bottom: calc(100% + 6px); left: 50%; transform: translate(-50%, 4px); white-space: nowrap;
+    padding: 3px 8px; border-radius: 6px; font-size: 12px; background: var(--panel); border: 1px solid var(--line);
+    color: var(--text); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s;
+  }
+  .dock-item:hover .tip, .dock-item:focus-visible .tip { opacity: 1; transform: translate(-50%, -4px); }
+
+  /* captions: the patient's words over the bottom of the tile, off by default as in a real interview */
+  .caption { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); max-width: min(80%, 640px); margin: 0;
+    padding: 6px 14px; font-size: 17px; line-height: 1.4; text-align: center; }
+  .caption.empty { font-size: 13px; color: rgba(255,255,255,.7); }
+  .level-pill { padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; letter-spacing: .02em;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); color: #fff; }
+  .visit-pill { background: #fff; color: #2e2a7a; border-color: #fff; }
+  /* the two-week review: the student's own note from visit 1, folded under the clinic letter */
+  .slip.letter dd { font-size: 14px; }
+  .slip details.last { margin-top: 12px; border: 1px solid #e4e1d8; border-radius: 6px; background: #f4f2ec; }
+  .slip details.last > summary { cursor: pointer; padding: 9px 12px; font-size: 13px; font-weight: 600; color: #4f4a8f; }
+  .slip details.last dl { padding: 0 12px 6px; grid-template-columns: 110px 1fr; }
+  .slip details.last dd { font-size: 13px; color: #45424d; }
+  .slip details.last .ex { font-weight: 500; color: #8a8794; }
+  .postit .last-note { white-space: pre-line; }
+
+  /* ---------- right: notes (grey paper in dark, white in light) ---------- */
+  .notes { display: flex; flex-direction: column; }
+  .notes .paper { margin-top: 2px; }
+  .paper {
+    flex: 1; margin: 0 14px 14px; border-radius: 14px; background: var(--paper); color: var(--paper-ink);
+    box-shadow: 0 2px 12px rgba(0,0,0,.12); transition: background .4s ease; position: relative; overflow: auto; min-height: 0;
+  }
+  .paper::before {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 1px; background: var(--paper-margin);
+  }
+  #notes {
+    min-height: 100%; outline: none; padding: 4px 14px 14px 40px;
+    font: 14px/26px "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif; white-space: pre-wrap; word-wrap: break-word;
+    background-image: linear-gradient(to bottom, transparent 25px, var(--paper-line) 25px); background-size: 100% 26px;
+  }
+  #notes:empty::before { content: attr(data-placeholder); color: var(--muted); }
+  #notes mark { background: var(--mark); color: inherit; border-radius: 3px; padding: 1px 2px; }
+  #notes .stamp { color: var(--accent-text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .saved { font-size: 11px; color: var(--muted); }
+
+  /* referral slip before the call */
+  .intro {
+    position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; align-content: center; gap: 22px; padding: 20px;
+    background: color-mix(in srgb, var(--bg) 72%, transparent); backdrop-filter: blur(8px);
+    transition: opacity .35s ease, visibility .35s;
+  }
+  .intro.gone { opacity: 0; visibility: hidden; }
+  .intro.gone .slip { transform: translateY(-14px) scale(.97); }
+  .slip {
+    width: min(520px, 100%); background: #fbfaf7; color: #26242e; border-radius: 6px; padding: 22px 26px 18px;
+    box-shadow: 0 1px 0 rgba(0,0,0,.04), 0 22px 50px rgba(0,0,0,.35);
+    transition: transform .35s cubic-bezier(.2,.8,.2,1); animation: slip-in .45s cubic-bezier(.2,.8,.2,1);
+  }
+  @keyframes slip-in { from { opacity: 0; transform: translateY(18px); } }
+  .slip header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-bottom: 12px; border-bottom: 2px solid #26242e; }
+  .slip .kind { font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+  .slip dl { margin: 0; display: grid; grid-template-columns: 120px 1fr; }
+  .slip dt, .slip dd { margin: 0; padding: 9px 0; border-bottom: 1px dashed #d7d4cc; }
+  .slip dt { font-size: 12px; color: #5d5a66; text-transform: uppercase; letter-spacing: .05em; padding-top: 11px; }
+  .slip dd { font-size: 15px; }
+  .go { text-align: center; display: grid; gap: 12px; justify-items: center; }
+  .go p { margin: 0; color: var(--muted); font-size: 14px; }
+  .start-call { display: inline-flex; align-items: center; gap: 10px; border: 0; border-radius: 999px; padding: 13px 24px; font-size: 16px; font-weight: 600;
+    background: linear-gradient(120deg, #3730a3 0%, #4f46e5 55%, #6d28d9 100%); color: #fff; box-shadow: 0 8px 22px rgba(0,0,0,.25); transition: transform .3s ease-in-out; }
+  .start-call:hover { transform: scale(1.05); }
+  @media (max-width: 520px) { .slip dl { grid-template-columns: 1fr; } .slip dt { border-bottom: 0; padding-bottom: 0; } }
+
+  /* camera and microphone check beside the referral */
+  .intro { overflow-y: auto; align-content: safe center; }   /* a long clinic letter scrolls instead of losing its top */
+  .prep { display: grid; grid-template-columns: minmax(0, 520px) minmax(0, 380px); gap: 22px; align-items: start; }
+  .check {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px;
+    box-shadow: 0 22px 50px rgba(0,0,0,.35); animation: slip-in .45s .08s cubic-bezier(.2,.8,.2,1) both;
+  }
+  .check h2 { margin: 0 0 12px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+  .cam { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: var(--panel-2); }
+  .cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+  .cam .oval {
+    position: absolute; left: 50%; top: 46%; width: 42%; height: 66%; transform: translate(-50%, -50%);
+    border: 2px dashed color-mix(in srgb, var(--accent) 80%, #fff); border-radius: 50%;
+    box-shadow: 0 0 0 999px rgba(0,0,0,.28);
+  }
+  .cam-tip { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
+    background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(6px); }
+  .meter { display: flex; gap: 3px; height: 6px; margin: 12px 0 6px; }
+  .meter span { flex: 1; border-radius: 3px; background: var(--line); transition: background .08s; }
+  .meter span.on { background: var(--accent); }
+  .checks { list-style: none; margin: 0; padding: 0; }
+  .checks li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+  .checks li:first-child { border-top: 0; }
+  .checks li > span:nth-child(2) { flex: 1; min-width: 0; }
+  .checks b { display: block; font-weight: 600; font-size: 13px; }
+  .checks small { display: block; color: var(--muted); font-size: 12px; }
+  .checks .mark { width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1.5px solid var(--muted); display: grid; place-items: center;
+    font-size: 11px; font-weight: 700; line-height: 1; transition: background .2s, border-color .2s; }
+  .checks .ok .mark { background: var(--ok); border-color: var(--ok); color: #04342c; }
+  .checks .ok .mark::after { content: "✓"; }
+  .checks .bad .mark { background: var(--danger); border-color: var(--danger); color: #fff; }
+  .checks .bad .mark::after { content: "✕"; }
+  .checks .warn .mark { background: #f5a524; border-color: #f5a524; color: #412402; }
+  .checks .warn .mark::after { content: "!"; }
+  .checks .bad small { color: var(--danger); }
+  .seg { display: inline-flex; padding: 2px; border-radius: 999px; background: var(--panel-2); border: 1px solid var(--line); flex: none; }
+  .seg button { border: 0; background: none; padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .seg button.on { background: var(--accent); color: var(--accent-ink); }
+  .go small { color: var(--muted); font-size: 12px; min-height: 1em; }
+  @media (max-width: 900px) { .prep { grid-template-columns: minmax(0, 520px); } }
+
+  /* gaze calibration: Vippy moves to each spot, a ring fills in 4 s */
+  .veil { position: fixed; inset: 0; z-index: 45; background: color-mix(in srgb, var(--bg) 40%, transparent);
+    opacity: 0; visibility: hidden; transition: opacity .35s, visibility .35s; }
+  .guide { position: fixed; z-index: 50; left: 50%; top: 50%; width: 76px; height: 76px; transform: translate(-50%, -50%) scale(.6);
+    opacity: 0; visibility: hidden; pointer-events: none;
+    transition: left .6s cubic-bezier(.2,.8,.2,1), top .6s cubic-bezier(.2,.8,.2,1), opacity .3s, transform .3s, visibility .3s; }
+  body.calibrating .veil, body.calibrating .guide { opacity: 1; visibility: visible; }
+  body.calibrating .guide { transform: translate(-50%, -50%) scale(1); }
+  .buddy { position: relative; width: 76px; height: 76px; }
+  .buddy .ring { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .buddy .ring circle { fill: none; stroke: color-mix(in srgb, var(--accent) 25%, transparent); stroke-width: 6; }
+  .buddy .ring .fill { stroke: var(--accent); stroke-linecap: round; stroke-dasharray: 289.03; stroke-dashoffset: 289.03; }
+  .buddy .ring .fill.run { animation: ring var(--hold, 4s) linear forwards; }
+  @keyframes ring { to { stroke-dashoffset: 0; } }
+  .mini-vippy { position: absolute; inset: 9px; width: 58px; height: 58px; }
+  .guide .say {
+    position: absolute; top: calc(100% + 12px); left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center;
+    background: #fff; color: #26242e; border-radius: 14px; padding: 8px 14px; box-shadow: 0 10px 30px rgba(0,0,0,.3);
+  }
+  .guide .say::before { content: ""; position: absolute; top: -6px; left: 50%; width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg); background: inherit; }
+  .guide .say b { display: block; font-size: 14px; }
+  .guide .say small { display: block; font-size: 12px; color: #6f6d78; }
+  .guide .say.swap { animation: fade .25s ease-out; }
+  @keyframes fade { from { opacity: 0; transform: translate(-50%, 3px); } }
+  body.calibrating .dock, body.calibrating .postit .fold, body.calibrating .unfold { pointer-events: none; opacity: .4; }
+
+  /* give-up confirmation (two steps) */
+  .confirm { border: 1px solid var(--line); border-radius: var(--radius); background: var(--panel); color: var(--text);
+    padding: 22px 24px 20px; width: min(400px, calc(100% - 32px)); box-shadow: 0 24px 60px rgba(0,0,0,.4); }
+  .confirm::backdrop { background: rgba(0,0,0,.45); backdrop-filter: blur(2px); }
+  .confirm[open] { animation: pop .22s cubic-bezier(.2,.8,.2,1); }
+  @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } }
+  .confirm small { color: var(--muted); font-size: 12px; }
+  .confirm h3 { margin: 4px 0 6px; font-size: 18px; }
+  .confirm p { margin: 0 0 20px; color: var(--muted); }
+  .confirm .actions { display: flex; justify-content: flex-end; gap: 8px; }
+  .btn { border-radius: 999px; padding: 8px 16px; font-weight: 600; border: 1px solid var(--line); background: var(--panel-2); }
+  .btn:hover { border-color: var(--muted); }
+  .btn.danger { background: var(--danger); color: #fff; border-color: transparent; }
+  .btn.danger:hover { filter: brightness(1.08); }
+  svg.i { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  svg.i.s { width: 14px; height: 14px; }
+
+  /* ---------- small screens: stack patient, call and notes ---------- */
+  @media (max-width: 900px) {
+    html, body { height: auto; }
+    body { grid-template-rows: auto auto; overflow: auto; min-height: 100vh; }
+    .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 10px 14px; }
+    .brand span { display: none; }
+    .room, .room.collapsed { grid-template-columns: 1fr; gap: 14px; }
+    .room.collapsed .patient { display: none; }
+    .patient { padding: 10px 4px 0; overflow: visible; }
+    .unfold { display: none; }
+    .call { height: min(72vh, 620px); }
+    .avatar { width: min(26vh, 180px); }
+    .notes { min-height: 460px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <a class="logo" href="index.html" title="Home" style="display:block"></a>
+    <b>trainr</b>
+  </div>
+  <div class="top-right">
+    <span class="level-pill visit-pill" id="visitPill" title="Which appointment, chosen on the home page" hidden></span>
+    <span class="level-pill" id="levelPill" title="Difficulty, chosen on the home page"></span>
+    <div class="clock" id="clock" title="Time left in the interview">
+      <span class="dot"></span>
+      <time id="elapsed">00:00</time>
+    </div>
+    <div class="switch">
+      <input id="themeSwitch" type="checkbox" aria-label="Light mode">
+      <label for="themeSwitch"><span class="l">light</span><span class="d">dark</span></label>
+    </div>
+  </div>
+</header>
+
+<div class="room" id="room">
+  <!-- LEFT: patient -->
+  <aside class="patient" id="postit"></aside>
+
+  <!-- CENTER: video call -->
+  <main class="call">
+    <div class="tile speaking" id="tile">
+      <button class="unfold" id="unfold" title="Show patient">Patient</button>
+      <div class="avatar" aria-label="Patient avatar">
+        <svg viewBox="0 0 100 100">
+          <path d="M20 100c2-22 14-30 30-30s28 8 30 30z" fill="#3d4a63"/>
+          <rect x="42" y="56" width="16" height="16" rx="6" fill="#d9a27c"/>
+          <ellipse cx="50" cy="44" rx="20" ry="23" fill="#e9b892"/>
+          <path d="M30 40c0-16 9-23 20-23s21 7 20 22c-4-7-10-11-20-11s-16 4-20 12z" fill="#4a3426"/>
+          <ellipse cx="43" cy="46" rx="2" ry="2.3" fill="#2b2b2b"/>
+          <ellipse cx="57" cy="46" rx="2" ry="2.3" fill="#2b2b2b"/>
+          <path d="M44 57c3 1.5 9 1.5 12 0" stroke="#a5684a" stroke-width="2" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="figure" id="figure" hidden></div>
+      <span class="name-tag glass" id="nameTag" hidden></span>
+      <video class="self" id="self" autoplay muted playsinline hidden aria-label="Your camera"></video>
+      <p class="caption glass" id="caption" hidden></p>
+    </div>
+
+    <div class="dock-wrap">
+      <div class="dock" id="dock" role="toolbar" aria-label="Call controls">
+        <button class="dock-item" id="giveUpBtn"><span class="tip">Give up</span>
+          <svg class="i" viewBox="0 0 24 24"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></svg></button>
+        <button class="dock-item" id="ccBtn" aria-pressed="false"><span class="tip" id="ccTip">Captions off</span>
+          <svg class="i" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10.5 10.2a2.2 2.2 0 1 0 0 3.6M17 10.2a2.2 2.2 0 1 0 0 3.6"/></svg></button>
+        <button class="dock-item hang" id="hangBtn"><span class="tip">End interview</span>
+          <svg class="i" viewBox="0 0 24 24"><path d="M3 15c5-5 13-5 18 0l-2 3-4-1v-3c-2-.6-4-.6-6 0v3l-4 1z"/></svg></button>
+      </div>
+    </div>
+  </main>
+
+  <!-- RIGHT: notes -->
+  <aside class="card notes">
+    <div class="side-head">
+      <h2>Notes</h2>
+      <span class="saved" id="saved">Saved</span>
+    </div>
+    <div class="paper">
+      <div id="notes" contenteditable="true" spellcheck="false" data-placeholder="Write what you find out…"></div>
+    </div>
+  </aside>
+</div>
+
+<div class="intro" id="intro" role="dialog" aria-modal="true" aria-labelledby="slipTitle">
+  <div class="prep">
+    <article class="slip">
+      <header><span class="kind" id="slipTitle">Referral</span></header>
+      <dl id="slipFields"></dl>
+    </article>
+    <!-- camera and microphone check, after Canva / Mercor / Descript pre-join screens (Mobbin) -->
+    <section class="check" aria-labelledby="checkTitle">
+      <h2 id="checkTitle">Camera and microphone</h2>
+      <div class="cam">
+        <video id="cam" autoplay muted playsinline aria-label="Your camera"></video>
+        <div class="oval" aria-hidden="true"></div>
+        <span class="cam-tip" id="camTip">Starting your camera…</span>
+      </div>
+      <div class="meter" id="meter" aria-hidden="true"></div>
+      <ul class="checks">
+        <li class="wait" id="ckCam"><span class="mark"></span><span><b>Camera</b><small id="ckCamText">Waiting for permission</small></span></li>
+        <li class="wait" id="ckMic"><span class="mark"></span><span><b>Microphone</b><small id="ckMicText">Say a few words</small></span></li>
+        <li class="wait" id="ckPhones"><span class="mark"></span><span><b>Headphones on?</b><small id="ckPhonesText">Keeps the patient's voice out of your microphone</small></span>
+          <div class="seg" role="group" aria-label="Headphones on?"><button type="button" data-v="yes">Yes</button><button type="button" data-v="no">No</button></div></li>
+      </ul>
+    </section>
+  </div>
+  <div class="go">
+    <p id="goText">Read the referral and check your camera. Vippy then shows you three spots to look at, and the interview starts.</p>
+    <button class="start-call" id="startCall" disabled>Start the call
+      <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    <small id="goHint" aria-live="polite">Needs a working camera and microphone.</small>
+  </div>
+</div>
+
+<!-- gaze calibration: Vippy visits the camera, the patient's face and the notes (ADR 0008) -->
+<div class="veil" id="veil" aria-hidden="true"></div>
+<div class="guide" id="guide" role="status" aria-live="polite">
+  <div class="buddy">
+    <svg class="ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="46"/><circle class="fill" id="ringFill" cx="50" cy="50" r="46"/></svg>
+    <svg class="mini-vippy" viewBox="34 26 196 196" aria-hidden="true">
+      <defs><clipPath id="guide-vippy-clip"><path d="M40 110 Q40 40 120 40 Q200 40 200 110 Q200 175 125 178 L100 205 L104 176 Q40 170 40 110 Z"/></clipPath></defs>
+      <path d="M40 110 Q40 40 120 40 Q200 40 200 110 Q200 175 125 178 L100 205 L104 176 Q40 170 40 110 Z" fill="#AFA9EC"/>
+      <g clip-path="url(#guide-vippy-clip)"><path d="M30 142 L100 142 L120 172 L140 142 L210 142 L210 178 L30 178 Z" fill="#FFFFFF"/></g>
+      <ellipse cx="95" cy="105" rx="11" ry="13" fill="#26215C"/><ellipse cx="145" cy="105" rx="11" ry="13" fill="#26215C"/>
+      <circle cx="99" cy="100" r="4" fill="#fff"/><circle cx="149" cy="100" r="4" fill="#fff"/>
+      <ellipse cx="78" cy="128" rx="10" ry="6" fill="#ED93B1" opacity="0.7"/><ellipse cx="162" cy="128" rx="10" ry="6" fill="#ED93B1" opacity="0.7"/>
+      <path d="M108 128 Q120 140 132 128" stroke="#26215C" stroke-width="4" fill="none" stroke-linecap="round"/>
+    </svg>
+  </div>
+  <div class="say"><b id="guideText"></b><small id="guideStep"></small></div>
+</div>
+
+<dialog class="confirm" id="giveUp" aria-labelledby="guTitle">
+  <small id="guStep"></small>
+  <h3 id="guTitle"></h3>
+  <p id="guText"></p>
+  <div class="actions">
+    <button class="btn" id="guStay">Keep going</button>
+    <button class="btn danger" id="guGo"></button>
+  </div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="vippy-state.js"></script>
+<script src="session.js"></script>
+<script src="visit.js"></script>
+<script src="vendor/livekit-client-2.25.0.umd.js"></script>
+<script>
+/* What the student sees before the call. Later from scenarios/ground_truth/case_001.json. */
+const CASE = {
+  id: "case_001",
+  setting: "Psychiatry outpatient · video consultation · first appointment",
+  patient: { name: "Jordan Hayes", age: 34, sex: "male", job: "Software tester (made redundant ten weeks ago)" },
+  referral: "Referred by his GP with <b>two months</b> of low mood, poor sleep and loss of interest after losing his job.",
+  investigations: ["Bloods incl. TFTs: normal"],
+  interview_minutes: 15, note_minutes: 15,
+};
+/* the two-week review: same Jordan and the same call; the clinic letter from visit 1 instead of the GP's referral */
+const REVIEW = trainrVisit.key === "review";
+CASE.id = trainrVisit.case;
+if (REVIEW) Object.assign(CASE, {
+  setting: "Psychiatry outpatient · video consultation · two-week review",
+  patient: { ...CASE.patient, job: "Software tester (made redundant twelve weeks ago)" },
+  referral: trainrVisit.LETTER.text, investigations: [trainrVisit.LETTER.since],
+});
+
+/* A Session open (?session=<id>): the call is real (live/call.js), the case comes from the server. */
+const LIVE = !!trainr.id;
+let SESSION = null, live = null;
+const escHtml = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+
+const $ = (id) => document.getElementById(id);
+function renderPostit() {
+const rows = [["Name", CASE.patient.name], ["Age", CASE.patient.age], ["Sex", CASE.patient.sex], ["Job", CASE.patient.job]];
+$("postit").innerHTML = `<div class="postit"><button class="fold" id="fold" title="Hide">
+  <svg class="i" viewBox="0 0 24 24" style="width:14px;height:14px"><path d="M15 18l-6-6 6-6"/></svg></button><h3>Patient</h3><dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("")}</dl>
+  <h4>${REVIEW ? "Clinic letter, 16 Nov" : "Referral"}</h4><p>${CASE.referral}</p>
+  ${CASE.investigations.length ? `<h4>${REVIEW ? "Since then" : "Investigations"}</h4><ul>${CASE.investigations.map((x) => `<li>${x}</li>`).join("")}</ul>` : ""}
+  <div id="lastNotePostit"></div>
+</div>`;
+
+/* ---- fold the post-it away: the call gets wider ---- */
+$("fold").onclick = () => $("room").classList.add("collapsed");
+}
+renderPostit();
+$("unfold").onclick = () => $("room").classList.remove("collapsed");
+
+/* ---- theme ---- */
+const sw = $("themeSwitch");
+const applyTheme = (light) => { document.documentElement.classList.toggle("light", light); localStorage.setItem("trainr-theme", light ? "light" : "dark"); };
+sw.checked = localStorage.getItem("trainr-theme") === "light";
+applyTheme(sw.checked);
+sw.onchange = () => applyTheme(sw.checked);
+
+/* ---- countdown: the case's interview time, starts when the interview starts (after calibration) ---- */
+const WARN_S = 120;
+const MINUTES = +new URLSearchParams(location.search).get("minutes") || CASE.interview_minutes;   // ?minutes= for trying it out
+let running = false, deadline = 0, warned = false;
+const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+$("elapsed").textContent = fmt(Math.round(MINUTES * 60));
+const startCountdown = (ms = MINUTES * 60_000) => { deadline = Date.now() + ms; running = true; };
+setInterval(() => {
+  if (!running) return;
+  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  $("elapsed").textContent = fmt(left);
+  if (left <= WARN_S && !warned) { warned = true; $("clock").classList.add("warn"); toast("Two minutes left in the interview."); }
+  if (left === 0) finish("time");
+}, 250);
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 5000);
+}
+
+/* ---- call controls ---- */
+
+/* magnification dock: size follows mouse distance through a spring (mass .1, stiffness 150, damping 12) */
+(function dock() {
+  const BASE = 50, MAX = 72, DIST = 160, M = 0.1, K = 150, C = 12;
+  const items = [...document.querySelectorAll(".dock-item")].map((el) => ({ el, x: BASE, v: 0, t: BASE }));
+  let mouse = Infinity, raf = 0;
+  const targets = () => items.forEach((it) => {
+    const r = it.el.getBoundingClientRect();
+    const d = Math.abs(mouse - (r.left + r.width / 2));
+    it.t = d >= DIST ? BASE : BASE + (MAX - BASE) * (1 - d / DIST);
+  });
+  const tick = () => {
+    targets();
+    let moving = false;
+    for (const it of items) {
+      for (let n = 0; n < 4; n++) {           // 4 sub-steps per frame keep the stiff spring stable
+        const a = (-K * (it.x - it.t) - C * it.v) / M;
+        it.v += a / 240; it.x += it.v / 240;
+      }
+      if (Math.abs(it.x - it.t) > .1 || Math.abs(it.v) > .1) moving = true;
+      it.el.style.width = it.el.style.height = `${it.x}px`;
+    }
+    raf = moving ? requestAnimationFrame(tick) : 0;
+  };
+  const kick = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  $("dock").addEventListener("mousemove", (e) => { mouse = e.clientX; kick(); });
+  $("dock").addEventListener("mouseleave", () => { mouse = Infinity; kick(); });
+})();
+const endCall = () => {
+  if (!confirm("End the interview now?")) return;
+  finish("ended");
+};
+$("hangBtn").onclick = endCall;
+
+/* ---- end of the interview: save the recording, then the note with its own countdown ----
+   UI only: upload() fakes the parts. The wiring replaces it with the recording uploader's progress. */
+let finishing = false;
+async function finish(why) {
+  if (LIVE && live) {
+    running = false; $("clock").classList.add("paused"); $("tile").classList.remove("speaking");
+    $("giveUp").open && $("giveUp").close();
+    return live.end(why);
+  }
+  if (finishing) return;
+  finishing = true; running = false;
+  $("clock").classList.add("paused"); $("tile").classList.remove("speaking");
+  $("giveUp").open && $("giveUp").close();
+  const note = why === "time" ? "Time is up. " : "";
+  const parts = 12;
+  for (let sent = 0; sent <= parts; sent++) {
+    vippyState.show({ mood: "busy", title: "Saving your recording",
+      text: `${note}Keep this page open until it's done.`, progress: sent / parts, note: `Uploaded ${sent} of ${parts} parts` });
+    await wait(180);
+  }
+  stopMedia();
+  localStorage.setItem(`trainr-note-deadline-${CASE.id}`, String(Date.now() + CASE.note_minutes * 60_000));
+  vippyState.show({ mood: "ok", title: "Saved", text: `Now write the ${trainrVisit.noteName}. You have ${CASE.note_minutes} minutes.`, progress: 1 });
+  await wait(1100);
+  location.href = trainr.link("form.html");
+}
+function uploadFailed(retry) {   // for the wiring: an upload that failed for good
+  vippyState.show({ mood: "oops", title: "Your recording isn't saved yet", text: "Check your internet connection. Keep this page open.",
+    note: "The server refused part of the recording.", actions: [{ label: "Try again", kind: "primary", onClick: retry }] });
+}
+
+/* ---- sound blocked by the browser, and a dropped call ---- */
+function needSound(allow) {
+  vippyState.show({ mood: "ok", title: `Turn on ${CASE.patient.name.split(" ")[0]}'s sound`,
+    text: "Your browser paused the sound of the call. Press the button so you can hear him.",
+    actions: [{ label: "Allow sound", kind: "primary", onClick: () => { vippyState.hide(); allow?.(); } }] });
+}
+function callDropped(reconnect) {
+  const wasRunning = running, pausedAt = Date.now(); running = false; $("clock").classList.add("paused");
+  vippyState.show({ mood: "oops", title: "The call dropped",
+    text: `Your connection to ${CASE.patient.name.split(" ")[0]} was lost. Your notes are saved, and the timer waits until you're back.`,
+    actions: [
+      { label: "Reconnect", kind: "primary", onClick: async () => {
+        vippyState.show({ mood: "busy", title: "Reconnecting…", text: "This takes a few seconds." });
+        await (reconnect ? reconnect() : wait(1500));
+        vippyState.hide(); deadline += Date.now() - pausedAt; if (wasRunning) { running = true; $("clock").classList.remove("paused"); }
+      } },
+      { label: "End the interview", kind: "ghost", onClick: () => finish("dropped") },
+    ] });
+}
+window.trainrCall = { needSound, callDropped, uploadFailed };
+/* ---- captions: the call wiring calls trainrCaption(text) with each patient line ---- */
+let captionsOn = false, lastLine = "";
+const showCaption = () => {
+  const c = $("caption");
+  c.hidden = !captionsOn;
+  c.classList.toggle("empty", !lastLine);
+  c.textContent = lastLine || `Captions on. ${CASE.patient.name.split(" ")[0]}'s words appear here.`;
+};
+window.trainrCaption = (text) => { lastLine = text.replace(/\[[^\]]*\]?/g, "").replace(/\s+/g, " ").trim(); showCaption(); };
+$("ccBtn").onclick = () => {
+  captionsOn = !captionsOn;
+  $("ccBtn").classList.toggle("on", captionsOn); $("ccBtn").setAttribute("aria-pressed", captionsOn);
+  $("ccTip").textContent = captionsOn ? "Captions on" : "Captions off";
+  showCaption();
+};
+/* ---- difficulty chosen on the home page ---- */
+const LEVEL = ["easy", "normal", "hard"].includes(localStorage.getItem("trainr-difficulty")) ? localStorage.getItem("trainr-difficulty") : "normal";
+$("levelPill").textContent = LEVEL[0].toUpperCase() + LEVEL.slice(1);
+if (REVIEW) { $("visitPill").hidden = false; $("visitPill").textContent = "Two-week review"; }
+
+/* ---- referral slip first, then the call ---- */
+function renderSlip() {
+const P = CASE.patient;
+const L = trainrVisit.LETTER;
+$("slipFields").innerHTML = (REVIEW ? [
+  ["Patient", `${P.name}, ${P.age}, ${P.sex}`],
+  ["From", `${L.from} · ${L.date}`],
+  ["Letter", L.text],
+  ["Since then", L.since],
+  ["Today", L.task],
+] : [
+  ["Patient", `${P.name}, ${P.age}, ${P.sex}`],
+  ["Occupation", P.job],
+  ...(CASE.from ? [["From", CASE.from]] : []),
+  ["Reason", CASE.referral],
+  ...(CASE.investigations.length ? [["Findings", CASE.investigations.join("; ")]] : []),
+]).map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+if (REVIEW) {
+  $("slipTitle").textContent = "Clinic letter";
+  document.querySelector(".slip").classList.add("letter");
+  $("goText").textContent = "Read the clinic letter and check your camera. Vippy then shows you three spots to look at, and the review starts.";
+  showFirstNote();
+}
+}
+renderSlip();
+/* your own note from visit 1: under the letter before the call, on the post-it during it */
+async function showFirstNote() {
+  const got = await trainrVisit.firstNote();
+  if (!got) return;
+  const n = got.note, sec = n.sections || {}, risk = n.risk || {}, esc = (x) => String(x ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+  const cut = (t, k = 220) => { t = String(t || "").trim(); return t.length > k ? `${t.slice(0, k).replace(/\s+\S*$/, "")}…` : t; };
+  const rows = [
+    ["Diagnosis", sec.diagnosis || n.icd10?.code],
+    ["Risk", [risk.overall && `${risk.overall[0].toUpperCase()}${risk.overall.slice(1)}.`, risk.thoughts].filter(Boolean).join(" ")],
+    ["Plan", sec.plan],
+  ].filter(([, v]) => v);
+  if (!rows.length) return;
+  const d = document.createElement("details"); d.className = "last";
+  d.innerHTML = `<summary>Your note from visit 1${got.example ? ` <span class="ex">(example)</span>` : ""}</summary>
+    <dl>${rows.map(([k, v]) => `<dt>${k}</dt><dd>${esc(cut(v))}</dd>`).join("")}</dl>`;
+  document.querySelector(".slip").appendChild(d);
+  $("lastNotePostit").innerHTML = `<h4>Your note last time${got.example ? " (example)" : ""}</h4>
+    <p class="last-note">${rows.map(([k, v]) => `<b>${k}:</b> ${esc(cut(v, 160))}`).join("\n")}</p>`;
+}
+$("tile").classList.remove("speaking");
+
+/* ---- camera and microphone check (same raw microphone the call records) ---- */
+const MEDIA = {
+  video: { width: 1280, height: 720 },
+  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+};
+const SEGMENTS = 14, HEARD = 0.35; // a meter this full counts as "hears you"
+$("meter").innerHTML = "<span></span>".repeat(SEGMENTS);
+const media = { stream: null, ac: null, frame: 0, cam: false, mic: false, phones: null };
+const setCheck = (id, state, text) => {
+  $(id).className = state;
+  if (text) $(`${id}Text`).textContent = text;
+};
+const refreshGo = () => {
+  const ready = media.cam && media.mic;
+  $("startCall").disabled = !ready;
+  $("goHint").textContent = !media.cam ? "Needs a working camera." : !media.mic ? "Say a few words so the microphone check can hear you." : "";
+};
+function startCheck() {
+  navigator.mediaDevices.getUserMedia(MEDIA).then((s) => {
+    media.stream = s;
+    const v = $("cam"); v.srcObject = s;
+    v.onloadeddata = () => {
+      media.cam = true; setCheck("ckCam", "ok", "Working");
+      $("camTip").textContent = "Fit your face in the oval";
+      refreshGo();
+    };
+    media.ac = new AudioContext(); void media.ac.resume();
+    const an = media.ac.createAnalyser();
+    media.ac.createMediaStreamSource(s).connect(an);
+    const buf = new Float32Array(an.fftSize), bars = [...$("meter").children];
+    const tick = () => {
+      an.getFloatTimeDomainData(buf);
+      const rms = Math.sqrt(buf.reduce((sum, x) => sum + x * x, 0) / buf.length);
+      const level = Math.min(1, Math.sqrt(rms) * 1.5);
+      bars.forEach((b, i) => b.classList.toggle("on", i < Math.round(level * SEGMENTS)));
+      if (!media.mic && level >= HEARD) { media.mic = true; setCheck("ckMic", "ok", "Hears you"); refreshGo(); }
+      media.frame = requestAnimationFrame(tick);
+    };
+    tick();
+  }).catch((e) => {
+    setCheck("ckCam", "bad", "Blocked. Allow camera and microphone in your browser, then reload.");
+    setCheck("ckMic", "bad", "Blocked");
+    $("camTip").textContent = e.name === "NotFoundError" ? "No camera found" : "Camera blocked";
+    refreshGo();
+  });
+}
+document.querySelectorAll("#ckPhones .seg button").forEach((b) => b.onclick = () => {
+  media.phones = b.dataset.v === "yes";
+  document.querySelectorAll("#ckPhones .seg button").forEach((x) => x.classList.toggle("on", x === b));
+  setCheck("ckPhones", media.phones ? "ok" : "warn",
+    media.phones ? "Good, the patient's voice stays out of your recording" : "Use headphones if you can: speakers can echo the patient into your recording");
+});
+const stopMedia = () => {
+  cancelAnimationFrame(media.frame);
+  media.stream?.getTracks().forEach((t) => t.stop());
+  if (media.ac && media.ac.state !== "closed") void media.ac.close();
+};
+addEventListener("pagehide", stopMedia);
+startCheck();
+refreshGo();
+
+/* ---- gaze calibration: Vippy visits three spots, 4 s each, before the patient speaks (ADR 0008) ---- */
+const HOLD_MS = 4000, MOVE_MS = 650;
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const centre = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
+const SPOTS = [
+  { target: "camera", text: "Look at your camera", at: () => [innerWidth / 2, 48] },
+  { target: "patient", text: `Now look at ${CASE.patient.name.split(" ")[0]}'s face`, at: () => centre(document.querySelector(".tile.live-figure") || document.querySelector(".avatar")) },
+  { target: "notes", text: "Now look at your notes", at: () => centre(document.querySelector(".notes .paper")) },
+];
+async function calibrate(clock) {
+  const t0 = performance.now(), now = clock || (() => +((performance.now() - t0) / 1000).toFixed(3));
+  const log = { case_id: CASE.id, viewport: { width: innerWidth, height: innerHeight }, layout: {
+    patient: rect($("tile")), notes: rect(document.querySelector(".notes .paper")) }, calibration: [] };
+  const guide = $("guide"), say = guide.querySelector(".say"), ring = $("ringFill");
+  notes.contentEditable = "false";
+  document.body.classList.add("calibrating");
+  for (const [i, s] of SPOTS.entries()) {
+    const [x, y] = s.at();
+    guide.style.left = `${x}px`; guide.style.top = `${y}px`;
+    $("guideText").textContent = s.text;
+    $("guideStep").textContent = `${i + 1} of ${SPOTS.length} · keep looking until the ring fills`;
+    say.classList.remove("swap"); void say.offsetWidth; say.classList.add("swap");
+    ring.classList.remove("run"); void ring.getBoundingClientRect();
+    await wait(MOVE_MS);                       // let Vippy arrive and the eyes follow
+    ring.classList.add("run");
+    const start = now();
+    await wait(HOLD_MS);
+    log.calibration.push({ target: s.target, x: Math.round(x), y: Math.round(y), t_start: start, t_end: now() });
+  }
+  $("guideText").textContent = "Thanks. The interview starts now";
+  $("guideStep").textContent = "";
+  await wait(900);
+  document.body.classList.remove("calibrating");
+  notes.contentEditable = "true";
+  localStorage.setItem(`trainr-calibration-${CASE.id}`, JSON.stringify(log));
+  return log;
+}
+
+const joinCall = async () => {
+  if ($("startCall").disabled) return;
+  if (LIVE) return joinLive();
+  cancelAnimationFrame(media.frame);          // the meter stops; the stream stays for the call
+  $("intro").classList.add("gone");
+  // UI only: the waits stand in for joining the LiveKit room and the patient agent joining it
+  vippyState.show({ mood: "busy", title: "Connecting to the call", text: "Setting up a secure video call." });
+  await wait(1400);
+  vippyState.show({ mood: "busy", title: `Waiting for ${CASE.patient.name.split(" ")[0]}`, text: "He'll join in a moment." });
+  await wait(1600);
+  vippyState.hide();
+  await wait(300);
+  await calibrate();
+  startCountdown(); $("clock").classList.remove("paused"); $("tile").classList.add("speaking");
+  notes.focus();
+  const demo = new URLSearchParams(location.search).get("demo");   // ?demo=sound or ?demo=dropped shows those screens
+  if (demo === "sound") setTimeout(() => needSound(), 1500);
+  if (demo === "dropped") setTimeout(() => callDropped(), 1500);
+};
+$("clock").classList.add("paused");
+$("startCall").onclick = joinCall;
+document.addEventListener("keydown", function onEnter(e) {
+  if (e.key !== "Enter" || $("intro").classList.contains("gone") || $("startCall").disabled) return;
+  if (e.target.closest?.(".seg")) return;
+  e.preventDefault(); document.removeEventListener("keydown", onEnter); joinCall();
+});
+/* give up: leave without filling in the form; notes stay saved */
+const GIVE_UP = [
+  { title: "Give up this case?", text: "The interview ends and nothing gets scored. Your notes stay saved.", go: "Give up" },
+  { title: "Are you sure?", text: "You can't continue this interview afterwards. You'd have to start the case again.", go: "Yes, give up" },
+];
+let giveUpStep = 0;
+const showGiveUp = () => {
+  const st = GIVE_UP[giveUpStep];
+  $("guTitle").textContent = st.title; $("guText").textContent = st.text; $("guGo").textContent = st.go;
+  $("guStep").textContent = `Step ${giveUpStep + 1} of 2`;
+};
+$("giveUpBtn").onclick = () => { giveUpStep = 0; showGiveUp(); $("giveUp").showModal(); $("guStay").focus(); };
+$("guStay").onclick = () => $("giveUp").close();
+$("guGo").onclick = () => {
+  if (giveUpStep === 0) { giveUpStep = 1; showGiveUp(); $("guStay").focus(); return; }
+  running = false; leaving = true; live?.teardown(); location.href = "index.html";
+};
+
+/* ---- notes: autosave, highlight, timestamped topics ---- */
+const KEY = `trainr-notes-${CASE.id}`;
+const notes = $("notes");
+notes.innerHTML = localStorage.getItem(KEY) || "";
+let saveT;
+const save = () => {
+  $("saved").textContent = "Saving…";
+  clearTimeout(saveT);
+  saveT = setTimeout(() => {
+    localStorage.setItem(KEY, notes.innerHTML);
+    if (!LIVE) return void ($("saved").textContent = "Saved");
+    flushNotes().then((ok) => ($("saved").textContent = ok ? "Saved" : "Not saved"));
+  }, LIVE ? 800 : 400);
+};
+notes.addEventListener("input", save);
+
+/* ---- the live call: a Session from the server (index.html made it), live/call.js joins the LiveKit room ---- */
+const LIVE_MOD = LIVE ? import("./live/call.js") : null;   // loaded early, so "Start the call" keeps its click
+// the scratchpad the server keeps with the note: the call's notes as plain lines
+async function flushNotes() {
+  if (!LIVE || !SESSION) return true;
+  clearTimeout(saveT);
+  localStorage.setItem(KEY, notes.innerHTML);
+  try {
+    SESSION.note = { ...SESSION.note, scratchpad: notes.innerText.trim() };
+    await trainr.putNote(SESSION.note);
+    return true;
+  } catch {
+    return false;
+  }
+}
+const firstName = () => CASE.patient.name.split(" ")[0];
+const liveUi = () => ({
+  session: SESSION, ac: null,
+  tile: $("tile"), figureBox: $("figure"), notesBox: document.querySelector(".notes .paper"),
+  calibrate: async (now) => (await calibrate(now)).calibration,
+  state: (s) => s === "connecting" ? vippyState.show({ mood: "busy", title: "Connecting to the call", text: "Setting up a secure video call." })
+    : s === "waiting" ? vippyState.show({ mood: "busy", title: `Waiting for ${firstName()}`, text: "He'll join in a moment." })
+    : vippyState.hide(),
+  speaking: (on) => $("tile").classList.toggle("speaking", on),
+  caption: (text) => trainrCaption(text),
+  selfView: (track) => { track.attach($("self")); $("self").hidden = false; },
+  needSound,
+  reconnecting: (on) => on ? vippyState.show({ mood: "busy", title: "Reconnecting…", text: `The connection to ${firstName()} wobbled. This takes a few seconds.` }) : vippyState.hide(),
+  startCountdown: (ms) => { startCountdown(ms); $("clock").classList.remove("paused"); notes.focus(); },
+  saving: (u, why) => vippyState.show({ mood: "busy", title: "Saving your recording",
+    text: `${why === "time" ? "Time is up. " : why === "dropped" ? "The call dropped. " : ""}Keep this page open until it's done.`,
+    progress: u.total ? u.sent / u.total : 0,
+    note: u.retrying ? "Connection lost, retrying…" : `Uploaded ${u.sent} of ${u.total} parts` }),
+  failed: (msg, retry) => retry
+    ? vippyState.show({ mood: "oops", title: "Your recording isn't saved yet", text: "Check your internet connection. Keep this page open.",
+        note: msg, actions: [{ label: "Try again", kind: "primary", onClick: retry }] })
+    : vippyState.show({ mood: "oops", title: "The call could not start", text: "The interview has not started. Start a new one from the home page.",
+        note: msg, actions: [{ label: "Start again", kind: "primary", onClick: () => (location.href = "index.html") }] }),
+  flushNotes,
+  done: async () => {
+    leaving = true;
+    stopMedia();
+    vippyState.show({ mood: "ok", title: "Saved", text: `Now write the ${trainrVisit.noteName}. You have ${CASE.note_minutes} minutes.`, progress: 1 });
+    await wait(1100);
+    location.href = trainr.link("form.html");
+  },
+});
+async function joinLive() {
+  if (!SESSION || live) return;
+  cancelAnimationFrame(media.frame);
+  stopMedia();   // the check's preview: LiveKit opens the camera and microphone again with the same settings
+  $("intro").classList.add("gone");
+  const ui = liveUi();
+  ui.ac = new AudioContext({ sampleRate: 48000 });   // in the click, so the browser lets the audio start
+  void ui.ac.resume();
+  try {
+    const { startCall } = await LIVE_MOD;
+    live = startCall(ui);
+  } catch (e) {
+    ui.failed(`The call page did not load: ${e.message}`, null);
+  }
+}
+let leaving = false;   // the call is over or given up: no "leave this page?" prompt
+addEventListener("beforeunload", (e) => { if (live && !leaving) e.preventDefault(); });
+async function loadSession() {
+  vippyState.show({ mood: "busy", title: "Loading your interview", text: "" });
+  try {
+    SESSION = await trainr.session();
+  } catch (e) {
+    return vippyState.show({ mood: "oops", title: "This interview isn't on the server", text: "Start a new one from the home page.",
+      note: e.message, actions: [{ label: "Home", kind: "primary", onClick: () => (location.href = "index.html") }] });
+  }
+  const st = SESSION.status;
+  if (st === "interview") return vippyState.show({ mood: "oops", title: "This interview was interrupted",
+    text: "Leaving or reloading the page ends the call, and it can't be joined again. Start a new interview from the home page.",
+    actions: [{ label: "Home", kind: "primary", onClick: () => (location.href = "index.html") }] });
+  if (st !== "created") return void (location.href = trainr.link(st === "note" ? "form.html" : "review.html"));
+  const c = SESSION.case, who = c.identity, dn = c.door_note;
+  Object.assign(CASE, {
+    setting: [dn.service, dn.mode].filter(Boolean).join(" · "),
+    patient: { name: who.name, age: who.age, sex: who.sex, job: who.occupation },
+    interview_minutes: dn.interview_minutes, note_minutes: dn.note_minutes,
+  });
+  if (!REVIEW) Object.assign(CASE, {
+    referral: escHtml(c.referral.text.trim()), investigations: [],
+    from: `${c.referral.from} · ${new Date(c.referral.date).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}`,
+  });
+  renderPostit(); renderSlip();
+  $("levelPill").textContent = SESSION.difficulty[0].toUpperCase() + SESSION.difficulty.slice(1);
+  $("elapsed").textContent = fmt(Math.round(CASE.interview_minutes * 60));
+  $("nameTag").textContent = who.name;
+  if (c.avatar) { $("tile").classList.add("live-figure"); $("figure").hidden = false; $("nameTag").hidden = false; }
+  if (SESSION.note?.scratchpad && !notes.innerHTML) notes.innerText = SESSION.note.scratchpad;
+  vippyState.hide();
+}
+if (LIVE) loadSession();
+
+
+</script>
+</body>
+</html>

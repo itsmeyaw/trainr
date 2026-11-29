@@ -1,0 +1,188 @@
+{
+    "sections": [
+        {
+            "group": "History",
+            "fields": [
+                {
+                    "key": "presenting_complaint",
+                    "label": "Presenting complaint, in the patient's words"
+                },
+                {
+                    "key": "hpc",
+                    "label": "History of presenting complaint"
+                },
+                {
+                    "key": "past_psychiatric",
+                    "label": "Past psychiatric history"
+                },
+                {
+                    "key": "past_medical",
+                    "label": "Past medical history"
+                },
+                {
+                    "key": "medication_allergies",
+                    "label": "Medication and allergies"
+                },
+                {
+                    "key": "family",
+                    "label": "Family history"
+                },
+                {
+                    "key": "personal",
+                    "label": "Personal history"
+                },
+                {
+                    "key": "social",
+                    "label": "Social history"
+                },
+                {
+                    "key": "substance_use",
+                    "label": "Alcohol and substance use"
+                },
+                {
+                    "key": "forensic",
+                    "label": "Forensic history"
+                },
+                {
+                    "key": "premorbid",
+                    "label": "Premorbid personality"
+                }
+            ]
+        },
+        {
+            "group": "Mental state examination",
+            "fields": [
+                {
+                    "key": "mse_appearance",
+                    "label": "Appearance and behaviour"
+                },
+                {
+                    "key": "mse_speech",
+                    "label": "Speech"
+                },
+                {
+                    "key": "mse_mood_affect",
+                    "label": "Mood and affect"
+                },
+                {
+                    "key": "mse_thought",
+                    "label": "Thought form and content"
+                },
+                {
+                    "key": "mse_perception",
+                    "label": "Perception"
+                },
+                {
+                    "key": "mse_cognition",
+                    "label": "Cognition"
+                },
+                {
+                    "key": "mse_insight",
+                    "label": "Insight and judgement"
+                }
+            ]
+        },
+        {
+            "group": "Assessment",
+            "fields": [
+                {
+                    "key": "formulation",
+                    "label": "Formulation: predisposing, precipitating, perpetuating and protective factors"
+                },
+                {
+                    "key": "diagnosis",
+                    "label": "Diagnosis (ICD-10)"
+                },
+                {
+                    "key": "differentials",
+                    "label": "Differential diagnoses, with findings for and against"
+                },
+                {
+                    "key": "plan",
+                    "label": "Management plan, including a safety plan and follow-up"
+                }
+            ]
+        }
+    ],
+    "risk": [
+        {
+            "key": "thoughts",
+            "label": "Thoughts of suicide or self-harm"
+        },
+        {
+            "key": "plan_intent_means",
+            "label": "Plans, intent, preparations and access to means"
+        },
+        {
+            "key": "past_attempts",
+            "label": "Previous self-harm or suicide attempts"
+        },
+        {
+            "key": "to_others",
+            "label": "Risk to others"
+        },
+        {
+            "key": "from_others",
+            "label": "Risk from others and vulnerability"
+        },
+        {
+            "key": "self_neglect",
+            "label": "Self-neglect"
+        },
+        {
+            "key": "protective_factors",
+            "label": "Protective factors"
+        }
+    ],
+    "risk_levels": [
+        "low",
+        "moderate",
+        "high"
+    ],
+    "icd10": {
+        "core": [
+            {
+                "key": "depressed_mood",
+                "label": "Depressed mood"
+            },
+            {
+                "key": "loss_of_interest",
+                "label": "Loss of interest and enjoyment"
+            },
+            {
+                "key": "reduced_energy",
+                "label": "Reduced energy and increased fatigability"
+            }
+        ],
+        "other": [
+            {
+                "key": "concentration",
+                "label": "Reduced concentration and attention"
+            },
+            {
+                "key": "self_esteem",
+                "label": "Reduced self-esteem and confidence"
+            },
+            {
+                "key": "guilt",
+                "label": "Ideas of guilt and unworthiness"
+            },
+            {
+                "key": "hopelessness",
+                "label": "Bleak and pessimistic views of the future"
+            },
+            {
+                "key": "self_harm_ideas",
+                "label": "Ideas or acts of self-harm or suicide"
+            },
+            {
+                "key": "sleep",
+                "label": "Disturbed sleep"
+            },
+            {
+                "key": "appetite",
+                "label": "Diminished appetite"
+            }
+        ]
+    }
+}

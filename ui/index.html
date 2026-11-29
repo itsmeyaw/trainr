@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>trainr</title>
+<link rel="stylesheet" href="shared.css">
+<style>
+  /* Minimal home: Vippy greets and explains, one button starts a fresh interview.
+     Violet band with a wave edge and white pill button, after tailwindtoolbox/Landing-Page (MIT), recoloured. */
+  :root {
+    --bg: #0f0f11; --panel: #18181b; --panel-2: #222227; --panel-3: #2a2a30; --line: #2b2b31;
+    --text: #ececf1; --muted: #8b8b96; --accent: #5b63f0; --accent-ink: #fff; --accent-text: #8f9bff; --accent-soft: rgba(109,123,255,.16);
+    --num: #aab3ff; --good: #3dd68c; --mid: #f5a524; --bad: #d0383d;
+    --bubble: #222227; --card-shadow: none; --radius: 18px;
+  }
+  :root.light {
+    --bg: #e8e8e8; --panel: #f6f6f6; --panel-2: #ececec; --panel-3: #e0e0e4; --line: #dcdcdc;
+    --text: #26242e; --muted: #6f6d78; --accent-soft: rgba(109,123,255,.14); --accent-text: #4f56d8;
+    --num: #4f56d8; --good: #12a150; --mid: #b45309; --bad: #dc2626;
+    --bubble: #ffffff; --card-shadow: 0 4px 35px rgba(0,0,0,.08);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { font: 15px/1.5 "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif; background: var(--bg); color: var(--text); transition: background .4s, color .4s; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  .topbar { height: 60px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 0 20px; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+  .logo { width: 34px; height: 34px; flex: none; background: url("vippy-logo.svg") center / contain no-repeat; }
+  .top-right { display: flex; align-items: center; gap: 10px; }
+  .pill-link { display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); text-decoration: none; font-size: 13px; font-weight: 600; }
+  .pill-link:hover { border-color: var(--muted); }
+  .pill-link svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .switch { position: relative; }
+  .switch input { appearance: none; position: absolute; inset: 0; margin: 0; cursor: pointer; z-index: 2; }
+  .switch label { display: flex; gap: 18px; padding: 7px 16px; border-radius: 50px; position: relative; background: rgba(127,127,127,.16); font-size: 12px; font-weight: 700; isolation: isolate; }
+  .switch label::before { content: ""; position: absolute; inset: 0; width: 50%; border-radius: inherit; z-index: -1; background: #fff; box-shadow: 0 2px 15px rgba(0,0,0,.15); transition: transform .3s cubic-bezier(.25,.46,.45,.94); }
+  .switch input:not(:checked) + label::before { transform: translateX(100%); background: #3a3842; }
+  .switch label span { color: var(--muted); transition: color .3s; }
+  .switch input:checked + label .l, .switch input:not(:checked) + label .d { color: var(--text); }
+  :root.light .switch input:checked + label .l { color: #26242e; }
+
+  main { max-width: 620px; margin: 0 auto; padding: 6vh 20px 150px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+
+  /* Vippy + speech bubble */
+  .vippy { width: 168px; height: 168px; display: block; }
+  .vippy .arm { animation: wave .6s ease-in-out .5s 2; transform-box: fill-box; transform-origin: 10% 90%; }
+  .vippy .eye { animation: blink 7s 2.5s infinite; transform-box: fill-box; transform-origin: center; }
+  .vippy.talk .arm { animation: wave .6s ease-in-out 1; }
+  @keyframes wave { 50% { transform: rotate(-22deg); } }
+  @keyframes blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+  .bubble {
+    position: relative; margin: 4px 0 26px; padding: 14px 18px; max-width: 440px; min-height: 52px;
+    background: var(--bubble); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 8px 24px rgba(0,0,0,.14);
+    transition: background .4s, border-color .4s;
+  }
+  .bubble::before {
+    content: ""; position: absolute; top: -7px; left: 50%; width: 12px; height: 12px; transform: translateX(-50%) rotate(45deg);
+    background: inherit; border-left: 1px solid var(--line); border-top: 1px solid var(--line);
+  }
+  .bubble p { margin: 0; text-wrap: pretty; }
+  .bubble p.swap { animation: fade .25s ease-out; }
+  @keyframes fade { from { opacity: 0; transform: translateY(3px); } }
+  .bubble .nav { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13px; color: var(--muted); }
+  .bubble .nav[hidden] { display: none; }
+  .text-btn { background: none; border: 0; padding: 4px 2px; color: var(--accent-text); font-weight: 600; font-size: 13px; }
+  .text-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .text-btn[hidden] { display: none; }
+
+  h1 { margin: 0 0 22px; font-size: clamp(26px, 4.4vw, 34px); line-height: 1.15; letter-spacing: -.02em; text-wrap: balance; }
+
+  /* start */
+  .start {
+    display: inline-flex; align-items: center; gap: 10px; border: 0; border-radius: 999px; padding: 14px 26px;
+    background: var(--accent); color: var(--accent-ink); font-size: 16px; font-weight: 600;
+    box-shadow: 0 6px 18px rgba(0,0,0,.25); transition: transform .15s ease, filter .15s;
+  }
+  .start:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  .start:active { transform: translateY(0); }
+  .start svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .how { margin-top: 14px; }
+
+  /* difficulty: three pills on the band, Vippy says what each level means */
+  .level { display: inline-flex; gap: 2px; padding: 4px; margin: 0 0 18px; border-radius: 999px;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); }
+  .level button { border: 0; background: none; color: rgba(255,255,255,.8); padding: 7px 18px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    transition: background .2s, color .2s; }
+  .level button:hover { color: #fff; }
+  .level button[aria-checked="true"] { background: #fff; color: #2e2a7a; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+
+  /* visits: Jordan's first appointment, then his review two weeks later (same patient, same video call) */
+  .visits { display: grid; grid-template-columns: minmax(0, 1fr) 54px minmax(0, 1fr); align-items: center; width: min(520px, 100%); margin: 0 0 20px; }
+  .visit { display: grid; gap: 2px; text-align: left; padding: 12px 16px; border-radius: 16px; color: #fff;
+    background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.28); transition: background .2s, border-color .2s, transform .2s; }
+  .visit:hover { background: rgba(255,255,255,.18); border-color: rgba(255,255,255,.5); }
+  .visit small { font-size: 12px; color: rgba(255,255,255,.75); font-weight: 600; letter-spacing: .02em; }
+  .visit b { font-size: 16px; }
+  .visit .st { font-size: 12px; color: rgba(255,255,255,.8); min-height: 18px; }
+  .visit[aria-checked="true"] { background: #fff; color: #2e2a7a; border-color: #fff; box-shadow: 0 8px 22px rgba(0,0,0,.2); }
+  .visit[aria-checked="true"] small, .visit[aria-checked="true"] .st { color: #5b56a8; }
+  .gap { display: grid; justify-items: center; gap: 2px; font-size: 11px; color: rgba(255,255,255,.75); font-weight: 600; }
+  .gap svg { width: 26px; height: 12px; stroke: rgba(255,255,255,.7); fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  @media (max-width: 520px) { .visits { grid-template-columns: 1fr; gap: 6px; } .gap { display: none; } }
+
+
+  /* ---------- violet band ---------- */
+  .band {
+    position: relative; min-height: 88vh; color: #fff;
+    background: linear-gradient(120deg, #3730a3 0%, #4f46e5 55%, #6d28d9 100%);
+  }
+  .band .pill-link { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.28); color: #fff; }
+  .band .pill-link:hover { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.5); }
+  .band .switch label { background: rgba(255,255,255,.16); }
+  .band .switch label span { color: rgba(255,255,255,.78); }
+  .band .switch input:not(:checked) + label .d { color: #fff; }
+  .band .bubble { background: #fff; color: #26242e; border-color: transparent; box-shadow: 0 10px 30px rgba(0,0,0,.22); }
+  .band .bubble::before { border-color: transparent; }
+  .band .bubble .nav { color: #6f6d78; }
+  .band .bubble .text-btn { color: #4338ca; }
+  .band .start { background: #fff; color: #2e2a7a; box-shadow: 0 10px 26px rgba(0,0,0,.24); transition: transform .3s ease-in-out, box-shadow .3s; }
+  .band .start:hover { filter: none; transform: scale(1.05); box-shadow: 0 14px 32px rgba(0,0,0,.28); }
+  .band .start:active { transform: scale(1.01); }
+  .band .how { color: #fff; text-decoration: underline; text-decoration-color: rgba(255,255,255,.45); text-underline-offset: 4px; }
+  .band .how:hover { text-decoration-color: #fff; }
+  .band :focus-visible { outline-color: #fff; }
+  .wave { position: absolute; left: 0; right: 0; bottom: -1px; width: 100%; height: 110px; display: block; pointer-events: none; }
+  .wave path { fill: var(--bg); transition: fill .4s; }
+
+  @media (max-width: 520px) {
+    .band { min-height: 92vh; }
+    .wave { height: 70px; }
+    .vippy { width: 136px; height: 136px; }
+    .pill-link span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<section class="band">
+<header class="topbar">
+  <div class="brand"><div class="logo"></div>trainr</div>
+  <div class="top-right">
+    <div class="switch">
+      <input id="themeSwitch" type="checkbox" aria-label="Light mode">
+      <label for="themeSwitch"><span class="l">light</span><span class="d">dark</span></label>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Vippy, from ui/vippy-coat.svg (team mascot); waves once, blinks now and then -->
+  <svg class="vippy" id="vippy" viewBox="34 26 196 196" role="img" aria-label="Vippy, the trainr mascot">
+  <defs>
+      <clipPath id="home-vippy-clip">
+        <path d="M40 110 Q40 40 120 40 Q200 40 200 110 Q200 175 125 178 L100 205 L104 176 Q40 170 40 110 Z"/>
+      </clipPath>
+    </defs>
+    <path d="M40 110 Q40 40 120 40 Q200 40 200 110 Q200 175 125 178 L100 205 L104 176 Q40 170 40 110 Z" fill="#AFA9EC"/>
+    <path d="M60 95 Q66 62 100 54" stroke="#EEEDFE" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.7"/>
+    <g clip-path="url(#home-vippy-clip)">
+      <path d="M30 142 L100 142 L120 172 L140 142 L210 142 L210 178 L30 178 Z" fill="#FFFFFF"/>
+      <path d="M100 142 L112 160 L102 160 Z" fill="#E4E2EE"/>
+      <path d="M140 142 L128 160 L138 160 Z" fill="#E4E2EE"/>
+      <path d="M30 142 L100 142 L120 172 L140 142 L210 142" stroke="#C9C6DC" stroke-width="2" fill="none" stroke-linejoin="round"/>
+      <path d="M120 172 L120 180" stroke="#C9C6DC" stroke-width="2"/>
+      <rect x="62" y="154" width="24" height="16" rx="3" fill="none" stroke="#C9C6DC" stroke-width="2"/>
+      <rect x="67" y="146" width="4" height="12" rx="1.5" fill="#378ADD"/>
+      <rect x="74" y="148" width="4" height="10" rx="1.5" fill="#D85A30"/>
+    </g>
+    <ellipse class="eye" cx="95" cy="105" rx="11" ry="13" fill="#26215C"/>
+    <ellipse class="eye" cx="145" cy="105" rx="11" ry="13" fill="#26215C"/>
+    <circle cx="99" cy="100" r="4" fill="#fff"/>
+    <circle cx="149" cy="100" r="4" fill="#fff"/>
+    <ellipse cx="78" cy="128" rx="10" ry="6" fill="#ED93B1" opacity="0.7"/>
+    <ellipse cx="162" cy="128" rx="10" ry="6" fill="#ED93B1" opacity="0.7"/>
+    <path d="M108 128 Q120 140 132 128" stroke="#26215C" stroke-width="4" fill="none" stroke-linecap="round"/>
+    <g class="arm"><path d="M198 120 Q222 104 214 84" stroke="#AFA9EC" stroke-width="14" fill="none" stroke-linecap="round"/></g>
+  </svg>
+
+  <div class="bubble" aria-live="polite">
+    <p id="say"></p>
+    <div class="nav" id="stepNav" hidden>
+      <span id="stepNo"></span>
+      <button class="text-btn" id="stepNext"></button>
+    </div>
+  </div>
+
+  <h1 id="headline">Practise the psychiatric first interview.</h1>
+
+  <div class="visits" role="radiogroup" aria-label="Which appointment">
+    <button type="button" class="visit" role="radio" data-v="first"><small>Visit 1 · 16 Nov</small><b>First appointment</b><span class="st" id="st-first"></span></button>
+    <div class="gap" aria-hidden="true"><svg viewBox="0 0 26 12"><path d="M1 6h22M18 1l5 5-5 5"/></svg>2 weeks</div>
+    <button type="button" class="visit" role="radio" data-v="review"><small>Visit 2 · 30 Nov</small><b>Two-week review</b><span class="st" id="st-review"></span></button>
+  </div>
+
+  <div class="level" role="radiogroup" aria-label="Difficulty" id="level">
+    <button type="button" role="radio" data-v="easy">Easy</button>
+    <button type="button" role="radio" data-v="normal">Normal</button>
+    <button type="button" role="radio" data-v="hard">Hard</button>
+  </div>
+
+  <button class="start" id="startBtn">
+    Start interview
+    <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+  </button>
+  <button class="text-btn how" id="howBtn">How does it work?</button>
+</main>
+<svg class="wave" viewBox="0 0 1440 120" preserveAspectRatio="none" aria-hidden="true">
+  <path opacity=".18" d="M0 60 C240 116 480 0 720 38 C960 76 1200 18 1440 54 L1440 120 L0 120 Z"/>
+  <path opacity=".35" d="M0 84 C300 40 520 118 800 80 C1080 42 1260 96 1440 74 L1440 120 L0 120 Z"/>
+  <path d="M0 100 C280 72 560 120 860 96 C1120 76 1300 106 1440 92 L1440 120 L0 120 Z"/>
+</svg>
+</section>
+
+<script src="vippy-state.js"></script>
+<script src="session.js"></script>
+<script src="visit.js"></script>
+<script>
+/* The case the next interview uses (no diagnosis here). Later from scenarios/ground_truth/*.json. */
+let NEXT = trainrVisit.case;
+const $ = (s) => document.querySelector(s);
+
+/* ---------------- Vippy talks ---------------- */
+const HELLO = "Hi, I'm Vippy! Your patient is waiting in the video call.";
+const STEPS = [
+  "First you talk to the patient in a video call and take notes. Once it starts, it runs until you end it. There's no pause.",
+  "Then you write the admission note: history, mental status, risk, diagnosis and plan. Your notes are right next to it.",
+  "At the end you get two scores: how you talked with the patient (1–5) and how you reasoned clinically (0–100).",
+];
+let step = -1;
+function say(text) {
+  const p = $("#say"); p.textContent = text;
+  p.classList.remove("swap"); void p.offsetWidth; p.classList.add("swap");
+  const v = $("#vippy"); v.classList.remove("talk"); void v.getBoundingClientRect(); v.classList.add("talk");
+}
+function showStep() {
+  if (step < 0 || step >= STEPS.length) { step = -1; $("#stepNav").hidden = true; $("#howBtn").hidden = false; return say(HELLO); }
+  say(STEPS[step]);
+  $("#stepNav").hidden = false; $("#howBtn").hidden = true;
+  $("#stepNo").textContent = `${step + 1} of ${STEPS.length}`;
+  $("#stepNext").textContent = step === STEPS.length - 1 ? "Got it" : "Next";
+}
+/* ---------------- difficulty: remembered, sent with Start once the server is wired ---------------- */
+const LEVELS = {
+  easy: "Easy: Jordan answers everything you ask and now and then offers a lead.",
+  normal: "Normal: Jordan answers one question at a time and snaps if you slip twice.",
+  hard: "Hard: Jordan starts guarded. He may deny risk the first time and opens up only to warmth.",
+};
+let level = LEVELS[localStorage.getItem("trainr-difficulty")] ? localStorage.getItem("trainr-difficulty") : "normal";
+const showLevel = () => document.querySelectorAll("#level button").forEach((b) => b.setAttribute("aria-checked", b.dataset.v === level));
+document.querySelectorAll("#level button").forEach((b) => b.onclick = () => {
+  level = b.dataset.v; localStorage.setItem("trainr-difficulty", level); showLevel();
+  step = -1; $("#stepNav").hidden = true; $("#howBtn").hidden = false; say(LEVELS[level]);
+});
+showLevel();
+
+$("#howBtn").onclick = () => { step = 0; showStep(); };
+$("#stepNext").onclick = () => { step++; showStep(); };
+$("#say").textContent = HELLO;
+
+/* ---------------- start: always a fresh interview (no pause, no resume) ---------------- */
+$("#startBtn").onclick = async () => {
+  const v = trainrVisit.all[visit];
+  ["notes", "form", "submitted", "review", "note-deadline", "calibration"].forEach((k) => localStorage.removeItem(`trainr-${k}-${v.case}`));
+  ["trainr-session", `trainr-note-${v.example}`, `trainr-submitted-${v.example}`].forEach((k) => localStorage.removeItem(k));
+  trainrVisit.set(visit);
+  if (visit === "review") await twoWeeksLater();
+  // With a trainr server behind /api the interview is real: a new Session with the chosen difficulty.
+  // Without one (ui/server.py alone) the call runs on example data, as before the wiring.
+  vippyState.show({ mood: "busy", title: "Getting the call ready", text: "This takes a moment." });
+  if (await trainr.online()) {
+    try {
+      const s = await trainr.create(v.serverCase, level);
+      location.href = `call.html?session=${encodeURIComponent(s.id)}`;
+    } catch (e) {
+      vippyState.show({ mood: "oops", title: "The interview could not start",
+        text: e.status === 404 ? `This server has no ${v.title.toLowerCase()} case yet (${v.serverCase}).` : "The server did not answer. Try again in a moment.",
+        note: e.message, actions: [{ label: "Back", kind: "primary", onClick: () => vippyState.hide() }] });
+    }
+    return;
+  }
+  location.href = "call.html";
+};
+
+/* ---------------- visit: first appointment or the review two weeks later ---------------- */
+const VISIT_SAY = {
+  first: "Visit 1: Jordan's first appointment. His GP referred him with two months of low mood.",
+  review: "Visit 2: two weeks later. Jordan started sertraline after his first appointment. Find out how it's going.",
+};
+const HEADLINE = { first: "Practise the psychiatric first interview.", review: "Practise the two-week review." };
+let visit = trainrVisit.key;
+function showVisit() {
+  document.querySelectorAll(".visit").forEach((b) => b.setAttribute("aria-checked", b.dataset.v === visit));
+  $("#headline").textContent = HEADLINE[visit];
+  $("#startBtn").firstChild.textContent = visit === "review" ? "Start the review " : "Start interview ";
+  NEXT = trainrVisit.all[visit].case;
+  for (const k of ["first", "review"]) {   // a finished visit says so; nothing is locked, the course is fixed
+    const r = trainrVisit.result(k);
+    $(`#st-${k}`).textContent = r ? `Done${r.grade ? ` · note ${r.grade}` : ""}${r.comm != null ? ` · talk ${r.comm.toFixed(1)}` : ""}`
+      : k === "review" && !trainrVisit.result("first") ? "Best after visit 1" : k === "first" ? "Start here" : "";
+  }
+}
+document.querySelectorAll(".visit").forEach((b) => b.onclick = () => { visit = b.dataset.v; showVisit(); step = -1; $("#stepNav").hidden = true; $("#howBtn").hidden = false; say(VISIT_SAY[visit]); });
+showVisit();
+
+/* time passes: Vippy on the plain background, the date moves on two weeks, then the call */
+function twoWeeksLater() {
+  const L = trainrVisit.LETTER, MS = 3200, t0 = performance.now();
+  return new Promise((done) => {
+    const frame = (t) => {
+      const k = Math.min(1, (t - t0) / MS);
+      const day = 16 + Math.round(14 * k);
+      vippyState.show({ mood: "busy", title: "Two weeks later", text: `${day} Nov. Jordan started sertraline after his first appointment. ${L.since}`, progress: k });
+      if (k < 1) requestAnimationFrame(frame); else setTimeout(done, 600);
+    };
+    requestAnimationFrame(frame);
+  });
+}
+
+/* theme (shared) */
+const sw = $("#themeSwitch");
+const applyTheme = (light) => { document.documentElement.classList.toggle("light", light); localStorage.setItem("trainr-theme", light ? "light" : "dark"); };
+sw.checked = localStorage.getItem("trainr-theme") === "light"; applyTheme(sw.checked);
+sw.onchange = () => applyTheme(sw.checked);
+
+</script>
+</body>
+</html>

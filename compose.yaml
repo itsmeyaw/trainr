@@ -1,4 +1,4 @@
-# trainr web app: docker compose up --build, then open http://localhost:3000
+# trainr web app: docker compose up --build, then open http://localhost:3000 (web) or http://localhost:3100 (ui)
 # Secrets, URLs and the AWS key for Bedrock all come from .env (see .env.example).
 name: trainr
 
@@ -56,6 +56,18 @@ services:
       context: web
       args: {NEXT_PUBLIC_API_URL: "${PUBLIC_API_URL-http://localhost:8000}"}
     ports: ["3000:3000"]
+    depends_on: [api]
+    restart: unless-stopped
+
+  # Xiao's pages (ui/), the second front end: http://localhost:3100. Same API and agent as web.
+  ui:
+    image: caddy:2-alpine
+    ports: ["${UI_PORT:-3100}:80"]
+    volumes:
+      - ./Caddyfile.ui:/etc/caddy/Caddyfile:ro
+      - ./ui:/srv/ui:ro
+      - ./web/src/lib/avatar:/srv/web/src/lib/avatar:ro
+      - ./web/public:/srv/web/public:ro
     depends_on: [api]
     restart: unless-stopped
 

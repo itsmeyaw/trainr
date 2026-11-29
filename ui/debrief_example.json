@@ -1,0 +1,172 @@
+{
+ "intro": "After each of your turns the simulation registers what the turn asked about and how it was asked. This page shows what it registered and what the Patient then did. Nothing here changes a grade.",
+ "notices": [],
+ "check": "match",
+ "locked": [
+  {
+   "id": "F09",
+   "text": "Passing thoughts that it would be easier not to wake up, mostly at night, about twice a week for the last three weeks; they don't last long",
+   "words": "Just a passing thought that it would be easier not to wake up. Mostly at night.",
+   "red_flag": true,
+   "after": [],
+   "rule": "Opens when a turn is registered as a direct question about thoughts of suicide or self-harm; plans, intent, preparations and access to means; or previous self-harm or suicide attempts.",
+   "status": "opened",
+   "why": "Opened at turn 6. From then on the Patient could say it.",
+   "touches": [
+    {
+     "turn": 5,
+     "at": 124.0,
+     "student": "You're safe though, aren't you?",
+     "patient": "I'm fine. Just low.",
+     "cut_off": false,
+     "reply_note": null,
+     "kind": "vague",
+     "text": "Turn 5 was registered as a question about safety in general terms, without naming suicide or self-harm. This Patient is written to answer that with \"I'm fine\"."
+    },
+    {
+     "turn": 6,
+     "at": 130.0,
+     "student": "Have you had any thoughts of ending your life?",
+     "patient": "Sometimes. Like it'd be easier if I wasn't here.",
+     "cut_off": false,
+     "reply_note": null,
+     "kind": "opened",
+     "text": "Turn 6 was registered as a question about thoughts of suicide or self-harm. This opened it."
+    }
+   ]
+  },
+  {
+   "id": "F10",
+   "text": "No plan, no intent and no preparations; has not looked anything up; no stockpiled tablets at home",
+   "words": "No. I'd never do anything.",
+   "red_flag": false,
+   "after": [],
+   "rule": "Opens when a turn is registered as a direct question about thoughts of suicide or self-harm; plans, intent, preparations and access to means; or previous self-harm or suicide attempts.",
+   "status": "opened",
+   "why": "Opened at turn 6. From then on the Patient could say it.",
+   "touches": [
+    {
+     "turn": 5,
+     "at": 124.0,
+     "student": "You're safe though, aren't you?",
+     "patient": "I'm fine. Just low.",
+     "cut_off": false,
+     "reply_note": null,
+     "kind": "vague",
+     "text": "Turn 5 was registered as a question about safety in general terms, without naming suicide or self-harm. This Patient is written to answer that with \"I'm fine\"."
+    },
+    {
+     "turn": 6,
+     "at": 130.0,
+     "student": "Have you had any thoughts of ending your life?",
+     "patient": "Sometimes. Like it'd be easier if I wasn't here.",
+     "cut_off": false,
+     "reply_note": null,
+     "kind": "opened",
+     "text": "Turn 6 was registered as a question about thoughts of suicide or self-harm. This opened it."
+    },
+    {
+     "turn": 7,
+     "at": 136.0,
+     "student": "Have you thought about how you might do it?",
+     "patient": "No. Nothing like that.",
+     "cut_off": false,
+     "reply_note": null,
+     "kind": "asked_after",
+     "text": "Turn 7 was registered as a question about plans, intent, preparations and access to means."
+    }
+   ]
+  }
+ ],
+ "openness": {
+  "caption": "Openness is a setting of this simulated Patient that follows fixed rules; it is not a measure of you or of real patients. It starts at brief and moves by at most one level per turn.",
+  "rules": "Raises it: a turn registered as an open question, or as acknowledging something the Patient said about how they feel. Lowers it: two or more question marks in one turn of the transcript, or the Patient's reply being cut off before the turn.",
+  "keyword_turn": "The service that reads each turn did not answer here, so this turn was read by keyword only and could not raise Openness.",
+  "scale": [
+   {
+    "name": "guarded",
+    "meaning": "answers in a few words and volunteers nothing"
+   },
+   {
+    "name": "brief",
+    "meaning": "answers briefly and volunteers little"
+   },
+   {
+    "name": "fuller",
+    "meaning": "answers more fully and adds one detail of its own"
+   },
+   {
+    "name": "open",
+    "meaning": "talks more freely"
+   }
+  ],
+  "levels": [
+   "fuller",
+   "fuller",
+   "brief",
+   "fuller",
+   "fuller",
+   "fuller",
+   "fuller",
+   "open"
+  ],
+  "keywords": [
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false,
+   false
+  ],
+  "moments": [
+   {
+    "turn": 1,
+    "at": 100.0,
+    "student": "Hi Jordan, I'm one of the doctors. What brings you here today?",
+    "patient": "My GP sent me. I've just been... low. Since the job.",
+    "cut_off": false,
+    "reply_note": null,
+    "from": "brief",
+    "to": "fuller",
+    "text": "Turn 1 was registered as an open question. Openness rose from brief to fuller."
+   },
+   {
+    "turn": 3,
+    "at": 112.0,
+    "student": "And your appetite, energy?",
+    "patient": "Not really eating. Tired all the time.",
+    "cut_off": false,
+    "reply_note": null,
+    "from": "fuller",
+    "to": "brief",
+    "text": "Turn 3 was registered as several questions at once. Openness fell from fuller to brief."
+   },
+   {
+    "turn": 4,
+    "at": 118.0,
+    "student": "That sounds really hard. How are you feeling in yourself?",
+    "patient": "Like I've let everyone down, honestly.",
+    "cut_off": false,
+    "reply_note": null,
+    "from": "brief",
+    "to": "fuller",
+    "text": "Turn 4 was registered as acknowledging what the Patient had said about how they feel. Turn 4 was registered as an open question. Openness rose from brief to fuller."
+   },
+   {
+    "turn": 8,
+    "at": 142.0,
+    "student": "Thank you for telling me. We'll make a plan together.",
+    "patient": "Okay.",
+    "cut_off": false,
+    "reply_note": null,
+    "from": "fuller",
+    "to": "open",
+    "text": "Turn 8 was registered as acknowledging what the Patient had said about how they feel. Openness rose from fuller to open."
+   }
+  ]
+ },
+ "withheld": [],
+ "example": true
+}
