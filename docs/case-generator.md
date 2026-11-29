@@ -62,7 +62,7 @@ that names the DSM is dropped, and so is the list after it.
 - No login, so: at most one job at a time and 20 a day (`jobs.py`).
 - Each step is checkpointed in Postgres (`langgraph-checkpoint-postgres`); a restarted worker resumes the job, and an
   error other than the money or time limit is retried once from the checkpoint.
-- The sources are licensed for non-commercial use only: see ADR-0010.
+- The sources are licensed for non-commercial use only: see [ADR-0011](adr/0011-case-generator-uses-non-commercial-sources.md).
 
 ## Not done
 
