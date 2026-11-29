@@ -38,6 +38,8 @@ BEHAVIOUR = {
     "holds_back_tears": "Lips pressed, looked down, eyes glistened",
     "eye_roll": "Rolled the eyes",
     "hard_stare": "Stared without blinking, brows lowered",
+    "flare_then_drop": "Frowned and leaned in, pressed the lips, then looked down",
+    "glare_then_down": "Glared, leaning in, then exhaled and looked down",
 }
 LIST_TIMES = 3  # a behaviour seen up to this often lists its times; more often, a count and the first time
 MIN_HIDDEN = 5  # s: shorter times with the page not visible are not mentioned
