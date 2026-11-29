@@ -1,78 +1,28 @@
-"""Local UI server: serves ui/ and scores a submitted diagnosis form with ground_truth.form_check.
+"""Local UI server: serves ui/ and passes /api/* to a trainr server, so the pages call it on the same origin as they
+will behind Caddy.
 
-    uv run python ui/server.py            # then open http://localhost:8766/
+    python3 ui/server.py                                 # then open http://localhost:8766/
+    TRAINR_API=http://localhost:8200 python3 ui/server.py
 
-POST /api/score?case=case_001  body = schema.DiagnosisForm JSON  ->  review JSON (score, parts, feedback).
-GET  /api/communication?case=case_001  ->  the newest trainr report.json for the case from data/sessions/,
-     or ui/communication_example.json (marked "example": true) while no session has been scored.
-The conversation is not wired up yet, so revealed_facts is None (no "you guessed it" penalty).
+Without ?session=<id> the pages run on example data and need no trainr server. With one, they read and write that
+Session through the API (docker compose up, see the README).
 """
 
 from __future__ import annotations
 
 import json
+import os
 import re
-from dataclasses import asdict
+import urllib.error
+import urllib.request
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from urllib.parse import parse_qs, urlparse
-
-from pydantic import ValidationError
-
-from ground_truth.form_check import CODE_LABELS, POINTS, check_form
-from ground_truth.icd10_rules import rule_for_code
-from ground_truth.schema import DiagnosisForm, load_case
+from urllib.parse import urlparse
 
 UI = Path(__file__).resolve().parent
-SESSIONS = UI.parent / "data" / "sessions"
-CASES = UI.parent / "scenarios" / "ground_truth"
-PORT = 8766
-SAFE = re.compile(r"^case_\d{3}$")
-
-PART_LABELS = {
-    "diagnosis": "Diagnosis", "criteria": "Criteria", "differentials": "Differentials", "risk": "Risk",
-    "psychopathology": "Mental status", "diagnostics": "Further diagnostics", "treatment": "Treatment",
-}
-# feedback line prefix -> part, so the review can group the lines
-PREFIX_PART = [
-    ("Diagnosis", "diagnosis"), ("Your ticked criteria", "criteria"), ("Missed criterion", "criteria"),
-    ("Not present", "criteria"), ("Correct, but", "criteria"), ("You marked", "criteria"),
-    ("Differential", "differentials"), ("You ruled out", "differentials"), ("Risk", "risk"),
-    ("Psychopathology", "psychopathology"), ("Diagnostics", "diagnostics"),
-    ("Treatment", "treatment"), ("Setting", "treatment"),
-]
-
-
-def part_of(line: str) -> str:
-    return next((p for pre, p in PREFIX_PART if line.startswith(pre)), "other")
-
-
-def review(case_id: str, form_json: dict) -> dict:
-    case = load_case(CASES / f"{case_id}.json")
-    form = DiagnosisForm.model_validate(form_json)
-    r = check_form(case, form)
-    rule = rule_for_code(case.diagnosis.icd10)
-    label = lambda cid: rule.criterion(cid).label if rule else cid  # noqa: E731
-    return {
-        **asdict(r),
-        "case_id": case_id,
-        "truth": {"icd10": case.diagnosis.icd10, "label": case.diagnosis.label},
-        "given": {"icd10": form.icd10, "label": CODE_LABELS.get(form.icd10, "")},
-        "parts": [{"id": k, "label": PART_LABELS[k], "points": r.points[k], "max": r.max_points[k]}
-                  for k in POINTS if k in r.points],
-        "criteria_labels": {cid: label(cid) for cid in r.criteria_correct + r.criteria_missed + r.criteria_false},
-        "feedback_by_part": [{"part": part_of(line), "text": line} for line in r.feedback],
-    }
-
-
-def communication(case_id: str) -> dict:
-    """Communication half of the review: the trainr scorer's report (rubric levels 1-5, grade A-E)."""
-    reports = sorted(SESSIONS.glob("*/report.json"), key=lambda p: p.stat().st_mtime, reverse=True) if SESSIONS.exists() else []
-    for path in reports:
-        rep = json.loads(path.read_text())
-        if case_id in (rep.get("scenario"), rep.get("case_id")) or rep.get("session", "").startswith(case_id):
-            return rep | {"example": False}
-    return json.loads((UI / "communication_example.json").read_text())
+PORT = int(os.environ.get("PORT", 8766))
+API = os.environ.get("TRAINR_API", "http://localhost:8000").rstrip("/")
+PASS_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "Cache-Control")
 
 
 class Handler(SimpleHTTPRequestHandler):
@@ -81,32 +31,42 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
+        if url.path.startswith("/api/"):
+            return self._proxy("GET")
         if url.path.endswith(".mp4") and self.headers.get("Range"):
             return self._range(UI / url.path.lstrip("/"))
-        if url.path != "/api/communication":
-            return super().do_GET()
-        case_id = parse_qs(url.query).get("case", ["case_001"])[0]
-        if not SAFE.match(case_id):
-            return self._json(400, {"error": f"unknown case {case_id}"})
-        return self._json(200, communication(case_id))
+        return super().do_GET()
 
     def do_POST(self):
-        url = urlparse(self.path)
-        if url.path != "/api/score":
+        return self._proxy("POST")
+
+    def do_PUT(self):
+        return self._proxy("PUT")
+
+    def _proxy(self, method: str):
+        if not urlparse(self.path).path.startswith("/api/"):
             return self.send_error(404)
-        case_id = parse_qs(url.query).get("case", ["case_001"])[0]
-        if not SAFE.match(case_id) or not (CASES / f"{case_id}.json").exists():
-            return self._json(400, {"error": f"unknown case {case_id}"})
+        n = int(self.headers.get("Content-Length") or 0)
+        body = self.rfile.read(n) if n else None
+        headers = {k: v for k, v in self.headers.items() if k in ("Content-Type", "Range")}
+        req = urllib.request.Request(API + self.path, data=body, method=method, headers=headers)
         try:
-            body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
-            return self._json(200, review(case_id, body))
-        except ValidationError as e:
-            return self._json(422, {"error": "form does not match the schema", "details": e.errors(include_url=False)})
-        except json.JSONDecodeError:
-            return self._json(400, {"error": "body is not JSON"})
+            res = urllib.request.urlopen(req, timeout=120)
+        except urllib.error.HTTPError as e:
+            res = e
+        except OSError as e:
+            return self._json(502, json.dumps({"detail": f"trainr server at {API} not reachable: {e}"}))
+        data = res.read()
+        self.send_response(res.status)
+        for k in PASS_HEADERS:
+            if k != "Content-Length" and res.headers.get(k):
+                self.send_header(k, res.headers[k])
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
 
     def _range(self, path: Path):
-        """Byte ranges for the review's recording, so the video can jump to a moment."""
+        """Byte ranges for the example recording, so the video can jump to a moment."""
         if not path.resolve().is_relative_to(UI) or not path.is_file():
             return self.send_error(404)
         size = path.stat().st_size
@@ -130,24 +90,24 @@ class Handler(SimpleHTTPRequestHandler):
                 self.wfile.write(chunk)
                 left -= len(chunk)
 
-    def _json(self, status: int, data: dict):
-        raw = json.dumps(data, default=str).encode()
+    def _json(self, status: int, raw: str):
+        data = raw.encode()
         self.send_response(status)
         self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(raw)))
+        self.send_header("Content-Length", str(len(data)))
         self.end_headers()
-        self.wfile.write(raw)
+        self.wfile.write(data)
 
 
 if __name__ == "__main__":
     try:
         server = ThreadingHTTPServer(("127.0.0.1", PORT), Handler)
     except OSError as e:
-        if e.errno != 48 and e.errno != 98:  # address already in use (macOS / Linux)
+        if e.errno not in (48, 98):  # address already in use (macOS / Linux)
             raise
         raise SystemExit(
             f"Port {PORT} is already in use, so trainr is probably running already: open http://localhost:{PORT}/\n"
             f"To restart it, stop the old one first:  kill $(lsof -ti tcp:{PORT})"
         )
-    print(f"trainr UI on http://localhost:{PORT}/")
+    print(f"trainr UI on http://localhost:{PORT}/ (API: {API})")
     server.serve_forever()

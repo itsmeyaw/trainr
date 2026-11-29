@@ -464,6 +464,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="vippy-state.js"></script>
+<script src="session.js"></script>
 <script>
 /* What the student sees before the call. Later from scenarios/ground_truth/case_001.json. */
 const CASE = {
@@ -565,9 +566,9 @@ async function finish(why) {
   }
   stopMedia();
   localStorage.setItem(`trainr-note-deadline-${CASE.id}`, String(Date.now() + CASE.note_minutes * 60_000));
-  vippyState.show({ mood: "ok", title: "Saved", text: `Now write the admission note. You have ${CASE.note_minutes} minutes.`, progress: 1 });
+  vippyState.show({ mood: "ok", title: "Saved", text: `Now write the assessment note. You have ${CASE.note_minutes} minutes.`, progress: 1 });
   await wait(1100);
-  location.href = "form.html";
+  location.href = trainr.link("form.html");
 }
 function uploadFailed(retry) {   // for the wiring: an upload that failed for good
   vippyState.show({ mood: "oops", title: "Your recording isn't saved yet", text: "Check your internet connection. Keep this page open.",

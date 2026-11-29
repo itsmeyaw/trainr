@@ -239,6 +239,7 @@ $("#say").textContent = HELLO;
 /* ---------------- start: always a fresh interview (no pause, no resume) ---------------- */
 $("#startBtn").onclick = () => {
   ["notes", "form", "submitted", "review", "note-deadline", "calibration"].forEach((k) => localStorage.removeItem(`trainr-${k}-${NEXT}`));
+  ["trainr-session", "trainr-note-example", "trainr-submitted-example"].forEach((k) => localStorage.removeItem(k));
   location.href = "call.html";
 };
 

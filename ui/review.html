@@ -96,7 +96,7 @@
 
   /* bars: always drawn to their value, grow in once */
   .bars { display: grid; gap: 2px; }
-  .bar { display: grid; grid-template-columns: 190px 1fr 86px; gap: 14px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 0; background: transparent; text-align: left; width: 100%; }
+  .bar { display: grid; grid-template-columns: 270px 1fr 86px; gap: 14px; align-items: center; padding: 8px 10px; border-radius: 12px; border: 0; background: transparent; text-align: left; width: 100%; }
   button.bar:hover, .bar.on { background: var(--panel-2); }
   .bar small { display: block; color: var(--muted); font-size: 11px; }
   .track { height: 12px; border-radius: 999px; background: var(--panel-3); overflow: hidden; }
@@ -136,6 +136,13 @@
   .fb { display: flex; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--panel-2); border: 1px solid var(--line); margin-bottom: 6px; }
   .fb .ic { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--accent-soft); color: var(--accent-text); }
   .fb .ic.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+  .fact q { display: block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); font-style: italic; quotes: "“" "”"; }
+  details.more { margin-top: 10px; }
+  details.more > summary { cursor: pointer; color: var(--muted); font-weight: 600; padding: 6px 0 10px; }
+  .icd { display: grid; grid-template-columns: 1fr auto auto auto; gap: 8px 16px; align-items: center; font-size: 13px; }
+  .icd .hd { font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 700; }
+  .icd small { display: block; color: var(--muted); font-size: 11px; }
+  .icd .badge { justify-self: start; }
   .fb q { display: block; margin-top: 6px; padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); font-style: italic; quotes: "“" "”"; }
   .all-good { color: var(--good); font-weight: 600; }
   .settled .ring .arc, .settled .fill { animation: none; }
@@ -232,19 +239,21 @@
 
 <main><div class="inner" id="inner"></div></main>
 
-<script src="form_data.js"></script>
+<script src="session.js"></script>
 <script>
-const CASE = "case_001";
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-let R = JSON.parse(localStorage.getItem(`trainr-review-${CASE}`) || "null");   // clinical reasoning (form_check)
-let COMM = null;                                                                  // communication (trainr report)
-
-const OUTCOME = {
-  correct: ["good", "Diagnosis correct"], wrong_severity: ["mid", "Right disorder, wrong severity"],
-  wrong_course: ["mid", "Right group, wrong course"], wrong: ["bad", "Wrong diagnosis"],
-};
-const verdict = (t) => t >= 85 ? "Excellent work" : t >= 70 ? "Good, a few gaps" : t >= 50 ? "Partly there" : "Needs more practice";
+const ID = trainr.id;
+const EXAMPLE_MODE = !ID;   // no session: UI only, example files stand in for the server
+let SESSION = null;   // GET /api/sessions/<id>
+let R = null;         // the Record grade (result.record, record.py grade())
+let COMM = null;      // the Interview grade (result.interview with report.json's criteria)
+let NOTE = null;      // the submitted note
+let COMM_ERR = "";    // why the Interview grade failed, as the server says it
+// none: not submitted yet · grading: waiting for the worker · done · failed
+let state = "grading";
+const failed = (x) => !!x && typeof x.error === "string";
+const GRADE_WORD = { A: "Excellent work", B: "Good, a few gaps", C: "Partly there", D: "Needs more practice", E: "Needs more practice" };
 
 const bar = (label, sub, frac, right, attrs = "") => `
   <${attrs ? "button" : "div"} class="bar" ${attrs}><span>${label}${sub ? `<small>${sub}</small>` : ""}</span>
@@ -287,9 +296,11 @@ const vstate = (mood, title, text, acts = "") => `<div class="vstate ${mood}"><i
   <h3>${title}</h3><p>${text}</p>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
 const DEMO = new URLSearchParams(location.search).get("demo");   // ?demo=grading or ?demo=failed shows those states
 let commState = DEMO === "failed" ? "failed" : "grading";      // what to show while COMM is missing
+const retry = `<button class="primary" id="regrade">Try again</button>`;
 function commCard() {
   if (!COMM) return `<div class="card"><h2>Communication</h2>${commState === "failed"
-    ? vstate("oops", "Grading failed", "Something went wrong while scoring your conversation. Your recording is safe.", `<button class="primary" id="regrade">Try again</button>`)
+    ? vstate("oops", "Grading failed", COMM_ERR ? `The server said: ${esc(COMM_ERR)}.` : "Something went wrong while scoring your conversation. Your recording is safe.", retry)
+    : state === "none" ? `<p class="note">Graded after you submit your note.</p>`
     : vstate("busy", "Grading your conversation", "This takes a few minutes. You can leave this page and come back.")}</div>`;
   const o = COMM.overall ?? 0;
   const word = o >= 4.5 ? "Excellent" : o >= 3.5 ? "Good" : o >= 2.5 ? "Partly there" : "Needs more practice";
@@ -299,34 +310,63 @@ function commCard() {
         ${COMM.gates?.length ? `<div class="chiprow">${COMM.gates.map((x) => `<span class="badge bad">Capped at ${x.cap}: ${esc(x.reason)}</span>`).join("")}</div>` : ""}
       </div></div></div>`;
 }
-/* submitted but not scored yet (server was down): score it from here */
-const SUBMITTED = localStorage.getItem(`trainr-submitted-${CASE}`);
-let scoring = "idle";   // idle | busy | offline | error
-async function scoreNow() {
-  scoring = "busy"; render();
-  try {
-    const res = await fetch(`/api/score?case=${CASE}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: SUBMITTED });
-    const data = await res.json();
-    if (!res.ok) { scoring = "error"; return render(); }
-    localStorage.setItem(`trainr-review-${CASE}`, JSON.stringify(data));
-    R = data; scoring = "idle"; render();
-  } catch { scoring = "offline"; render(); }
-}
+/* ---------- the assessment note (Record): record.py grade() ---------- */
+const clinTitle = () => `<h2>Assessment note <small>${R?.example ? `<span class="badge soft">Example data</span>` : ""}</small></h2>`;
 function clinCard() {
-  if (!R && SUBMITTED) {
-    const body = scoring === "busy" ? vstate("busy", "Scoring your note", "Checking your diagnosis, criteria and plan against the case.")
-      : scoring === "error" ? vstate("oops", "Your note couldn't be scored", "The scoring server could not read your note. Open the form and submit it again.", `<a class="primary" href="form.html">Open the form</a>`)
-      : vstate("oops", "Not scored yet", `Your note is saved, but the scoring server isn't running. Start it with <code>uv run python ui/server.py</code>, then try again.`, `<button class="primary" id="scoreNow">Try again</button>`);
-    return `<div class="card"><h2>Clinical reasoning</h2>${body}</div>`;
-  }
-  if (!R) return `<div class="card"><h2>Clinical reasoning</h2><div class="nodata"><p class="note">Fill in the diagnosis form and press Submit.</p><a class="primary" href="form.html">Open the form</a></div></div>`;
-  const [cls, out] = OUTCOME[R.diagnosis] || ["bad", R.diagnosis];
-  return `<div class="card"><h2>Clinical reasoning</h2>
-    <div class="headline">${ring(R.total / 100, "0", "of 100", "clinNum", tone(R.total / 100))}
-      <div><h3>${verdict(R.total)}</h3>
-        <div class="chiprow"><span class="badge ${cls}">${out}</span>${R.reasoning_consistent === false ? `<span class="badge mid">Criteria don't add up</span>` : ""}</div>
-        ${R.diagnosis === "correct" ? "" : `<p class="note" style="margin:10px 0 0">You: <b>${esc(R.given.icd10)}</b> ${esc(R.given.label)} · Case: <b>${esc(R.truth.icd10)}</b> ${esc(R.truth.label)}</p>`}
-      </div></div></div>`;
+  if (state === "none") return `<div class="card">${clinTitle()}<div class="nodata"><p class="note">Write your assessment note and press Submit.</p><a class="primary" href="${trainr.link("form.html")}">Open the note</a></div></div>`;
+  if (failed(R) || (!R && state === "failed")) return `<div class="card">${clinTitle()}${vstate("oops", "Your note couldn't be graded", "Something went wrong while grading. Your note is saved.", retry)}</div>`;
+  if (!R) return `<div class="card">${clinTitle()}${vstate("busy", "Grading your note", "Checking each fact, the ICD-10 checklist and the risk assessment against the interview. This takes a minute or two.")}</div>`;
+  const o = R.overall ?? 0, icd = R.icd10, inNote = R.facts.filter((f) => f.status === "documented").length;
+  const code = icd.code_accepted ? `<span class="badge good">${esc(icd.code)} is right</span>`
+    : `<span class="badge bad">${icd.code ? `Code ${esc(icd.code)}` : "No code"} · case ${esc(icd.expected_code)}</span>`;
+  return `<div class="card">${clinTitle()}
+    <div class="headline">${ring(o / 5, esc(R.grade || "–"), `${o.toFixed(1)} of 5`, "clinNum", tone(o / 5))}
+      <div><h3>${GRADE_WORD[R.grade] || "Graded"}</h3><p>${inNote} of ${R.facts.length} key facts are in your note.</p>
+        <div class="chiprow">${R.capped ? `<span class="badge bad">Capped at D: ${esc(R.cap_reason)}</span>` : ""}${code}</div>
+      </div></div>
+    <div class="bars" style="margin-top:16px">${R.domains.map((d) => bar(esc(d.name), "", (d.score ?? 0) / 5, d.score == null ? "–" : `<b>${d.score.toFixed(1)}</b> / 5`)).join("")}</div></div>`;
+}
+const FACT = {
+  contradicted: ["bad", "Doesn't match the interview"], absent_asked: ["mid", "Asked, not in your note"],
+  absent: ["bad", "Not asked in the interview"], unverified: ["soft", "Not checked"], documented: ["good", "In your note"],
+};
+const factKey = (f) => f.status === "absent" ? (f.asked ? "absent_asked" : "absent") : f.status;
+const factBox = (f) => { const [cls, word] = FACT[factKey(f)];
+  return `<div class="fact"><div class="chiprow"><span class="badge ${cls}">${word}</span></div><b>${esc(f.text)}</b>${f.quote ? `<q>${esc(f.quote)}</q>` : ""}</div>`; };
+function factsCard() {
+  if (!R || failed(R)) return "";
+  const order = ["contradicted", "absent_asked", "absent", "unverified"];
+  const gaps = R.facts.filter((f) => f.status !== "documented").sort((a, b) => order.indexOf(factKey(a)) - order.indexOf(factKey(b)));
+  const ok = R.facts.filter((f) => f.status === "documented");
+  return `<div class="card"><h2>What your note recorded <small>${ok.length}/${R.facts.length}</small></h2>
+    <p class="note" style="margin:-6px 0 14px">The facts this case expects in the note. "Not asked" means the interview never reached it; "Asked, not in your note" means Jordan told you but the note leaves it out.</p>
+    ${gaps.length ? gaps.map(factBox).join("") : `<div class="all-good">✓ Every expected fact is in your note</div>`}
+    ${ok.length ? `<details class="more"><summary>${ok.length} fact${ok.length > 1 ? "s" : ""} in your note</summary>${ok.map(factBox).join("")}</details>` : ""}
+  </div>`;
+}
+const YOU = (r) => r.ticked ? "Present" : r.ruled_out ? "Absent" : "Not assessed";
+function icdCard() {
+  if (!R || failed(R)) return "";
+  const i = R.icd10, ST = { correct: ["good", "Right"], missed: ["bad", "Missed"], wrong: ["bad", "Not present"] };
+  return `<div class="card"><h2>ICD-10 checklist</h2>
+    <div class="icd"><span class="hd">Symptom</span><span class="hd">Case</span><span class="hd">You</span><span></span>
+      ${i.rows.map((r) => `<span>${esc(r.label)}${r.asked ? "" : `<small>Not asked</small>`}</span><span>${r.present ? "Present" : "Absent"}</span>
+        <span>${YOU(r)}</span><span class="badge ${ST[r.status][0]}">${ST[r.status][1]}</span>`).join("")}</div>
+    <p class="note" style="margin:12px 0 0">${i.duration_ok ? "Duration right." : "Duration wrong: the symptoms last longer than two weeks."}
+      Your code <b>${esc(i.code || "none")}</b>${i.implied_code && i.implied_code !== i.code ? `, your ticks add up to <b>${esc(i.implied_code)}</b>` : ""}.
+      Case: <b>${esc(i.expected_code)}</b> ${esc(i.expected_label)}. ${esc(i.why)}</p></div>`;
+}
+function riskCard() {
+  if (!R || failed(R)) return "";
+  const r = R.risk, okOverall = r.overall && r.accepted_overall.includes(r.overall);
+  return `<div class="card"><h2>Risk assessment</h2>
+    ${r.items.map((it) => `<div class="fb"><span class="ic ${it.met ? "" : "bad"}">${it.met ? "✓" : "✕"}</span><span>${esc(it.text)}</span></div>`).join("")}
+    <p class="note" style="margin:10px 0 0">Your overall risk: <b>${esc(r.overall || "not rated")}</b>${okOverall ? "" : ` · fits this case: ${r.accepted_overall.map(esc).join(" or ")}`}</p></div>`;
+}
+function errorsCard() {
+  if (!R || failed(R) || !R.errors.length) return "";
+  return `<div class="card"><h2>Doesn't match the interview</h2>
+    ${R.errors.map((e) => `<div class="fb"><span class="ic bad">!</span><span>${esc(e.problem)}<q>${esc(e.quote)}</q></span></div>`).join("")}</div>`;
 }
 /* Per score: one summary sentence in the score card, then "Next time": every relevant point
    (title + one step). Built only from the scored data, no free text. */
@@ -347,23 +387,13 @@ function commData() {
   return { good, bad };
 }
 function clinData() {
-  const ratio = (p) => p.points / p.max;
-  const label = (id) => R.parts.find((p) => p.id === id)?.label || "";
-  const weak = (id) => { const p = R.parts.find((x) => x.id === id); return p ? ratio(p) : 1; };
-  const good = R.parts.filter((p) => ratio(p) >= .8).sort((a, b) => ratio(b) - ratio(a)).map((p) => ({
-    title: p.label,
-    text: p.id === "diagnosis" && R.diagnosis === "correct" ? `You chose ${esc(R.given.icd10)} ${esc(R.given.label)}, which is right.`
-      : ratio(p) === 1 ? "Complete." : "Nearly complete.",
-  }));
-  const isBad = (f) => /^(Missed|Differential not|Not present|Diagnosis:)/.test(f.text);
-  // weakest part first (risk before everything at equal score), one point per part before any repeats
-  const sorted = [...R.feedback_by_part].sort((a, b) => (weak(a.part) - weak(b.part)) || ((b.part === "risk") - (a.part === "risk")) || (isBad(b) - isBad(a)));
-  const firsts = sorted.filter((f, i) => sorted.findIndex((x) => x.part === f.part) === i);
-  const bad = [...firsts, ...sorted.filter((f) => !firsts.includes(f))].map((f) => {
-    const t = fbText(f.text, label(f.part));
-    return { title: label(f.part), wrong: esc(t.wrong), next: t.ask ? `Ask: <q>${esc(t.ask)}</q>` : "", bad: isBad(f) || f.part === "risk" };
-  });
-  return { good, bad };
+  const KIND = { icd10: "ICD-10 checklist", risk: "Risk assessment" };
+  const bad = [
+    ...(R.capped ? [{ title: "Score capped at D", wrong: esc(R.cap_reason), bad: true }] : []),
+    ...R.feedback.filter((f) => KIND[f.kind]).map((f) => ({ title: KIND[f.kind], wrong: esc(f.text), bad: f.kind === "risk" })),
+    ...R.next_steps.map((n) => ({ title: n.name, next: esc(n.next_step), bad: n.level <= 2 })),
+  ];
+  return { bad };
 }
 // summary in the score card: something positive about the conversation as a whole,
 // from the two strongest areas ("Work on …" is the Next time list below)
@@ -395,7 +425,7 @@ function feedbackCard({ bad }, empty) {
 function commPane() { return COMM ? feedbackCard(commData(), "Nothing below 4/5") : `<div class="card"><p class="note">No communication report yet.</p></div>`; }
 
 /* ---------- recording, the patient's side, what the patient showed (UI only: example files until the server is wired) ---------- */
-const RECORDING = "recording_example.mp4";   // later: /api/sessions/<id>/files/student.mp4
+const RECORDING = EXAMPLE_MODE ? "recording_example.mp4" : trainr.file("student.mp4");
 let DEBRIEF = null, OBSERVED = null, hasVideo = true;
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
 const exampleBadge = (d) => d?.example ? `<span class="badge soft">Example data</span>` : "";
@@ -450,18 +480,11 @@ function sideCard() {
         `<li><p style="margin:0 0 4px">${esc(m.text)}</p>${exchange(m)}</li>`).join("")}</ol>` : ""}` : ""}
   </div>`;
 }
-const MSE_SECTIONS = ["appearance_contact", "affect", "drive_psychomotor"];
+const MSE = [["mse_appearance", "Appearance and behaviour"], ["mse_speech", "Speech"], ["mse_mood_affect", "Mood and affect"]];
 function yourMse() {
-  const F = window.FORM_DATA, form = SUBMITTED ? JSON.parse(SUBMITTED) : null, p = form?.psychopathology;
-  if (!F || !p) return `<p class="empty">Your note isn't submitted yet.</p>`;
-  const human = (id) => id.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-  return MSE_SECTIONS.map((key) => {
-    const title = F.amdp_sections.find((s) => s.key === key)?.en || human(key);
-    const found = F.amdp_items.filter((i) => i.section === key && p.findings?.[i.id] && p.findings[i.id] !== "absent");
-    const body = p.sections_normal?.includes(key) ? "Unremarkable"
-      : found.length ? found.map((i) => `${human(i.id)} (${p.findings[i.id]})`).join(", ") : "Not filled in";
-    return `<div class="sec"><b>${esc(title)}</b><span>${esc(body)}</span></div>`;
-  }).join("");
+  const sec = NOTE?.sections;
+  if (!sec) return `<p class="empty">Your note isn't submitted yet.</p>`;
+  return MSE.map(([k, title]) => `<div class="sec"><b>${title}</b><span>${esc(sec[k]?.trim() || "Not filled in")}</span></div>`).join("");
 }
 function observedCard() {
   return `<div class="card"><h2>What ${esc(PATIENT)} showed <small>${exampleBadge(OBSERVED)}</small></h2>
@@ -478,7 +501,7 @@ function seek(t) {
   document.querySelectorAll(".turns button").forEach((b) => b.classList.toggle("on", +b.dataset.seek === t));
   v.scrollIntoView({ behavior: "smooth", block: "center" });
 }
-function clinPane() { return R ? feedbackCard(clinData(), "Nothing to add") : ""; }
+function clinPane() { return R && !failed(R) ? feedbackCard(clinData(), "Nothing to add") : ""; }
 
 let tab = "clin";
 const partied = new Set();
@@ -509,7 +532,7 @@ function confetti(fromEl) {
   })(t0);
 }
 function celebrate(which, force) {
-  const good = which === "clin" ? R && R.total / 100 >= GOOD : COMM && (COMM.overall || 0) / 5 >= GOOD;
+  const good = which === "clin" ? R && !failed(R) && (R.overall || 0) / 5 >= GOOD : COMM && (COMM.overall || 0) / 5 >= GOOD;
   if (!good || (!force && partied.has(which))) return;
   partied.add(which);
   setTimeout(() => confetti(document.querySelector(".ring")), force ? 0 : 500);
@@ -517,20 +540,18 @@ function celebrate(which, force) {
 function render() {
   $("#inner").innerHTML = `
     <div class="menu" role="tablist">
-      <button role="tab" data-tab="clin" aria-selected="${tab === "clin"}">Clinical reasoning</button>
+      <button role="tab" data-tab="clin" aria-selected="${tab === "clin"}">Assessment note</button>
       <button role="tab" data-tab="comm" aria-selected="${tab === "comm"}">Communication</button>
     </div>
-    <section class="col">${tab === "clin" ? clinCard() + clinPane() + observedCard() : commCard() + recordingCard() + commPane() + sideCard()}</section>`;
+    <section class="col">${tab === "clin" ? clinCard() + clinPane() + factsCard() + `<div class="two split">${icdCard()}${riskCard()}</div>` + errorsCard() + observedCard()
+      : commCard() + recordingCard() + commPane() + sideCard()}</section>`;
   document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
   document.querySelectorAll("[data-seek]").forEach((b) => b.onclick = () => seek(+b.dataset.seek));
   const v = document.getElementById("rec");
   if (v) v.onerror = () => { hasVideo = false; render(); };
-  if (R && $("#clinNum")) { if (document.body.classList.contains("settled")) $("#clinNum").textContent = R.total; else countUp("clinNum", R.total); }
   celebrate(tab);
   const rg = document.getElementById("regrade");
-  if (rg) rg.onclick = () => { commState = "grading"; render(); getJson(`/api/communication?case=${CASE}`).then((c) => { COMM = c; render(); }); };
-  const sn = document.getElementById("scoreNow");
-  if (sn) sn.onclick = scoreNow;
+  if (rg) rg.onclick = regrade;
   // bars and rings animate once; later renders (scoring) just show the values
   setTimeout(() => document.body.classList.add("settled"), 1400);
 }
@@ -552,9 +573,44 @@ sw.checked = localStorage.getItem("trainr-theme") === "light"; applyTheme(sw.che
 sw.onchange = () => applyTheme(sw.checked);
 
 const getJson = (url) => fetch(url).then((r) => r.ok ? r.json() : null).catch(() => null);
-Promise.all([getJson(`/api/communication?case=${CASE}`), getJson("debrief_example.json"), getJson("observed_example.json")])
-  .then(([c, d, o]) => { COMM = DEMO ? null : c; DEBRIEF = d; OBSERVED = o; if (DEMO) tab = "comm"; render(); });
-if (!R && SUBMITTED) scoreNow();
+const LATER = ["submitted", "grading", "done", "failed"];
+async function load() {
+  if (EXAMPLE_MODE) {
+    const [rec, c, d, o] = await Promise.all([getJson("record_example.json"), getJson("communication_example.json"), getJson("debrief_example.json"), getJson("observed_example.json")]);
+    NOTE = JSON.parse(localStorage.getItem("trainr-note-example") || "null") || rec?.note || null;
+    R = DEMO ? null : rec?.record || null; COMM = DEMO ? null : c; DEBRIEF = d; OBSERVED = o;
+    state = DEMO === "failed" ? "failed" : DEMO ? "grading" : "done";
+    if (DEMO) tab = "comm";
+    return render();
+  }
+  try { SESSION = await trainr.session(); } catch (err) {
+    return ($("#inner").innerHTML = `<div class="card">${vstate("oops", "Could not load this session", err.status === 404 ? "This session link is not valid." : "The trainr server did not answer. Check your connection and try again.",
+      `<button class="primary" onclick="location.reload()">Try again</button>`)}</div>`);
+  }
+  NOTE = SESSION.note;
+  const res = SESSION.result || {};
+  state = !LATER.includes(SESSION.status) ? "none" : SESSION.status === "done" ? "done" : SESSION.status === "failed" ? "failed" : "grading";
+  R = res.record || null;
+  commState = failed(res.interview) || (state === "failed" && !res.interview) ? "failed" : "grading";
+  COMM_ERR = failed(res.interview) ? res.interview.error : "";
+  if (res.interview && !failed(res.interview)) {
+    const rep = SESSION.has_report ? await getJson(trainr.file("out/report.json")) : null;
+    COMM = { ...res.interview, criteria: rep?.criteria || res.interview.criteria };
+  }
+  OBSERVED = SESSION.observed ? { lines: SESSION.observed } : null;
+  if (LATER.includes(SESSION.status) && !DEBRIEF) DEBRIEF = await trainr.debrief().catch(() => null);
+  render();
+  if (state === "grading") setTimeout(load, 5000);   // the worker grades in the background; check again
+}
+async function regrade() {
+  if (EXAMPLE_MODE) { commState = "grading"; render(); return load(); }
+  try { await trainr.regrade(); } catch { /* a regrade already running: keep polling */ }
+  R = null; COMM = null; state = "grading"; commState = "grading"; render(); setTimeout(load, 3000);
+}
+// the session's links: "New interview" starts over, the note can't be edited once submitted
+if (!EXAMPLE_MODE) document.querySelector('a[href="form.html"]').style.display = "none";
+document.querySelector('a.primary[href="index.html"]').onclick = () => localStorage.removeItem("trainr-session");
+load();
 </script>
 </body>
 </html>

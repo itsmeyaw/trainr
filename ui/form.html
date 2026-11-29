@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>trainr · Admission note</title>
+<title>trainr · Assessment note</title>
 <link rel="stylesheet" href="shared.css">
 <style>
   /* Same look as call.html: dark after Spline / Discord (Mobbin "Trainer"), light after the Uiverse switch */
@@ -145,7 +145,11 @@
   .seg.sev button.on[data-v=mild] { background: #c7a43a; }
   .seg.sev button.on[data-v=moderate] { background: #d9822b; }
   .seg.sev button.on[data-v=severe] { background: var(--danger); }
-  .seg.tri button.on[data-v=met] { background: var(--ok); color: #0b2a1b; }
+  .seg.tri button.on[data-v=present] { background: var(--ok); color: #0b2a1b; }
+  .rrow { display: grid; grid-template-columns: 220px 1fr; gap: 6px 16px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+  .rrow:first-child { border-top: 0; padding-top: 0; }
+  .rrow label.f { margin: 8px 0 0; font-size: 13px; color: var(--text); font-weight: 500; }
+  .rrow textarea { min-height: 52px; }
   .seg.tri button.on[data-v=absent] { background: var(--panel-3); color: var(--text); }
 
   /* toggle chips */
@@ -218,6 +222,7 @@
     .dx { grid-template-columns: 1fr auto; }
     .dx select { grid-column: 1 / -1; }
     .row { flex-wrap: wrap; }
+    .rrow { grid-template-columns: 1fr; }
     .notes { position: fixed; z-index: 20; left: 14px; right: 14px; bottom: 14px; height: 70vh; box-shadow: 0 18px 50px rgba(0,0,0,.35); }
   }
 </style>
@@ -225,7 +230,7 @@
 <body>
 
 <header class="topbar">
-  <div class="brand"><a href="index.html" title="Home"><div class="logo"></div><b>trainr</b></a><span class="crumb">/</span><h1 class="page-title">Admission note</h1></div>
+  <div class="brand"><a href="index.html" title="Home"><div class="logo"></div><b>trainr</b></a><span class="crumb">/</span><h1 class="page-title">Assessment note</h1></div>
   <div class="top-right">
     <span class="saved" id="saved">Saved</span>
     <div class="clock" id="noteClock" title="Time left for the note" hidden><span class="dot"></span><time id="noteLeft">15:00</time></div>
@@ -258,174 +263,133 @@
 
 <div class="toast" id="toast"></div>
 
-<script src="form_data.js"></script>
+<script src="vippy-state.js"></script>
+<script src="session.js"></script>
 <script src="form_example.js"></script>
 <script>
-const D = window.FORM_DATA;
 const $ = (s, el = document) => el.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-const human = (id) => id.replace(/^F\d+_/, "").replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
-const LABELS = {
-  suicidality: { none: "None", passive_death_wish: "Passive death wish", active_thoughts_no_plan: "Active thoughts, no plan", plans_or_preparation: "Plans or preparation", suicidal_act: "Suicidal act" },
-  certainty: { G: "Confirmed", V: "Suspected", A: "Excluded", Z: "Status post" },
-  diagnostics: { standardized_questionnaire: "Questionnaire (e.g. PHQ-9)", tsh: "TSH", ecg: "ECG", eeg: "EEG", cranial_imaging: "Cranial imaging (CT/MRI)" },
-};
-const lab = (group, id) => LABELS[group]?.[id] ?? human(id);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const ID = trainr.id;
+const EXAMPLE_MODE = !ID;   // no session: UI only, the note stays in this browser
 
-/* ---------------- state (shape = schema.DiagnosisForm) ---------------- */
-const KEY = "trainr-form-case_001";
-const blank = () => ({
-  referral_reason: "", history_present: "", psychiatric_history: "", somatic_history_medication: "",
-  substance_history: "", family_history: "", social_history: "",
-  psychopathology: { sections_normal: [], findings: {}, quotes: [""], leading_syndrome: null, insight: null, willing_for_treatment: null, text: "" },
-  risk: { suicidality: null, plan: null, credibly_distanced: null, able_to_make_agreements: null, protective_factors: [""], harm_to_others: null, safety_plan_agreed: false },
-  psychometrics: [{ name: "PHQ-9", score: "" }],
-  diagnoses: [{ icd10: "", certainty: "G" }],
-  criteria: {},  // id -> "met" | "absent"
-  course: { duration_weeks: "", past_depressive_episodes: "", past_manic_or_hypomanic_episode: null, weeks_from_stressor_to_onset: "" },
-  differentials_excluded: [], other_differentials: [""], assessment: "",
-  further_diagnostics: [], treatment: [], setting: null, shared_decision: false, next_step: "", prognosis: "", epicrisis: "",
-});
-let S = Object.assign(blank(), JSON.parse(localStorage.getItem(KEY) || "{}"));
-let saveT;
+/* placeholders, from web/src/components/note-form.tsx; fields whose label already says it have none */
+const HINT = {
+  hpc: "Onset, duration and course; triggers; effect on work, sleep and daily life",
+  past_psychiatric: "Previous episodes, diagnoses, treatment, admissions",
+  past_medical: "Physical illness, operations",
+  medication_allergies: "Current medication and doses; allergies",
+  family: "Mental illness or suicide in the family",
+  personal: "Upbringing, education, work, relationships",
+  social: "Home, who they live with, support, money, a typical day",
+  substance_use: "Alcohol in units a week, drugs, smoking",
+  forensic: "Police contact, charges, convictions",
+  premorbid: "What they were like before this began",
+  mse_appearance: "Self-care, clothing, eye contact, movement, rapport",
+  mse_speech: "Rate, volume, tone, amount",
+  mse_mood_affect: "Mood in their words; affect as you saw it",
+  mse_thought: "Form; content, including preoccupations and thoughts of self-harm",
+  mse_perception: "Hallucinations, illusions",
+  mse_cognition: "Orientation, attention and memory, as observed",
+  mse_insight: "What they make of it; willingness to accept help",
+  diagnosis: "Name and ICD-10 code, the same code as in the checklist",
+  thoughts: "What, how often, when",
+  plan_intent_means: "Any plan or intent, preparations, access to means",
+  past_attempts: "When, how, what happened after",
+  to_others: "Thoughts or acts of harming anyone",
+  from_others: "Exploitation, abuse, being at risk from others",
+  self_neglect: "Eating, hygiene, managing at home",
+  protective_factors: "People, reasons and plans that keep them safe",
+};
+const SHORT = new Set(["past_medical", "medication_allergies", "forensic", "diagnosis", "mse_perception"]);
+// History is long, so it is split into blocks; a field the template adds later still shows, at the end
+const HISTORY_GROUPS = [
+  ["The problem now", ["presenting_complaint", "hpc"]],
+  ["Background", ["past_psychiatric", "past_medical", "medication_allergies", "family"]],
+  ["Personal and social", ["personal", "social", "substance_use", "forensic", "premorbid"]],
+];
+
+/* ---------------- state: the server's Note (api.py Note, GET /api/note-template) ---------------- */
+const KEY = `trainr-note-${ID || "example"}`;
+const blank = () => ({ scratchpad: "", sections: {}, risk: {}, icd10: { duration_2_weeks: false, symptoms: {}, code: "" } });
+const merge = (n) => { const b = blank(); n = n || {}; return { ...b, ...n, icd10: { ...b.icd10, ...(n.icd10 || {}) } }; };
+let T = null;          // the template
+let SESSION = null;    // GET /api/sessions/<id>
+let S = merge(JSON.parse(localStorage.getItem(KEY) || "null"));
+const mark = (v) => v === true || v === "present" ? "present" : v === "absent" ? "absent" : "";
+const filled = (v) => !!String(v ?? "").trim();
+
+let saveT, saving = Promise.resolve(true);
 function save() {
   $("#saved").textContent = "Saving…"; clearTimeout(saveT);
-  saveT = setTimeout(() => { localStorage.setItem(KEY, JSON.stringify(S)); $("#saved").textContent = "Saved"; }, 300);
+  saveT = setTimeout(flush, 600);
   updateProgress();
 }
-const get = (path) => path.split(".").reduce((o, k) => o?.[k], S);
-const set = (path, v) => { const ks = path.split("."); const last = ks.pop(); ks.reduce((o, k) => o[k], S)[last] = v; save(); };
+function flush() {
+  clearTimeout(saveT);
+  S.scratchpad = notesText();
+  localStorage.setItem(KEY, JSON.stringify(S));
+  if (EXAMPLE_MODE) { $("#saved").textContent = "Saved"; return Promise.resolve(true); }
+  saving = trainr.putNote(S).then(() => { $("#saved").textContent = "Saved"; return true; },
+    (err) => { $("#saved").textContent = err.status ? "Not saved" : "Not saved: no connection"; return false; });
+  return saving;
+}
 
 /* ---------------- small builders ---------------- */
-const ta = (path, label, ph = "", rows = 3) =>
-  `<label class="f">${label}</label><textarea data-path="${path}" rows="${rows}" placeholder="${esc(ph)}">${esc(get(path))}</textarea>`;
-const seg = (path, opts, cls = "") =>
-  `<div class="seg ${cls}" data-seg="${path}">${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(get(path)) === String(v) ? "on" : ""}">${l}</button>`).join("")}</div>`;
-const yn = (path) => seg(path, [["true", "Yes"], ["false", "No"], ["null", "Not assessed"]]);
-const chips = (path, ids, group) =>
-  `<div class="chips" data-chips="${path}">${ids.map((id) => `<button type="button" class="chip ${get(path).includes(id) ? "on" : ""}" data-v="${id}">${lab(group, id)}</button>`).join("")}</div>`;
-const list = (path, ph) => `<div data-list="${path}">${get(path).map((v, i) =>
-  `<div class="list-item"><input type="text" data-li="${i}" value="${esc(v)}" placeholder="${esc(ph)}"><button class="x" data-del="${i}" title="Remove">✕</button></div>`).join("")}
-  <button class="add" data-addto="${path}">+ Add</button></div>`;
+const fld = (group, key, label, rows) =>
+  `<label class="f" for="f-${key}">${esc(label)}</label><textarea id="f-${key}" data-${group}="${key}" rows="${rows ?? (SHORT.has(key) ? 2 : 3)}" placeholder="${esc(HINT[key] || "")}">${esc(S[group][key] || "")}</textarea>`;
+const seg = (attr, value, opts, cls = "") =>
+  `<div class="seg ${cls}" ${attr}>${opts.map(([v, l]) => `<button type="button" data-v="${v}" class="${String(value ?? "") === v ? "on" : ""}">${l}</button>`).join("")}</div>`;
 const row = (label, sub, control) => `<div class="row"><div class="lbl"><b>${label}</b>${sub ? `<small>${sub}</small>` : ""}</div>${control}</div>`;
+const group = (name) => T.sections.find((g) => g.group === name) || { fields: [] };
+const MARKS = [["present", "Present"], ["absent", "Absent"], ["", "Not assessed"]];
+const symptoms = (title, fields) => {
+  const n = fields.filter((f) => mark(S.icd10.symptoms[f.key])).length;
+  return `<div class="block"><h3>${title} <small>${n}/${fields.length} assessed</small></h3>
+    ${fields.map((f) => row(esc(f.label), "", seg(`data-sym="${f.key}"`, mark(S.icd10.symptoms[f.key]), MARKS, "tri"))).join("")}</div>`;
+};
 
-/* ---------------- tabs ---------------- */
+/* ---------------- tabs: history and mental state first, then risk and the ICD-10 checklist, the assessment last ---------------- */
 const TABS = [
-  { id: "history", name: "History", render: () => `
-    <h1>History</h1><p class="sub">In the usual order of an admission note.</p>
-    <div class="block">${ta("referral_reason", "Reason for referral", "Who referred, why now?", 2)}</div>
-    <div class="block">${ta("history_present", "Current illness", "Symptoms, onset, course, triggers…", 5)}</div>
-    <div class="grid2">
-      <div class="block">${ta("psychiatric_history", "Psychiatric history", "Earlier episodes, treatment, hypomania?")}</div>
-      <div class="block">${ta("somatic_history_medication", "Physical health & medication", "Illnesses, tests, current medication")}</div>
-      <div class="block">${ta("substance_history", "Alcohol & drugs", "Amount, frequency, nicotine, drugs")}</div>
-      <div class="block">${ta("family_history", "Family history", "Mental illness or suicide in the family")}</div>
-    </div>
-    <div class="block">${ta("social_history", "Social history", "Living situation, work, relationships, finances, biography")}</div>`,
-    filled: () => ["referral_reason", "history_present", "psychiatric_history", "somatic_history_medication", "substance_history", "family_history", "social_history"].map((k) => !!S[k].trim()) },
+  { id: "history", name: "History", render: () => {
+    const fields = group("History").fields, used = new Set(HISTORY_GROUPS.flatMap(([, ks]) => ks));
+    const rest = fields.filter((f) => !used.has(f.key));
+    const by = (ks) => ks.map((k) => fields.find((f) => f.key === k)).filter(Boolean);
+    return `<h1>History</h1><p class="sub">In the order of a psychiatric assessment.</p>
+      ${HISTORY_GROUPS.map(([title, ks], i) => `<div class="block"><h3>${title}</h3>
+        ${i ? `<div class="grid2">${by(ks).map((f) => `<div>${fld("sections", f.key, f.label, 3)}</div>`).join("")}</div>`
+            : by(ks).map((f) => fld("sections", f.key, f.label, f.key === "hpc" ? 6 : 2)).join("")}</div>`).join("")}
+      ${rest.length ? `<div class="block">${rest.map((f) => fld("sections", f.key, f.label)).join("")}</div>` : ""}`;
+  }, filled: () => group("History").fields.map((f) => filled(S.sections[f.key])) },
 
-  { id: "mse", name: "Mental status", render: () => `
-    <h1>Mental status</h1><p class="sub">Mark a section as unremarkable, or rate the findings.</p>
-    ${D.amdp_sections.map((s) => {
-      const items = D.amdp_items.filter((i) => i.section === s.key && !i.id.startsWith("disoriented_"));
-      const normal = S.psychopathology.sections_normal.includes(s.key);
-      const n = items.filter((i) => S.psychopathology.findings[i.id]).length;
-      return `<details class="sec ${normal ? "normal" : ""}" data-sec="${s.key}">
-        <summary><svg class="i chev" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>
-          <span class="nm">${sectionName(s)}</span>
-          <span class="count">${n ? `${n} finding${n > 1 ? "s" : ""}` : ""}</span>
-          <button type="button" class="pill-ok ${normal ? "on" : ""}" data-normal="${s.key}">Unremarkable</button>
-        </summary>
-        <div class="items">${items.map((i) => row(human(i.id), i.definition,
-          `<div class="seg sev" data-find="${i.id}">${["absent", "mild", "moderate", "severe"].map((v) =>
-            `<button type="button" data-v="${v}" class="${(S.psychopathology.findings[i.id] || "absent") === v ? "on" : ""}">${v === "absent" ? "–" : v}</button>`).join("")}</div>`)).join("")}</div>
-      </details>`;
-    }).join("")}
-    <div class="grid2" style="margin-top:14px">
-      <div class="block">
-        <label class="f">Leading syndrome</label>
-        <select data-path="psychopathology.leading_syndrome"><option value="">Choose…</option>${D.syndromes.map((s) => `<option value="${s}" ${S.psychopathology.leading_syndrome === s ? "selected" : ""}>${human(s)}</option>`).join("")}</select>
-        <label class="f">Insight into illness</label>${yn("psychopathology.insight")}
-        <label class="f">Willing to be treated</label>${yn("psychopathology.willing_for_treatment")}
-      </div>
-      <div class="block"><label class="f">Patient quotes</label><p class="hint">Short quotes that show the key findings.</p>${list("psychopathology.quotes", "“…”")}</div>
-    </div>
-    <div class="block">${ta("psychopathology.text", "Findings as prose", "Awake, fully oriented. Contact…", 6)}</div>`,
-    filled: () => [S.psychopathology.sections_normal.length + Object.keys(S.psychopathology.findings).length >= D.amdp_sections.length - 1, !!S.psychopathology.leading_syndrome, !!S.psychopathology.text.trim()] },
+  { id: "mse", name: "Mental state", render: () => `
+    <h1>Mental state</h1><p class="sub">What you saw and heard in the interview.</p>
+    <div class="grid2">${group("Mental state examination").fields.map((f) => `<div class="block">${fld("sections", f.key, f.label)}</div>`).join("")}</div>`,
+    filled: () => group("Mental state examination").fields.map((f) => filled(S.sections[f.key])) },
 
   { id: "risk", name: "Risk", render: () => `
     <h1>Risk</h1><p class="sub">Danger to self and others.</p>
-    <div class="block"><h3>Suicidality</h3><p class="hint">Highest level the patient described.</p>
-      ${seg("risk.suicidality", [...D.suicidality.map((s) => [s, lab("suicidality", s)]), ["not_assessed", "Not assessed"]])}</div>
-    <div class="block">
-      ${row("Concrete plan", "Method, time, preparations", yn("risk.plan"))}
-      ${row("Credibly distanced", "Credibly distances themself from suicide", yn("risk.credibly_distanced"))}
-      ${row("Able to make agreements", "Can reliably agree to a plan", yn("risk.able_to_make_agreements"))}
-      ${row("Danger to others", "", yn("risk.harm_to_others"))}
-      ${row("Safety plan agreed", "Emergency plan made with the patient", seg("risk.safety_plan_agreed", [["true", "Yes"], ["false", "No"]]))}
-    </div>
-    <div class="block"><h3>Protective factors</h3><p class="hint">What keeps the patient going.</p>${list("risk.protective_factors", "e.g. family, pet, plans")}</div>`,
-    filled: () => [!!S.risk.suicidality, S.risk.plan !== null, S.risk.credibly_distanced !== null, S.risk.able_to_make_agreements !== null, S.risk.protective_factors.some((p) => p.trim())] },
+    <div class="block">${T.risk.map((f) => `<div class="rrow"><label class="f" for="f-${f.key}">${esc(f.label)}</label>
+      <textarea id="f-${f.key}" data-risk="${f.key}" rows="2" placeholder="${esc(HINT[f.key] || "")}">${esc(S.risk[f.key] || "")}</textarea></div>`).join("")}</div>
+    <div class="block"><h3>Overall risk</h3><p class="hint">Your rating of the risk now.</p>
+      ${seg(`data-overall`, S.risk.overall || "", T.risk_levels.map((l) => [l, cap(l)]))}</div>`,
+    filled: () => [...T.risk.map((f) => filled(S.risk[f.key])), filled(S.risk.overall)] },
 
-  { id: "dx", name: "Diagnosis", render: () => {
-    const main = S.diagnoses.find((d) => ["G", "V"].includes(d.certainty) && d.icd10) || S.diagnoses[0];
-    const opt = D.codes.find((o) => o.code === main?.icd10);
-    const groups = opt ? [...new Set(opt.criteria.map((c) => c.group))] : [];
-    return `
-    <h1>Diagnosis</h1><p class="sub">ICD-10-GM with certainty. The first G or V entry is the main diagnosis.</p>
-    <div class="block"><h3>Diagnoses</h3>
-      ${S.diagnoses.map((d, i) => `<div class="dx">
-        <select data-dx="${i}"><option value="">Choose a code…</option>${D.codes.map((o) => `<option value="${o.code}" ${d.icd10 === o.code ? "selected" : ""}>${o.code} · ${esc(o.label)}</option>`).join("")}</select>
-        <div class="seg" data-cert="${i}">${D.certainty.map((c) => `<button type="button" data-v="${c}" class="${d.certainty === c ? "on" : ""}" >${lab("certainty", c)}</button>`).join("")}</div>
-        <button class="x" data-dxdel="${i}" title="Remove" ${S.diagnoses.length < 2 ? "disabled" : ""}>✕</button>
-      </div>`).join("")}
-      <button class="add" id="dxAdd">+ Add diagnosis</button>
-    </div>
-    <div class="block"><h3>Criteria <small>${opt ? `for ${opt.code}` : "choose a main diagnosis first"}</small></h3>
-      ${groups.map((g) => `<div class="group-title">${human(g)}</div>` + opt.criteria.filter((c) => c.group === g).map((c) =>
-        row(c.label, "", `<div class="seg tri" data-crit="${c.id}">${[["met", "Present"], ["absent", "Absent"], ["", "Not asked"]].map(([v, l]) =>
-          `<button type="button" data-v="${v}" class="${(S.criteria[c.id] || "") === v ? "on" : ""}">${l}</button>`).join("")}</div>`)).join("")).join("")}
-    </div>
-    <div class="grid2">
-      <div class="block"><h3>Course</h3>
-        <label class="f">Duration of current episode (weeks)</label><input type="number" min="0" step="0.5" data-path="course.duration_weeks" value="${esc(S.course.duration_weeks)}">
-        <label class="f">Earlier depressive episodes</label><input type="number" min="0" data-path="course.past_depressive_episodes" value="${esc(S.course.past_depressive_episodes)}">
-        <label class="f">Weeks from stressor to onset</label><input type="number" min="0" step="0.5" data-path="course.weeks_from_stressor_to_onset" value="${esc(S.course.weeks_from_stressor_to_onset)}">
-        <label class="f">Ever (hypo)manic?</label>${yn("course.past_manic_or_hypomanic_episode")}
-      </div>
-      <div class="block"><h3>Questionnaires</h3><p class="hint">If you used one.</p>
-        ${S.psychometrics.map((p, i) => `<div class="list-item"><input type="text" data-pm="${i}" data-k="name" value="${esc(p.name)}" placeholder="Name"><input type="number" style="max-width:90px" data-pm="${i}" data-k="score" value="${esc(p.score)}" placeholder="Score"><button class="x" data-pmdel="${i}">✕</button></div>`).join("")}
-        <button class="add" id="pmAdd">+ Add</button>
-      </div>
-    </div>`;
-  }, filled: () => [S.diagnoses.some((d) => d.icd10), Object.keys(S.criteria).length >= 3, S.course.duration_weeks !== ""] },
+  { id: "icd10", name: "ICD-10 checklist", render: () => `
+    <h1>ICD-10 checklist</h1><p class="sub">Depressive episode criteria: mark each symptom, then give the code they add up to.</p>
+    <div class="block">${row("Symptoms for at least two weeks", "", seg("data-duration", String(!!S.icd10.duration_2_weeks), [["true", "Yes"], ["false", "No"]]))}</div>
+    ${symptoms("Core symptoms", T.icd10.core)}
+    ${symptoms("Other symptoms", T.icd10.other)}
+    <div class="block"><label class="f" for="f-code">ICD-10 code</label>
+      <input type="text" id="f-code" data-code placeholder="e.g. F32.0" value="${esc(S.icd10.code || "")}" style="max-width:220px"></div>`,
+    filled: () => [...[...T.icd10.core, ...T.icd10.other].map((f) => !!mark(S.icd10.symptoms[f.key])), filled(S.icd10.code)] },
 
-  { id: "assess", name: "Assessment", render: () => `
-    <h1>Assessment</h1><p class="sub">From syndrome to diagnosis, and why not the alternatives.</p>
-    <div class="block"><h3>Differentials ruled out</h3><p class="hint">Tick what you actively excluded in the interview.</p>
-      <div class="chips" data-chips="differentials_excluded">${D.differentials.map((c) => `<button type="button" class="chip ${S.differentials_excluded.includes(c) ? "on" : ""}" data-v="${c}">${c} · ${esc(differentialLabel(c))}</button>`).join("")}</div>
-      <label class="f" style="margin-top:14px">Other codes ruled out</label><p class="hint">e.g. a physical cause, as ICD-10 code (E03, F06…)</p>
-      ${list("other_differentials", "ICD-10 code")}
-    </div>
-    <div class="block">${ta("assessment", "Summary assessment", "Leading syndrome, which criteria are met, why this diagnosis…", 8)}</div>`,
-    filled: () => [S.differentials_excluded.length > 0 || S.other_differentials.some((c) => c.trim()), !!S.assessment.trim()] },
-
-  { id: "plan", name: "Plan", render: () => `
-    <h1>Plan</h1><p class="sub">Further diagnostics, treatment and the next step.</p>
-    <div class="block"><h3>Further diagnostics</h3>${chips("further_diagnostics", D.diagnostics, "diagnostics")}</div>
-    <div class="block"><h3>Treatment</h3>${chips("treatment", D.treatments, "treatments")}</div>
-    <div class="block">${ta("next_step", "Next step", "What happens now, follow-up", 2)}</div>
-    <div class="grid2">
-      <div class="block">${ta("prognosis", "Prognosis", "", 4)}</div>
-      <div class="block">${ta("epicrisis", "Epicrisis", "Short summary like in a discharge letter", 4)}</div>
-    </div>`,
-    filled: () => [S.further_diagnostics.length > 0, S.treatment.length > 0, !!S.next_step.trim()] },
+  { id: "assess", name: "Assessment", render: () => {
+    const f = group("Assessment").fields;
+    return `<h1>Assessment</h1><p class="sub">Formulation, diagnosis, what else it could be, and the plan.</p>
+      ${f.map((x) => `<div class="block">${fld("sections", x.key, x.label, x.key === "diagnosis" ? 2 : 5)}</div>`).join("")}`;
+  }, filled: () => group("Assessment").fields.map((f) => filled(S.sections[f.key])) },
 ];
-const sectionName = (s) => s.key === "consciousness_orientation" ? "Consciousness" : s.en;
-function differentialLabel(c) {
-  const hit = D.codes.find((o) => o.code.startsWith(c));
-  return ({ F10: "Alcohol use", F20: "Schizophrenia", F31: "Bipolar disorder", F32: "Depressive episode", F33: "Recurrent depression", F41: "Anxiety disorder", F43: "Stress / adjustment" })[c] || hit?.label || "";
-}
 
 let current = 0;
 function renderTabs() {
@@ -437,127 +401,86 @@ function renderTabs() {
   updateProgress();
 }
 function updateProgress() {
+  if (!T) return;
   const all = TABS.flatMap((t) => t.filled());
   const pct = Math.round(100 * all.filter(Boolean).length / all.length);
-  if ($("#pct")) { $("#pct").textContent = `${pct}%`; $("#barFill").style.width = `${pct}%`; }
+  $("#pct").textContent = `${pct}%`; $("#barFill").style.width = `${pct}%`;
   document.querySelectorAll(".tab").forEach((el, i) => {
     const f = TABS[i].filled(), k = f.filter(Boolean).length;
     el.querySelector(".done").className = `done ${k === f.length ? "full" : k ? "part" : ""}`;
   });
 }
 function renderPane() {
-  const open = [...document.querySelectorAll("details.sec[open]")].map((d) => d.dataset.sec);
   const y = $(".pane")?.scrollTop || 0;
   $("#panes").innerHTML = `<div class="pane active" id="pane">${TABS[current].render()}</div>`;
-  open.forEach((k) => $(`details[data-sec="${k}"]`)?.setAttribute("open", ""));
   $(".pane").scrollTop = y;
   $("#prev").hidden = !current;
   $("#next").textContent = current === TABS.length - 1 ? "Submit" : "Next →";
 }
-function go(i) { current = i; renderTabs(); renderPane(); $(".pane").scrollTop = 0; }
+function go(i) { current = i; history.replaceState(null, "", `${location.search}#${TABS[i].id}`); renderTabs(); renderPane(); $(".pane").scrollTop = 0; }
 
 /* ---------------- events (delegated) ---------------- */
-const parse = (v) => v === "true" ? true : v === "false" ? false : v === "null" ? null : v;
 document.addEventListener("input", (e) => {
-  const el = e.target;
-  if (el.dataset.path) set(el.dataset.path, el.value === "" && el.tagName === "SELECT" ? null : el.value);
-  else if (el.dataset.li !== undefined) { get(el.closest("[data-list]").dataset.list)[+el.dataset.li] = el.value; save(); }
-  else if (el.dataset.pm !== undefined) { S.psychometrics[+el.dataset.pm][el.dataset.k] = el.value; save(); }
-});
-document.addEventListener("change", (e) => {
-  const el = e.target;
-  if (el.dataset.dx !== undefined) { S.diagnoses[+el.dataset.dx].icd10 = el.value; save(); renderPane(); }
+  const el = e.target, d = el.dataset;
+  if (d.sections) S.sections[d.sections] = el.value;
+  else if (d.risk) S.risk[d.risk] = el.value;
+  else if (d.code !== undefined) S.icd10.code = el.value;
+  else return;
+  save();
 });
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  const p = b.parentElement;
+  const p = b.parentElement, d = p.dataset;
   if (b.dataset.tab) return go(+b.dataset.tab);
-  if (b.dataset.normal) {
-    e.preventDefault();
-    const arr = S.psychopathology.sections_normal, k = b.dataset.normal;
-    arr.includes(k) ? arr.splice(arr.indexOf(k), 1) : arr.push(k);
-    save(); return renderPane();
-  }
-  if (p.dataset.seg) { set(p.dataset.seg, parse(b.dataset.v)); return renderPane(); }
-  if (p.dataset.find) {
-    const f = S.psychopathology.findings;
-    b.dataset.v === "absent" ? delete f[p.dataset.find] : f[p.dataset.find] = b.dataset.v;
-    save(); return renderPane();
-  }
-  if (p.dataset.crit) { b.dataset.v ? S.criteria[p.dataset.crit] = b.dataset.v : delete S.criteria[p.dataset.crit]; save(); return renderPane(); }
-  if (p.dataset.cert) { S.diagnoses[+p.dataset.cert].certainty = b.dataset.v; save(); return renderPane(); }
-  if (p.dataset.chips) { const a = get(p.dataset.chips), v = b.dataset.v; a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); save(); return b.classList.toggle("on"); }
-  if (b.dataset.addto) { get(b.dataset.addto).push(""); save(); return renderPane(); }
-  if (b.dataset.del) { const a = get(b.closest("[data-list]").dataset.list); a.splice(+b.dataset.del, 1); if (!a.length) a.push(""); save(); return renderPane(); }
-  if (b.id === "dxAdd") { S.diagnoses.push({ icd10: "", certainty: "V" }); save(); return renderPane(); }
-  if (b.dataset.dxdel) { S.diagnoses.splice(+b.dataset.dxdel, 1); save(); return renderPane(); }
-  if (b.id === "pmAdd") { S.psychometrics.push({ name: "", score: "" }); save(); return renderPane(); }
-  if (b.dataset.pmdel) { S.psychometrics.splice(+b.dataset.pmdel, 1); save(); return renderPane(); }
+  if (d.sym) { b.dataset.v ? S.icd10.symptoms[d.sym] = b.dataset.v : delete S.icd10.symptoms[d.sym]; }
+  else if (d.overall !== undefined) S.risk.overall = b.dataset.v;
+  else if (d.duration !== undefined) S.icd10.duration_2_weeks = b.dataset.v === "true";
+  else return;
+  save(); renderTabs(); renderPane();
 });
 $("#prev").onclick = () => current && go(current - 1);
 $("#next").onclick = () => current < TABS.length - 1 ? go(current + 1) : submit();
-$("#submitTop").onclick = submit;
+$("#submitTop").onclick = () => submit();
+// example answers: for trying the UI, and in a session only with ?example=1
+$("#exampleBtn").hidden = !EXAMPLE_MODE && new URLSearchParams(location.search).get("example") !== "1";
 $("#exampleBtn").onclick = () => {
-  const empty = JSON.stringify(S) === JSON.stringify(blank());
+  const empty = JSON.stringify({ ...S, scratchpad: "" }) === JSON.stringify(blank());
   if (!empty && !confirm("Replace your answers with the example?")) return;
-  S = Object.assign(blank(), structuredClone(window.FORM_EXAMPLE));
+  S = merge(structuredClone(window.FORM_EXAMPLE));
   save(); renderTabs(); renderPane();
 };
 
-/* ---------------- submit: build schema.DiagnosisForm JSON ---------------- */
-const num = (v) => v === "" || v == null ? null : Number(v);
-function toDiagnosisForm() {
-  const crit = Object.entries(S.criteria);
-  const course = S.course.duration_weeks === "" ? null : {
-    duration_weeks: num(S.course.duration_weeks),
-    past_depressive_episodes: num(S.course.past_depressive_episodes) ?? 0,
-    past_manic_or_hypomanic_episode: S.course.past_manic_or_hypomanic_episode === true,
-    weeks_from_stressor_to_onset: num(S.course.weeks_from_stressor_to_onset),
-  };
-  return {
-    referral_reason: S.referral_reason, history_present: S.history_present, psychiatric_history: S.psychiatric_history,
-    somatic_history_medication: S.somatic_history_medication, substance_history: S.substance_history,
-    family_history: S.family_history, social_history: S.social_history,
-    psychopathology: { ...S.psychopathology, quotes: S.psychopathology.quotes.filter((q) => q.trim()) },
-    risk: { ...S.risk, protective_factors: S.risk.protective_factors.filter((p) => p.trim()) },
-    psychometrics: Object.fromEntries(S.psychometrics.filter((p) => p.name && p.score !== "").map((p) => [p.name, Number(p.score)])),
-    diagnoses: S.diagnoses.filter((d) => d.icd10).map((d) => ({ icd10: d.icd10, certainty: d.certainty, label: D.code_labels[d.icd10] || "" })),
-    criteria_met: crit.filter(([, v]) => v === "met").map(([k]) => k),
-    criteria_absent: crit.filter(([, v]) => v === "absent").map(([k]) => k),
-    course,
-    differentials_excluded: [...S.differentials_excluded, ...S.other_differentials.map((c) => c.trim().toUpperCase()).filter(Boolean)], assessment: S.assessment,
-    further_diagnostics: S.further_diagnostics, treatment: S.treatment, setting: S.setting,
-    shared_decision: S.shared_decision, next_step: S.next_step, prognosis: S.prognosis, epicrisis: S.epicrisis,
-  };
-}
+/* ---------------- submit: the server grades the note; nothing is required, empty parts only warn ---------------- */
+let submitting = false;
 async function submit(forced = false) {
-  const missing = [];
-  if (!S.diagnoses.some((d) => d.icd10)) missing.push("Diagnosis: at least one ICD-10 code");
-  if (!S.risk.suicidality) missing.push("Risk: suicidality (or “Not assessed”)");
-  if (missing.length && forced !== true) return toast(`<b>Still missing</b><ul>${missing.map((m) => `<li>${m}</li>`).join("")}</ul>`);
-  const form = toDiagnosisForm();
-  localStorage.setItem("trainr-submitted-case_001", JSON.stringify(form));
+  if (submitting) return;
+  const empty = TABS.map((t) => [t.name, t.filled().filter((x) => !x).length]).filter(([, n]) => n);
+  if (empty.length && forced !== true) {
+    return toast(`<b>Some parts are empty</b><ul>${empty.map(([n, k]) => `<li>${n}: ${k} empty</li>`).join("")}</ul>
+      <div style="display:flex;gap:8px;margin-top:10px"><button class="ghost" onclick="hideToast()">Keep writing</button>
+      <button class="primary" onclick="submit(true)">Submit anyway</button></div>`, 0);
+  }
+  submitting = true; hideToast();
+  $("#submitTop").disabled = true; $("#saved").textContent = "Submitting…";
+  if (EXAMPLE_MODE) { flush(); localStorage.setItem("trainr-submitted-example", "1"); return (location.href = "review.html"); }
   try {
-    const res = await fetch("/api/score?case=case_001", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(form) });
-    const data = await res.json();
-    if (!res.ok) return toast(`<b>Could not score the form</b><div class="hint" style="margin:4px 0 0">${esc(data.error || res.status)}</div>`);
-    localStorage.setItem("trainr-review-case_001", JSON.stringify(data));
-    location.href = "review.html";
-  } catch {
-    // no scoring server: the note is saved, the review page scores it as soon as the server runs
-    localStorage.removeItem("trainr-review-case_001");
-    location.href = "review.html";
+    if (!(await flush())) throw new Error("Your note could not be saved. Check your connection and try again.");
+    await trainr.submit();
+    location.href = trainr.link("review.html");
+  } catch (err) {
+    submitting = false; $("#submitTop").disabled = false; $("#saved").textContent = "Not submitted";
+    toast(`<b>Could not submit</b><div class="hint" style="margin:4px 0 0">${esc(err.message)}</div>`);
   }
 }
-function toast(html) {
+function toast(html, ms = 5000) {
   const t = $("#toast"); t.innerHTML = html; t.classList.add("show");
-  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 5000);
+  clearTimeout(t._h); if (ms) t._h = setTimeout(() => t.classList.remove("show"), ms);
 }
+function hideToast() { $("#toast").classList.remove("show"); }
 
-/* ---------------- note countdown: starts when the interview ends, submits the note at 0:00 ---------------- */
-(function noteCountdown() {
-  const end = +localStorage.getItem("trainr-note-deadline-case_001");
-  if (!end || localStorage.getItem("trainr-submitted-case_001")) return;
+/* ---------------- note countdown: from the end of the interview, submits the note at 0:00 ---------------- */
+function noteCountdown(end) {
+  if (!end) return;
   const clock = $("#noteClock"); clock.hidden = false;
   let warned = false;
   const tick = () => {
@@ -567,7 +490,7 @@ function toast(html) {
     if (left === 0) { clearInterval(timer); localStorage.removeItem("trainr-note-deadline-case_001"); submit(true); }
   };
   const timer = setInterval(tick, 250); tick();
-})();
+}
 
 /* ---------------- theme (shared with call.html) ---------------- */
 const sw = $("#themeSwitch");
@@ -590,6 +513,10 @@ function loadNotes() {
   notesEl.replaceChildren(...lines.filter((l) => l.textContent.trim()));
 }
 loadNotes();
+// the scratchpad the server keeps with the note: the call's notes as plain lines
+function notesText() {
+  return [...notesEl.children].map((l) => l.textContent.replace(/\u00a0/g, " ").trim()).filter(Boolean).join("\n");
+}
 addEventListener("storage", (e) => e.key === "trainr-notes-case_001" && loadNotes());
 let lastField = null;
 document.addEventListener("focusin", (e) => { if (e.target.matches("textarea, input[type=text]")) lastField = e.target; });
@@ -624,7 +551,29 @@ $("#notesBtn").title = "Show your interview notes · hold to move them to the ot
 $("#notesBtn").onclick = () => { if (held) { held = false; return; } showNotes(document.querySelector(".wrap").classList.contains("no-notes")); };
 $("#notesClose").onclick = () => showNotes(false);
 
-go(Math.max(0, TABS.findIndex((t) => `#${t.id}` === location.hash)));
+/* ---------------- start: template and session, then the form ---------------- */
+const parseUtc = (t) => Date.parse(/Z|[+-]\d\d:?\d\d$/.test(t) ? t : `${t}Z`);
+const LATER = ["submitted", "grading", "done", "failed"];
+(async function start() {
+  try {
+    T = await trainr.template();
+    if (EXAMPLE_MODE) {
+      if (!localStorage.getItem("trainr-submitted-example")) noteCountdown(+localStorage.getItem("trainr-note-deadline-case_001") || 0);
+    } else {
+      SESSION = await trainr.session();
+      if (LATER.includes(SESSION.status)) return location.replace(trainr.link("review.html"));
+      if (Object.keys(SESSION.note || {}).length) S = merge(SESSION.note);   // the server's copy is the one graded
+      if (SESSION.interview_ended_at) noteCountdown(parseUtc(SESSION.interview_ended_at) + SESSION.case.door_note.note_minutes * 60_000);
+      if (SESSION.status === "created") toast("<b>The interview has not started.</b> You can write, but you can submit only after the interview.", 0);
+    }
+  } catch (err) {
+    return vippyState.show({ mood: "oops", title: "Could not load your note",
+      text: err.status === 404 ? "This session link is not valid." : "The trainr server did not answer. Check your connection and try again.",
+      actions: [{ label: "Try again", kind: "primary", onClick: () => location.reload() }, { label: "Home", onClick: () => (location.href = "index.html") }] });
+  }
+  go(Math.max(0, TABS.findIndex((t) => `#${t.id}` === location.hash)));
+})();
+addEventListener("pagehide", () => { if (saveT) flush(); });
 </script>
 </body>
 </html>
