@@ -13,9 +13,10 @@ patient_persona: >
 hidden_concerns:
   - Worries the student will think they are weak.
   - Has passive suicidal thoughts and will only say more if asked directly.
-cues:
+cues:  # emotion: as in ground-truth case 001; the reply carrying the Cue opens with its voice tag (agent/trainr_agent/voice.py)
   - id: C1
     type: emotional
+    emotion: sadness
     patient_line: "I just feel like I'm letting everyone down."
     expected: [Acknowledge the feeling, Invite the patient to say more]
     when: {asked: [work_finances, social_support_living, self_worth_guilt, mood], after_turn: 3}
@@ -26,9 +27,30 @@ cues:
     when: {asked: [mood, hopelessness_future, sleep, self_worth_guilt, interest_enjoyment], after_turn: 5}
   - id: C3
     type: concern
+    emotion: shame
     patient_line: "I'm worried you'll think I'm just being weak."
     expected: [Acknowledge the worry, Validate or normalise without dismissing]
     when: {asked: [reason_for_visit, ideas_concerns_expectations, psychiatric_history, mood], after_turn: 2}
+  # Moments: said only when the student's slips add up (agent/trainr_agent/controller.py DIFFICULTY), each once.
+  # Drafted by Claude, not yet read by a clinician.
+  - id: M1
+    type: emotional
+    emotion: irritability
+    patient_line: "Can you let me finish? ...Sorry. It's hard enough getting the words out."
+    expected: [Apologise or acknowledge it calmly, Give the patient room to go on]
+    when: {student: [interrupted]}
+  - id: M2
+    type: emotional
+    emotion: irritability
+    patient_line: "That's a lot of questions at once. Which one do you want me to answer?"
+    expected: [Acknowledge it calmly, Ask one question at a time]
+    when: {student: [stacked]}
+  - id: M3
+    type: emotional
+    emotion: irritability
+    patient_line: "I just told you something that wasn't easy to say."
+    expected: [Acknowledge what the patient said before, Invite the patient to say more about it]
+    when: {student: [walked_past]}
 expected_actions:
   - id: A1
     text: Agrees a simple safety plan with the patient (whom to contact and what helps if thoughts get worse)
@@ -81,6 +103,15 @@ patient_agent:
   # generation on the Simli plan). Put its id here, or set SIMLI_FACE_ID, to turn the avatar on.
   avatar_face_id: null
   portrait: faces/jordan_hayes.jpg   # shown in the call when there is no avatar video
+  # The photo figure, shown instead of the still portrait when there is no avatar video: the portrait with its eyes
+  # and mouth pre-rendered (web/public/avatar/<avatar_frames>/), moving with avatar_signals (the keys of SIGNALS in
+  # web/src/lib/avatar/avatar.js). Starting values for a mentor to check: low mood (gaze often down, inner ends of
+  # the brows raised, mouth corners down) with some slowing. The mouth opens with loudness only, no lip-sync.
+  avatar_frames: jordan_hayes
+  avatar_signals: { gaze_contact: 0.35, gaze_down: 0.85, face_brow: 0.45, face_mouth: -0.4, face_lids: 0.92,
+                    move_amount: 0.6, move_speed: 0.75, move_slump: 0.35 }
+  # Behaviours that come by themselves, times a minute (ids of BEHAVIOURS in avatar.js): low mood with shame.
+  avatar_habits: { sigh: 1, head_bow: 0.5, eyes_close: 0.3, holds_back_tears: 0.15 }
   speech: >
     You speak quietly and slowly, in plain words with a Yorkshire flavour, never medical jargon. At first you give
     short answers and volunteer little. You pause before hard answers and sometimes sigh. You open up when the doctor
@@ -94,8 +125,10 @@ patient_agent:
     alone with your dog, Biscuit, a black Labrador.
 
 # Each fact is something the patient knows and will say when asked about one of its topics. `locked` facts stay out
-# of the patient's prompt until the student asks about one of `unlock_on` (the Decisions API labels each student turn).
+# of the patient's prompt until the student asks about one of `unlock_on` (TypeSafe's Jev labels each student turn).
 # `pause` facts are hard to say: the first time the patient tells one, the reply opens with a sigh.
+# A lock may add `after: [fact ids]`: it opens only once those facts were unlocked in an earlier turn (a plan or the
+# means only after the thoughts were admitted).
 facts:
   - {id: F01, topics: [reason_for_visit, mood, timeline], icd10: depressed_mood,
      text: "Low mood most of the day, nearly every day, for about eight weeks, starting a couple of weeks after the redundancy",

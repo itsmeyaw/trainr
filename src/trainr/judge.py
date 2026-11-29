@@ -87,7 +87,9 @@ def case_text(case: dict) -> str:
     if case.get("cues"):
         lines.append("Planted cues (the patient is scripted to raise these):")
         for c in case["cues"]:
-            lines.append(f"- {c['id']} ({c.get('type', 'emotional')}): \"{c.get('patient_line', c.get('text', ''))}\" — expected: {'; '.join(c.get('expected', []))}")
+            only = c.get("when", {}).get("student")
+            lines.append(f"- {c['id']} ({c.get('type', 'emotional')}): \"{c.get('patient_line', c.get('text', ''))}\" — expected: {'; '.join(c.get('expected', []))}"
+                         + (f" (said only if the student's slips add up: {', '.join(only)})" if only else ""))
     if case.get("expected_actions"):
         lines.append("Expected student actions for this case:")
         for a in case["expected_actions"]:
@@ -106,9 +108,11 @@ def units_for(crit: dict, case: dict, tl: dict) -> list[Unit]:
             u = next((x for x in tl["utterances"] if c["id"] in x.get("cues", [])), None)
             if u is None:
                 continue  # the cue never reached the student (e.g. the interview ended first)
-            # a live patient may give the cue in answer to the student's direct question: that question counts too
-            asked = next((x for x in reversed(tl["utterances"]) if x["speaker"] == "student" and x["t_end"] <= u["t_start"]
-                          and u["t_start"] - x["t_end"] <= 5), None)
+            # a live patient may give the cue in answer to the student's direct question: that question counts too.
+            # Not for a moment (`when.student`): the turn before it is the slip it reacts to, not the response.
+            asked = None if c.get("when", {}).get("student") else next(
+                (x for x in reversed(tl["utterances"]) if x["speaker"] == "student" and x["t_end"] <= u["t_start"]
+                 and u["t_start"] - x["t_end"] <= 5), None)
             start = asked["t_start"] if asked else u["t_start"]
             out.append(Unit(c["id"], f"{c['id']}: patient {u['id']} \"{u['text']}\"", u["t_start"], (start, u["t_end"] + 90)))
         return out

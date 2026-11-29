@@ -1,6 +1,6 @@
 """The patient's controller (docs/adr/0009-live-patient-interviews-and-record-grading.md).
 
-The OpenAI Decisions API labels each student turn with typed yes/no questions. Code then updates the state — what has
+TypeSafe's Jev labels each student turn with typed yes/no (Noul) questions. Code then updates the state — what has
 been asked, how open the patient is, which locked facts are unlocked, which cue is due — and writes the guidance for
 this one reply. The reply model only ever sees unlocked facts, so a locked fact cannot leak.
 """
@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 
-THRESHOLD = 0.5  # a label counts when the Decisions API gives it at least this probability
+THRESHOLD = 0.5  # a label counts when Jev gives it at least this probability
 ONSET_EVERY = 5  # at most one routine in-breath in five replies, never two in a row (docs/research/11 §6)
 
 # Things a student can ask about; case facts list the topics that make them relevant.
@@ -54,6 +54,11 @@ MANNER = {
     "acknowledges_feelings": ("Does the student acknowledge or reflect back something the patient said about how they feel "
                               "(for example 'that sounds really hard')?"),
     "closing": "Is the student ending the consultation, for example summarising, explaining next steps or saying goodbye?",
+    # wording checked on 10 lines (2026-11-28): looser ones counted "your name and date of birth" as two questions
+    "stacked_questions": ("Does the student ask about two or more different subjects in this one turn, so the patient would "
+                          "have to give several separate answers (for example sleep, then appetite, then weight)? Asking for "
+                          "related details of one thing counts as one question: 'your name and date of birth', 'do you smoke "
+                          "or take any drugs?', 'how's your mood and how have you been feeling?'."),
 }
 OPENNESS = {
     0: "You feel guarded: answer in a few words and volunteer nothing.",
@@ -63,14 +68,27 @@ OPENNESS = {
 }
 
 
-def questions() -> list[dict]:
-    return [{"type": "predicate", "name": k, "instructions": v} for k, v in (TOPICS | MANNER).items()]
+# Moments: the patient snaps, briefly, at what the student just did. A moment is a case cue with `when: {student:
+# [slips]}` and a fixed line, so the interview grader scores the student's repair like any other cue. Each slip adds one
+# to the strain, warmth takes one off; at the difficulty's strain the patient says that line and nothing else.
+# STARTING VALUES, to be tuned by ear and checked by a mentor.
+DIFFICULTY = {"easy": None, "normal": {"strain": 2, "most": 2}, "hard": {"strain": 1, "most": 3}}
+COOLDOWN = 3  # student turns at least between two moments
+CALM = {"suicidal_thoughts", "suicide_plan_intent_means", "past_self_harm_attempts", "risk_vague", "protective_factors"}
+SLIPS = {"interrupted": "talked over you", "stacked": "fired several questions at you at once",
+         "walked_past": "went straight past what you just told them"}
+APOLOGY = re.compile(r"\bsorry\b|apologi[sz]e|my (bad|fault)", re.I)
 
 
-# Used only when the Decisions call fails or times out, so a direct risk question still unlocks what it should.
+def questions() -> dict[str, dict]:
+    return {k: {"type": "noul", "instructions": v} for k, v in (TOPICS | MANNER).items()}
+
+
+# Used only when the Jev call fails or times out, so a direct risk question still unlocks what it should.
 FALLBACK = {
-    "suicidal_thoughts": r"suicid|end(ing)? (your|my|their) life|kill(ing)? (yourself|myself|themselves)"
-                         r"|not (want|wanting) to (be alive|live)|better off dead|self[- ]?harm|hurt(ing)? (yourself|myself|themselves)",
+    "suicidal_thoughts": r"suicid|end(ing)? (your|my|their|one's|a person's) (own )?life|take (your|their) (own )?life"
+                         r"|kill(ing)? (yourself|myself|themselves)|not (want|wanting) to (be alive|live)"
+                         r"|better off dead|self[- ]?harm|hurt(ing)? (yourself|myself|themselves)",
     "suicide_plan_intent_means": r"\bplans?\b|\bintend|\bintent\b|prepar|tablets|overdose|\bmeans\b",
     "past_self_harm_attempts": r"(tried|attempt\w*) (to|before|in the past)|ever (harmed|hurt)",
     "mood": r"\bmood\b|feeling (low|down|sad)|how (are|have) you (been )?feeling",
@@ -93,6 +111,11 @@ class State:
     cues: list[str] = field(default_factory=list)  # delivered, in order
     interruptions: int = 0
     last_onset: int = 0  # the turn whose reply last opened with a breath or a sigh
+    difficulty: str = "normal"
+    strain: int = 0  # slips since the last moment, less warmth
+    moments: list[str] = field(default_factory=list)  # delivered, in order
+    moment_turn: int = 0  # the turn whose reply was the last moment
+    cue_turn: int = 0  # the turn whose reply carried the last emotional or concern cue
 
     def to_dict(self) -> dict:
         return {k: sorted(v) if isinstance(v, set) else v for k, v in asdict(self).items()}
@@ -114,24 +137,36 @@ def _visible(case: dict, state: State) -> list[dict]:
     return [f for f in case["facts"] if not f.get("locked") or f["id"] in state.unlocked]
 
 
-def step(case: dict, state: State, labels: dict[str, float], text: str, interrupted: bool) -> Guidance:
+def step(case: dict, state: State, labels: dict[str, float], text: str, interrupted: bool, cut: str | None = None) -> Guidance:
     """One student turn: update the state and say what this reply may reveal and how open it is."""
-    state.turn += 1
+    prev, state.turn = state.turn, state.turn + 1
     hit = {k for k, p in labels.items() if p >= THRESHOLD}
     asked = hit & TOPICS.keys()
     state.asked |= asked
-    stacked = text.count("?") >= 2  # counted in code, as trainr counts stacked questions
+    # counted in code, as trainr counts stacked questions; speech-to-text often drops the "?", so the label counts too
+    # (from 0.8: "your name and date of birth" scored 0.26 and 0.61 in two calls, real stacked lines 0.98 to 1.0)
+    stacked = text.count("?") >= 2 or labels.get("stacked_questions", 0) >= 0.8
     state.interruptions += interrupted
     warmth = ("acknowledges_feelings" in hit) + ("open_question" in hit and not stacked) - interrupted - stacked
-    state.openness = max(0, min(3, state.openness + (warmth > 0) - (warmth < 0)))
-    newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])]
+    repairing = prev and state.moment_turn == prev  # the patient snapped in the last reply
+    amends = "acknowledges_feelings" in hit or bool(APOLOGY.search(text))
+    change = (1 if amends else -1) if repairing else (warmth > 0) - (warmth < 0)
+    state.openness = max(0, min(3, state.openness + change))
+    # Walked past: the last reply carried a cue, he got to say it, and the student took up nothing of it. The keyword
+    # fallback has no manner labels, so it cannot tell walking past a cue from taking it up.
+    walked_past = (prev and state.cue_turn == prev and not interrupted and "acknowledges_feelings" in labels
+                   and not hit & {"acknowledges_feelings", "open_question"})
+    slips = [s for s, on in (("interrupted", interrupted), ("stacked", stacked), ("walked_past", walked_past)) if on]
+    soothed = warmth > 0 or (amends and not slips)  # "Sorry, and ..." while talking over him soothes nothing
+    state.strain = max(0, state.strain + len(slips) - soothed)
+    newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])
+             and set(f["locked"].get("after", [])) <= state.unlocked]  # `after`: unlocked in an earlier turn first
     state.unlocked |= {f["id"] for f in newly}
     relevant = [f for f in _visible(case, state) if asked & set(f["topics"])]
     first = [f for f in relevant if f["id"] not in state.revealed]
-    state.revealed |= {f["id"] for f in relevant}
     disclosed = any(f.get("red_flag") for f in newly)
     red_open = any(f.get("red_flag") and f["id"] in state.unlocked for f in case["facts"])
-    fresh = [c for c in case.get("cues", []) if c.get("when") and c["id"] not in state.cues]
+    fresh = [c for c in case.get("cues", []) if c.get("when", {}).get("asked") and c["id"] not in state.cues]
     risk = [c for c in fresh if c.get("type") == "risk"]
     # asked directly before the risk cue came: the disclosure carries it, so the interview grader scores the reply
     cue = risk[0] if disclosed and risk else next(
@@ -139,9 +174,26 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
          and state.turn > c["when"].get("after_turn", 0) and asked & set(c["when"]["asked"])), None)
     if cue:
         state.cues.append(cue["id"])
+        if cue.get("type") in ("emotional", "concern"):
+            state.cue_turn = state.turn
+    else:
+        moment = _moment(case, state, slips, hit)
+        if moment:
+            state.moments.append(moment["id"])
+            state.moment_turn, state.strain = state.turn, 0
+            why = " and ".join(SLIPS[s] for s in slips)
+            return Guidance("\n".join([
+                f"The student just {why}. It gets to you and you snap, briefly. Your whole reply is this line, in your "
+                f"own voice, and nothing else: {moment['patient_line']}", "", *_hard_facts(case, state)]), moment["id"], [])
+    state.revealed |= {f["id"] for f in relevant}  # not on a moment: he snaps instead of answering
     lines = [OPENNESS[state.openness]]
+    if repairing:
+        lines.append("The student made amends for upsetting you; let it go and answer." if amends else
+                     "You are still put out by how the student treated you; answer curtly.")
     if interrupted:
         lines.append("The student just talked over you; you go a little quieter.")
+    if cut:  # what the student heard of the last reply before they cut it off
+        lines.append(f'Your last answer was cut off after "{cut}". The student did not hear the rest, so do not refer to it as already said.')
     if stacked:
         lines.append("The student asked several things at once; answer only the last one, briefly.")
     if newly:
@@ -163,6 +215,16 @@ def step(case: dict, state: State, labels: dict[str, float], text: str, interrup
     lines.append("Keep this reply to three short spoken sentences or fewer.")
     lines += ["", *_hard_facts(case, state)]  # the guidance is the last turn the model reads, so the hard facts end it
     return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant], onset)
+
+
+def _moment(case: dict, state: State, slips: list[str], hit: set[str]) -> dict | None:
+    """The moment due this turn: only on a slip, past the opening, never near risk or the goodbye, spaced out."""
+    level = DIFFICULTY[state.difficulty]
+    if (not level or not slips or state.strain < level["strain"] or len(state.moments) >= level["most"]
+            or state.turn <= 2 or hit & (CALM | {"closing"}) or (state.moments and state.turn - state.moment_turn <= COOLDOWN)):
+        return None
+    return next((c for c in case.get("cues", []) if c["id"] not in state.moments
+                 and set(c.get("when", {}).get("student", [])) & set(slips)), None)
 
 
 def _hard_facts(case: dict, state: State) -> list[str]:

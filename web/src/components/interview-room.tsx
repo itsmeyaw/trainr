@@ -18,6 +18,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Countdown, useCountdown } from "@/components/countdown";
+import { PatientFigure } from "@/components/patient-figure";
+import { figureOn } from "@/lib/avatar/lite.js";
 import { Setup } from "@/components/setup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -27,6 +29,7 @@ import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
 import { SAVE_LABEL, SAVE_SHORT, useAutosave } from "@/hooks/use-autosave";
 import { API, api, postRecording, type ClientLog, type SessionDetail } from "@/lib/api";
+import { playRoomTone, ROOM_TONE } from "@/lib/room-tone";
 import { createUploader, type UploadState } from "@/lib/uploader";
 import { cn } from "@/lib/utils";
 
@@ -63,6 +66,9 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const [patientVideo, setPatientVideo] = useState<Track | null>(null);
   const [selfVideo, setSelfVideo] = useState<Track | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [agent, setAgent] = useState("listening"); // lk.agent.state of the Patient
+  const [patientAudio, setPatientAudio] = useState<MediaStreamTrack | null>(null);
+  const [studentAudio, setStudentAudio] = useState<MediaStreamTrack | null>(null);
   const [lines, setLines] = useState({ patient: "", student: "" });
   const [captions, setCaptions] = useState(false); // off by default, as in a real interview
   const [target, setTarget] = useState<{ text: string; x: number; y: number } | null>(null);
@@ -117,6 +123,12 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     let t0: number | null = null; // recorder start, performance clock (ms)
     const now = () => (performance.now() - (t0 ?? 0)) / 1000; // seconds on the Recording's clock
     const ev = (type: string, data = {}) => log.events.push({ t: t0 === null ? null : now(), type, ...data });
+    // The Patient's room behind their voice, from the click on "Join" (it needs that gesture, like `ac`) to the end.
+    const tone = ROOM_TONE.on ? playRoomTone(ac) : null;
+    tone?.ready.then(
+      (on) => on && ev("room_tone_start", { gain_db: ROOM_TONE.gainDb }),
+      (e: Error) => ev("room_tone_failed", { error: e.message }),
+    );
 
     const merger = ac.createChannelMerger(2);
     const dest = ac.createMediaStreamDestination();
@@ -173,6 +185,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       ending = true;
       setError(null);
       setPhase("ending");
+      if (tone?.stop()) ev("room_tone_stop");
       try {
         if (rec && rec.state !== "inactive") {
           ev("finish");
@@ -214,23 +227,31 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
 
     call.current = { end, teardown };
 
-    room.on(RoomEvent.TrackSubscribed, (track) => {
+    room.on(RoomEvent.TrackSubscribed, (track, publication) => {
       patient = true;
       if (track.kind === Track.Kind.Audio) {
         // Plays the Patient; Chrome also needs the element for WebAudio to receive remote audio.
         players.push(document.body.appendChild(track.attach()));
-        if (!tapped) {
+        if (publication.trackName === "patient_filler") {
+          // the Patient's breaths and "um"s while a reply is prepared (agent/trainr_agent/fillers.py): heard, so
+          // recorded too, in the right channel, where Web Audio sums them with the voice
+          tap(track.mediaStreamTrack, 1);
+        } else if (!tapped) {
           tap(track.mediaStreamTrack, 1); // right channel = the Patient as heard
           patientAudio = track;
           tapped = true;
+          setPatientAudio(track.mediaStreamTrack); // its loudness opens the photo figure's mouth
         }
       } else if (track.kind === Track.Kind.Video) {
         setPatientVideo((v) => v ?? track); // the talking avatar
       }
     });
     room.on(RoomEvent.TrackUnsubscribed, (track) => setPatientVideo((v) => (v === track ? null : v)));
-    const agentState = () =>
-      setSpeaking([...room.remoteParticipants.values()].some((p) => p.attributes["lk.agent.state"] === "speaking"));
+    const agentState = () => {
+      const states = [...room.remoteParticipants.values()].map((p) => p.attributes["lk.agent.state"]);
+      setSpeaking(states.includes("speaking"));
+      setAgent(states.find(Boolean) ?? "listening");
+    };
     room.on(RoomEvent.ParticipantAttributesChanged, agentState);
     room.on(RoomEvent.ParticipantDisconnected, agentState);
     room.registerTextStreamHandler("lk.transcription", async (reader, { identity }) => {
@@ -251,7 +272,8 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     await room.connect(url, token);
     room.on(RoomEvent.Disconnected, () => void end()); // dropped mid-call: keep what was recorded
     const mic = await room.localParticipant.setMicrophoneEnabled(true, {
-      echoCancellation: false,
+      // NEXT_PUBLIC_MIC_ECHO_CANCEL=on at build time: for trying the call on speakers; it alters the recorded voice
+      echoCancellation: process.env.NEXT_PUBLIC_MIC_ECHO_CANCEL === "on",
       noiseSuppression: false,
       autoGainControl: false,
       channelCount: 1,
@@ -270,6 +292,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const camTrack = cam.track.mediaStreamTrack;
     setSelfVideo(cam.track);
     tap(micTrack, 0); // left channel = the Student's microphone, raw
+    setStudentAudio(micTrack); // the photo figure reacts when the Student stops speaking
     log.mic_settings = micTrack.getSettings();
     log.camera_settings = camTrack.getSettings();
     log.audio_context = { sampleRate: ac.sampleRate, baseLatency: ac.baseLatency, outputLatency: ac.outputLatency };
@@ -378,6 +401,13 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
         >
           {patientVideo ? (
             <TrackVideo track={patientVideo} className="size-full object-contain" />
+          ) : c.avatar && figureOn() ? (
+            <>
+              <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} mic={studentAudio} />
+              <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-sm text-white">
+                {c.identity.name}
+              </span>
+            </>
           ) : c.portrait ? (
             <>
               <Image src={API + c.portrait} alt={`Photo of ${c.identity.name}`} fill unoptimized className="object-cover" />
