@@ -39,6 +39,13 @@
   .page-title { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.01em; white-space: nowrap; }
   .top-right { display: flex; justify-content: flex-end; align-items: center; gap: 12px; }
   .saved { font-size: 12px; color: var(--muted); }
+  .clock { display: inline-flex; align-items: center; gap: 10px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); }
+  .clock[hidden] { display: none; }
+  .clock .dot { width: 8px; height: 8px; border-radius: 50%; background: #d0383d; }
+  .clock time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 15px; min-width: 46px; }
+  .clock.warn .dot { background: #f5a524; }
+  .clock.warn time { color: #f5a524; }
+  body > header.topbar .clock.warn { border-color: #f5a524; }
   .primary {
     background: var(--accent); color: var(--accent-ink); border: 0; border-radius: 999px; padding: 8px 18px; font-weight: 600;
   }
@@ -221,6 +228,7 @@
   <div class="brand"><a href="index.html" title="Home"><div class="logo"></div><b>trainr</b></a><span class="crumb">/</span><h1 class="page-title">Admission note</h1></div>
   <div class="top-right">
     <span class="saved" id="saved">Saved</span>
+    <div class="clock" id="noteClock" title="Time left for the note" hidden><span class="dot"></span><time id="noteLeft">15:00</time></div>
     <div class="switch">
       <input id="themeSwitch" type="checkbox" aria-label="Light mode">
       <label for="themeSwitch"><span class="l">light</span><span class="d">dark</span></label>
@@ -522,11 +530,11 @@ function toDiagnosisForm() {
     shared_decision: S.shared_decision, next_step: S.next_step, prognosis: S.prognosis, epicrisis: S.epicrisis,
   };
 }
-async function submit() {
+async function submit(forced = false) {
   const missing = [];
   if (!S.diagnoses.some((d) => d.icd10)) missing.push("Diagnosis: at least one ICD-10 code");
   if (!S.risk.suicidality) missing.push("Risk: suicidality (or “Not assessed”)");
-  if (missing.length) return toast(`<b>Still missing</b><ul>${missing.map((m) => `<li>${m}</li>`).join("")}</ul>`);
+  if (missing.length && forced !== true) return toast(`<b>Still missing</b><ul>${missing.map((m) => `<li>${m}</li>`).join("")}</ul>`);
   const form = toDiagnosisForm();
   localStorage.setItem("trainr-submitted-case_001", JSON.stringify(form));
   try {
@@ -545,6 +553,21 @@ function toast(html) {
   const t = $("#toast"); t.innerHTML = html; t.classList.add("show");
   clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 5000);
 }
+
+/* ---------------- note countdown: starts when the interview ends, submits the note at 0:00 ---------------- */
+(function noteCountdown() {
+  const end = +localStorage.getItem("trainr-note-deadline-case_001");
+  if (!end || localStorage.getItem("trainr-submitted-case_001")) return;
+  const clock = $("#noteClock"); clock.hidden = false;
+  let warned = false;
+  const tick = () => {
+    const left = Math.max(0, Math.ceil((end - Date.now()) / 1000));
+    $("#noteLeft").textContent = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
+    if (left <= 120 && !warned) { warned = true; clock.classList.add("warn"); toast("<b>2 minutes left.</b> The note submits itself at 0:00."); }
+    if (left === 0) { clearInterval(timer); localStorage.removeItem("trainr-note-deadline-case_001"); submit(true); }
+  };
+  const timer = setInterval(tick, 250); tick();
+})();
 
 /* ---------------- theme (shared with call.html) ---------------- */
 const sw = $("#themeSwitch");

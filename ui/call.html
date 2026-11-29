@@ -66,6 +66,13 @@
   .clock time { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 15px; min-width: 46px; }
   .clock.paused .dot { background: var(--muted); animation: none; }
   .clock.paused time { color: var(--muted); }
+  .clock.warn .dot { background: #f5a524; }
+  .clock.warn time { color: #f5a524; }
+  body > header.topbar .clock.warn { border-color: #f5a524; }
+  .toast { position: fixed; left: 50%; top: 84px; z-index: 60; transform: translate(-50%, -10px); padding: 10px 16px; border-radius: 12px;
+    background: var(--panel); border: 1px solid #f5a524; color: var(--text); box-shadow: 0 10px 30px rgba(0,0,0,.3);
+    opacity: 0; pointer-events: none; transition: opacity .25s, transform .25s; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
   /* light / dark switch (from Uiverse 3bdel3ziz-T, scaled down) */
   .switch { position: relative; }
@@ -339,7 +346,7 @@
   </div>
   <div class="top-right">
     <span class="level-pill" id="levelPill" title="Difficulty, chosen on the home page"></span>
-    <div class="clock" id="clock" title="Interview running">
+    <div class="clock" id="clock" title="Time left in the interview">
       <span class="dot"></span>
       <time id="elapsed">00:00</time>
     </div>
@@ -455,6 +462,8 @@
   </div>
 </dialog>
 
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<script src="vippy-state.js"></script>
 <script>
 /* What the student sees before the call. Later from scenarios/ground_truth/case_001.json. */
 const CASE = {
@@ -463,6 +472,7 @@ const CASE = {
   patient: { name: "Jordan Hayes", age: 34, sex: "male", job: "Software tester (made redundant ten weeks ago)" },
   referral: "Referred by his GP with <b>two months</b> of low mood, poor sleep and loss of interest after losing his job.",
   investigations: ["Bloods incl. TFTs: normal"],
+  interview_minutes: 15, note_minutes: 15,
 };
 
 const $ = (id) => document.getElementById(id);
@@ -484,14 +494,24 @@ sw.checked = localStorage.getItem("trainr-theme") === "light";
 applyTheme(sw.checked);
 sw.onchange = () => applyTheme(sw.checked);
 
-/* ---- elapsed time ---- */
-let secs = 0, running = false;   // starts when the student joins the call
-const fmt = (s) => {
-  const h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60, x = s % 60;
-  const p = (n) => String(n).padStart(2, "0");
-  return h ? `${h}:${p(m)}:${p(x)}` : `${p(m)}:${p(x)}`;
-};
-setInterval(() => { if (running) $("elapsed").textContent = fmt(++secs); }, 1000);
+/* ---- countdown: the case's interview time, starts when the interview starts (after calibration) ---- */
+const WARN_S = 120;
+const MINUTES = +new URLSearchParams(location.search).get("minutes") || CASE.interview_minutes;   // ?minutes= for trying it out
+let running = false, deadline = 0, warned = false;
+const fmt = (s) => `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
+$("elapsed").textContent = fmt(Math.round(MINUTES * 60));
+const startCountdown = () => { deadline = Date.now() + MINUTES * 60_000; running = true; };
+setInterval(() => {
+  if (!running) return;
+  const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+  $("elapsed").textContent = fmt(left);
+  if (left <= WARN_S && !warned) { warned = true; $("clock").classList.add("warn"); toast("Two minutes left in the interview."); }
+  if (left === 0) finish("time");
+}, 250);
+function toast(text) {
+  const t = $("toast"); t.textContent = text; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("show"), 5000);
+}
 
 /* ---- call controls ---- */
 
@@ -524,10 +544,56 @@ setInterval(() => { if (running) $("elapsed").textContent = fmt(++secs); }, 1000
 })();
 const endCall = () => {
   if (!confirm("End the interview now?")) return;
-  running = false; $("clock").classList.add("paused"); $("tile").classList.remove("speaking");
-  location.href = "form.html";
+  finish("ended");
 };
 $("hangBtn").onclick = endCall;
+
+/* ---- end of the interview: save the recording, then the note with its own countdown ----
+   UI only: upload() fakes the parts. The wiring replaces it with the recording uploader's progress. */
+let finishing = false;
+async function finish(why) {
+  if (finishing) return;
+  finishing = true; running = false;
+  $("clock").classList.add("paused"); $("tile").classList.remove("speaking");
+  $("giveUp").open && $("giveUp").close();
+  const note = why === "time" ? "Time is up. " : "";
+  const parts = 12;
+  for (let sent = 0; sent <= parts; sent++) {
+    vippyState.show({ mood: "busy", title: "Saving your recording",
+      text: `${note}Keep this page open until it's done.`, progress: sent / parts, note: `Uploaded ${sent} of ${parts} parts` });
+    await wait(180);
+  }
+  stopMedia();
+  localStorage.setItem(`trainr-note-deadline-${CASE.id}`, String(Date.now() + CASE.note_minutes * 60_000));
+  vippyState.show({ mood: "ok", title: "Saved", text: `Now write the admission note. You have ${CASE.note_minutes} minutes.`, progress: 1 });
+  await wait(1100);
+  location.href = "form.html";
+}
+function uploadFailed(retry) {   // for the wiring: an upload that failed for good
+  vippyState.show({ mood: "oops", title: "Your recording isn't saved yet", text: "Check your internet connection. Keep this page open.",
+    note: "The server refused part of the recording.", actions: [{ label: "Try again", kind: "primary", onClick: retry }] });
+}
+
+/* ---- sound blocked by the browser, and a dropped call ---- */
+function needSound(allow) {
+  vippyState.show({ mood: "ok", title: `Turn on ${CASE.patient.name.split(" ")[0]}'s sound`,
+    text: "Your browser paused the sound of the call. Press the button so you can hear him.",
+    actions: [{ label: "Allow sound", kind: "primary", onClick: () => { vippyState.hide(); allow?.(); } }] });
+}
+function callDropped(reconnect) {
+  const wasRunning = running, pausedAt = Date.now(); running = false; $("clock").classList.add("paused");
+  vippyState.show({ mood: "oops", title: "The call dropped",
+    text: `Your connection to ${CASE.patient.name.split(" ")[0]} was lost. Your notes are saved, and the timer waits until you're back.`,
+    actions: [
+      { label: "Reconnect", kind: "primary", onClick: async () => {
+        vippyState.show({ mood: "busy", title: "Reconnecting…", text: "This takes a few seconds." });
+        await (reconnect ? reconnect() : wait(1500));
+        vippyState.hide(); deadline += Date.now() - pausedAt; if (wasRunning) { running = true; $("clock").classList.remove("paused"); }
+      } },
+      { label: "End the interview", kind: "ghost", onClick: () => finish("dropped") },
+    ] });
+}
+window.trainrCall = { needSound, callDropped, uploadFailed };
 /* ---- captions: the call wiring calls trainrCaption(text) with each patient line ---- */
 let captionsOn = false, lastLine = "";
 const showCaption = () => {
@@ -661,10 +727,19 @@ const joinCall = async () => {
   if ($("startCall").disabled) return;
   cancelAnimationFrame(media.frame);          // the meter stops; the stream stays for the call
   $("intro").classList.add("gone");
-  await wait(380);
+  // UI only: the waits stand in for joining the LiveKit room and the patient agent joining it
+  vippyState.show({ mood: "busy", title: "Connecting to the call", text: "Setting up a secure video call." });
+  await wait(1400);
+  vippyState.show({ mood: "busy", title: `Waiting for ${CASE.patient.name.split(" ")[0]}`, text: "He'll join in a moment." });
+  await wait(1600);
+  vippyState.hide();
+  await wait(300);
   await calibrate();
-  running = true; $("clock").classList.remove("paused"); $("tile").classList.add("speaking");
+  startCountdown(); $("clock").classList.remove("paused"); $("tile").classList.add("speaking");
   notes.focus();
+  const demo = new URLSearchParams(location.search).get("demo");   // ?demo=sound or ?demo=dropped shows those screens
+  if (demo === "sound") setTimeout(() => needSound(), 1500);
+  if (demo === "dropped") setTimeout(() => callDropped(), 1500);
 };
 $("clock").classList.add("paused");
 $("startCall").onclick = joinCall;

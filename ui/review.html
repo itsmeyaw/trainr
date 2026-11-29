@@ -188,6 +188,20 @@
   .obs .sec { margin-bottom: 10px; } .obs .sec b { display: block; font-size: 13px; }
   .obs .sec span { color: var(--muted); font-size: 13px; }
 
+  /* Vippy states inside a card: grading, scoring, failed */
+  .vstate { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 26px 10px 18px; }
+  .vstate img { width: 96px; height: 96px; }
+  .vstate.busy img { animation: vbob 1.6s ease-in-out infinite; }
+  .vstate.oops img { transform: rotate(-8deg); filter: saturate(.7); }
+  @keyframes vbob { 50% { transform: translateY(-6px); } }
+  .vstate h3 { margin: 4px 0 0; font-size: 18px; }
+  .vstate p { margin: 0; color: var(--muted); max-width: 46ch; }
+  .vstate .dots3 { display: flex; gap: 6px; height: 10px; }
+  .vstate .dots3 i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: .3; animation: vdot 1.2s infinite; }
+  .vstate .dots3 i:nth-child(2) { animation-delay: .2s; } .vstate .dots3 i:nth-child(3) { animation-delay: .4s; }
+  @keyframes vdot { 30% { opacity: 1; transform: translateY(-3px); } }
+  .vstate .acts { margin-top: 8px; display: flex; gap: 8px; }
+
   @media (max-width: 800px) {
     .rec, .obs { grid-template-columns: 1fr; }
     body { grid-template-rows: auto 1fr; }
@@ -268,8 +282,15 @@ function fbHtml(line, label = "") {
 }
 
 /* ---------- sections ---------- */
+const vstate = (mood, title, text, acts = "") => `<div class="vstate ${mood}"><img src="vippy-coat.svg" alt="">
+  ${mood === "busy" ? `<div class="dots3" aria-hidden="true"><i></i><i></i><i></i></div>` : ""}
+  <h3>${title}</h3><p>${text}</p>${acts ? `<div class="acts">${acts}</div>` : ""}</div>`;
+const DEMO = new URLSearchParams(location.search).get("demo");   // ?demo=grading or ?demo=failed shows those states
+let commState = DEMO === "failed" ? "failed" : "grading";      // what to show while COMM is missing
 function commCard() {
-  if (!COMM) return `<div class="card"><h2>Communication</h2><p class="note">Not available yet. It is scored from the conversation recording.</p></div>`;
+  if (!COMM) return `<div class="card"><h2>Communication</h2>${commState === "failed"
+    ? vstate("oops", "Grading failed", "Something went wrong while scoring your conversation. Your recording is safe.", `<button class="primary" id="regrade">Try again</button>`)
+    : vstate("busy", "Grading your conversation", "This takes a few minutes. You can leave this page and come back.")}</div>`;
   const o = COMM.overall ?? 0;
   const word = o >= 4.5 ? "Excellent" : o >= 3.5 ? "Good" : o >= 2.5 ? "Partly there" : "Needs more practice";
   return `<div class="card"><h2>Communication <small>${COMM.example ? `<span class="badge soft">Example data</span>` : ""}</small></h2>
@@ -293,10 +314,10 @@ async function scoreNow() {
 }
 function clinCard() {
   if (!R && SUBMITTED) {
-    const msg = scoring === "busy" ? "Scoring your note…"
-      : scoring === "error" ? "The scoring server could not read your note. Open the form and submit it again."
-      : `Your note is saved but not scored yet: the scoring server isn't running. Start it with <code>uv run python ui/server.py</code>, then try again.`;
-    return `<div class="card"><h2>Clinical reasoning</h2><div class="nodata"><p class="note">${msg}</p>${scoring === "busy" ? "" : `<button class="primary" id="scoreNow">Try again</button>`}</div></div>`;
+    const body = scoring === "busy" ? vstate("busy", "Scoring your note", "Checking your diagnosis, criteria and plan against the case.")
+      : scoring === "error" ? vstate("oops", "Your note couldn't be scored", "The scoring server could not read your note. Open the form and submit it again.", `<a class="primary" href="form.html">Open the form</a>`)
+      : vstate("oops", "Not scored yet", `Your note is saved, but the scoring server isn't running. Start it with <code>uv run python ui/server.py</code>, then try again.`, `<button class="primary" id="scoreNow">Try again</button>`);
+    return `<div class="card"><h2>Clinical reasoning</h2>${body}</div>`;
   }
   if (!R) return `<div class="card"><h2>Clinical reasoning</h2><div class="nodata"><p class="note">Fill in the diagnosis form and press Submit.</p><a class="primary" href="form.html">Open the form</a></div></div>`;
   const [cls, out] = OUTCOME[R.diagnosis] || ["bad", R.diagnosis];
@@ -506,6 +527,8 @@ function render() {
   if (v) v.onerror = () => { hasVideo = false; render(); };
   if (R && $("#clinNum")) { if (document.body.classList.contains("settled")) $("#clinNum").textContent = R.total; else countUp("clinNum", R.total); }
   celebrate(tab);
+  const rg = document.getElementById("regrade");
+  if (rg) rg.onclick = () => { commState = "grading"; render(); getJson(`/api/communication?case=${CASE}`).then((c) => { COMM = c; render(); }); };
   const sn = document.getElementById("scoreNow");
   if (sn) sn.onclick = scoreNow;
   // bars and rings animate once; later renders (scoring) just show the values
@@ -530,7 +553,7 @@ sw.onchange = () => applyTheme(sw.checked);
 
 const getJson = (url) => fetch(url).then((r) => r.ok ? r.json() : null).catch(() => null);
 Promise.all([getJson(`/api/communication?case=${CASE}`), getJson("debrief_example.json"), getJson("observed_example.json")])
-  .then(([c, d, o]) => { COMM = c; DEBRIEF = d; OBSERVED = o; render(); });
+  .then(([c, d, o]) => { COMM = DEMO ? null : c; DEBRIEF = d; OBSERVED = o; if (DEMO) tab = "comm"; render(); });
 if (!R && SUBMITTED) scoreNow();
 </script>
 </body>

@@ -30,6 +30,39 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
+/* ---------- Vippy state overlay (vippy-state.js): plain page background, Vippy, one message ---------- */
+.vs { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 24px;
+  background: var(--bg); color: var(--text); opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+.vs.on { opacity: 1; visibility: visible; }
+.vs-card { width: min(440px, 100%); display: grid; justify-items: center; text-align: center; gap: 6px; }
+.vs-vippy { width: 132px; height: 132px; display: block; }
+.vs[data-mood="busy"] .vs-vippy { animation: vs-bob 1.6s ease-in-out infinite; }
+.vs[data-mood="oops"] .vs-vippy { transform: rotate(-8deg); }
+.vs[data-mood="ok"] .vs-arm { animation: vs-wave .6s ease-in-out 2; transform-box: fill-box; transform-origin: 10% 90%; }
+.vs .vs-frown, .vs[data-mood="oops"] .vs-smile { display: none; }
+.vs[data-mood="oops"] .vs-frown { display: inline; }
+.vs-eyes { animation: vs-blink 6s 1.5s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes vs-bob { 50% { transform: translateY(-8px); } }
+@keyframes vs-wave { 50% { transform: rotate(-22deg); } }
+@keyframes vs-blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+.vs-dots { display: flex; gap: 6px; height: 10px; margin: 2px 0 6px; }
+.vs-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: .3; animation: vs-dot 1.2s infinite; }
+.vs-dots i:nth-child(2) { animation-delay: .2s; } .vs-dots i:nth-child(3) { animation-delay: .4s; }
+.vs:not([data-mood="busy"]) .vs-dots { visibility: hidden; }
+@keyframes vs-dot { 30% { opacity: 1; transform: translateY(-3px); } }
+.vs h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+.vs-text { margin: 0; color: var(--muted); text-wrap: pretty; }
+.vs-bar { width: 100%; height: 8px; margin-top: 12px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.vs-bar span { display: block; height: 100%; width: 0; border-radius: inherit; transition: width .4s ease;
+  background: linear-gradient(90deg, #4f46e5, #6d28d9); }
+.vs-note { margin: 4px 0 0; min-height: 1.2em; font-size: 13px; color: var(--muted); }
+.vs[data-mood="oops"] .vs-note { color: var(--danger, var(--bad, #d0383d)); }
+.vs-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.vs-btn { border-radius: 999px; padding: 10px 20px; font: inherit; font-weight: 600; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+.vs-btn:hover { border-color: var(--muted); }
+.vs-btn.primary { border: 0; color: #fff; background: linear-gradient(120deg, #3730a3 0%, #4f46e5 55%, #6d28d9 100%); box-shadow: 0 8px 22px rgba(0,0,0,.25); }
+.vs-btn.danger { border: 0; color: #fff; background: var(--danger, var(--bad, #d0383d)); }
+
 /* ---------- violet header band with a wave edge (same look as the home page) ---------- */
 /* index.html has its own full-height band; this styles the top bar of every other page */
 body > header.topbar {
