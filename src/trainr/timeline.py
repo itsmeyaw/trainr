@@ -12,6 +12,7 @@ from .session import Session
 
 BACKCHANNEL = {"mm", "mhm", "mm-hmm", "mmhmm", "uh-huh", "yeah", "yes", "okay", "ok", "right", "sure", "aha", "hmm", "i", "see"}
 FILLERS = {"um", "uh", "er", "erm", "uhm"}
+CUT_IN = 1.0  # s: the patient starting within this of the student's last word, and the student going on within this
 
 
 def _tokens(text: str) -> list[str]:
@@ -108,6 +109,12 @@ def voice_for(stu: list[dict], voice: list[dict]) -> list[dict]:
     return out + [{}] * (len(stu) - len(out))
 
 
+def _cut_in(stu: list[dict], p: dict, u: dict) -> bool:
+    """The patient began in the student's pause and the student carried on at once: the patient interrupted, not they."""
+    before = [q["t_end"] for q in stu if not q["backchannel"] and q["t_end"] <= p["t_start"]]
+    return bool(before) and p["t_start"] - max(before) < CUT_IN and u["t_start"] - p["t_start"] < CUT_IN
+
+
 def _conversation_events(utts: list[dict]) -> list[dict]:
     ev: list[dict] = []
     stu = [u for u in utts if u["speaker"] == "student"]
@@ -117,7 +124,7 @@ def _conversation_events(utts: list[dict]) -> list[dict]:
             ev.append({"type": "verbal_backchannel", "t_start": u["t_start"], "t_end": u["t_end"], "utterance": u["id"], "source": "audio"})
             continue
         for p in pat:
-            if p["t_start"] + 0.3 < u["t_start"] < p["t_end"] - 0.2:
+            if p["t_start"] + 0.3 < u["t_start"] < p["t_end"] - 0.2 and not _cut_in(stu, p, u):
                 ev.append({"type": "interruption", "t_start": u["t_start"], "t_end": min(p["t_end"], u["t_end"]),
                            "utterance": u["id"], "interrupted_utterance": p["id"],
                            "overlap_s": round(min(p["t_end"], u["t_end"]) - u["t_start"], 1),

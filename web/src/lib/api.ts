@@ -27,18 +27,22 @@ export type DoorNote = {
 };
 export type Case = {
   id: string;
-  title: string;
   identity: Identity;
   referral: Referral;
   door_note: DoorNote;
   portrait: string | null; // image path relative to the API base, e.g. /api/cases/<id>/portrait
+  avatar: CaseAvatar | null; // the photo figure, shown instead of the portrait when there is no avatar video
 };
+// frames: a folder of web/public (manifest.json, base photos, atlases); signals: keys of SIGNALS in lib/avatar/avatar.js;
+// habits: behaviour id -> times a minute it comes by itself.
+export type CaseAvatar = { frames: string; signals: Record<string, number>; habits?: Record<string, number> };
 
+export type Mark = "present" | "absent"; // a missing key is "not assessed"; `true` is a tick saved before marks existed
 export type Note = {
   scratchpad?: string;
   sections?: Record<string, string>;
   risk?: Record<string, string>; // plus overall: "low" | "moderate" | "high" | ""
-  icd10?: { duration_2_weeks?: boolean; symptoms?: Record<string, boolean>; code?: string };
+  icd10?: { duration_2_weeks?: boolean; symptoms?: Record<string, boolean | Mark>; code?: string };
 };
 
 export type Field = { key: string; label: string };
@@ -67,6 +71,24 @@ export type InterviewResult = {
 };
 
 export type CheckStatus = "present" | "partial" | "absent" | "not_observable" | "unverified";
+
+// out/report.json from `trainr score`. It holds each Criterion's Checks with the Evidence behind them (src/trainr/report.py).
+export type Evidence = { id: string; quote: string; t: number; speaker: "student" | "patient" | "event" };
+export type InterviewReport = {
+  criteria: {
+    id: string;
+    name: string;
+    domain: string;
+    state: "scored" | "not_applicable" | "insufficient_evidence";
+    level: number | null;
+    anchor: string | null;
+    beta: boolean;
+    safety_critical: boolean;
+    next_step: string | null;
+    checks: { id: string; unit: string; text: string; negative: boolean; status: CheckStatus; evidence: Evidence[]; note: string }[];
+  }[];
+  measures: Record<string, number | boolean | null>;
+};
 export type RecordResult = {
   grade: string | null;
   overall: number | null;
@@ -100,9 +122,18 @@ export type RecordResult = {
   next_steps: NextStep[];
 };
 
+// How cooperative the Patient is (agent/trainr_agent/controller.py DIFFICULTY), picked before a Session starts.
+export type Difficulty = "easy" | "normal" | "hard";
+export const DIFFICULTIES: { value: Difficulty; text: string }[] = [
+  { value: "easy", text: "Easy" },
+  { value: "normal", text: "Normal" },
+  { value: "hard", text: "Hard" },
+];
+
 export type SessionSummary = {
   id: string;
   case_id: string;
+  difficulty: Difficulty;
   status: Status;
   created_at: string;
   interview_grade: string | null;
@@ -169,8 +200,8 @@ export const api = {
   cases: () => call<Case[]>("/api/cases"),
   noteTemplate: () => call<NoteTemplate>("/api/note-template"),
   session: (id: string) => call<SessionDetail>(s(id)),
-  createSession: async (caseId: string) => {
-    const created = await call<SessionDetail>("/api/sessions", "POST", { case_id: caseId });
+  createSession: async (caseId: string, difficulty: Difficulty) => {
+    const created = await call<SessionDetail>("/api/sessions", "POST", { case_id: caseId, difficulty });
     remember(created.id);
     return created;
   },
@@ -180,6 +211,11 @@ export const api = {
   putNote: (id: string, note: Note) => call(`${s(id)}/note`, "PUT", note),
   submit: (id: string) => call<SessionDetail>(`${s(id)}/submit`, "POST"),
   regrade: (id: string) => call<SessionDetail>(`${s(id)}/regrade`, "POST"),
+  interviewReport: (id: string) => call<InterviewReport>(`${s(id)}/files/out/report.json`),
+  timeline: (id: string) =>
+    call<{ utterances: { id: string; t_start: number }[]; events: { id: string; t_start: number }[] }>(
+      `${s(id)}/files/out/timeline.json`,
+    ),
 };
 
 // One MediaRecorder slice; the caller handles ordering, 409 resync and retries (lib/uploader.ts).
@@ -187,3 +223,4 @@ export const postRecording = (id: string, seq: number, slice: Blob) =>
   fetch(`${API}${s(id)}/recording?seq=${seq}`, { method: "POST", body: slice, signal: AbortSignal.timeout(60_000) });
 
 export const reportUrl = (id: string) => `${API}${s(id)}/files/out/report.html`;
+export const recordingUrl = (id: string) => `${API}${s(id)}/files/student.mp4`;

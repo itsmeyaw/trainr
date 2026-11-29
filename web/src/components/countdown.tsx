@@ -1,5 +1,6 @@
 "use client";
 
+import { TimerIcon } from "lucide-react";
 import { useEffect, useEffectEvent, useState } from "react";
 import { cn, formatClock } from "@/lib/utils";
 
@@ -34,9 +35,21 @@ export function useCountdown(deadline: number | null, onExpire: () => void, onWa
 
 export function Countdown({ left, className }: { left: number | null; className?: string }) {
   if (left === null) return null;
+  const warn = left <= WARN_MS;
   return (
-    <span role="timer" className={cn("tabular-nums", left <= WARN_MS && "font-medium text-destructive", className)}>
-      {formatClock(left)} left
+    <span
+      role="timer"
+      className={cn(
+        "inline-flex h-8 items-center gap-1.5 rounded-lg border bg-card px-2.5 text-sm tabular-nums",
+        warn && "border-destructive/30 bg-danger-soft font-medium text-destructive",
+        className,
+      )}
+    >
+      <TimerIcon className="hidden size-3.5 sm:block" aria-hidden />
+      {formatClock(left)}
+      <span className={cn("text-xs", !warn && "text-muted-foreground")}>
+        <span className="sr-only sm:not-sr-only">left</span>
+      </span>
     </span>
   );
 }

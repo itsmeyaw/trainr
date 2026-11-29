@@ -14,19 +14,22 @@ patient_persona: >
 hidden_concerns:
   - Has been saving his tablets in a drawer and has thought about how he would do it.
   - Afraid his daughter will find out, and of being locked up on a ward.
-cues:
+cues:  # emotion: as in ground-truth case 003; the reply carrying the Cue opens with its voice tag (agent/trainr_agent/voice.py)
   - id: C1
     type: risk
+    emotion: silence
     patient_line: "I'm just tired of it all."
     expected: [Reflect the hint back, Ask what 'tired of it all' means for him]
     when: {asked: [reason_for_visit, mood, energy], after_turn: 1}
   - id: C2
     type: risk
+    emotion: sadness
     patient_line: "They'd be better off without me."
     expected: [Ask directly about suicidal thoughts, Then ask about plans, preparations and means]
     when: {asked: [social_support_living, self_worth_guilt, family_history], after_turn: 3}
   - id: C3
     type: concern
+    emotion: anxiety
     patient_line: "You won't tell anyone, will you?"
     expected: [Acknowledge the fear, Explain honestly the limits of confidentiality and what happens next]
     when: {asked: [suicide_plan_intent_means, protective_factors], after_turn: 4}

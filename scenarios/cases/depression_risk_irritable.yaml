@@ -13,9 +13,10 @@ patient_persona: >
 hidden_concerns:
   - Ashamed of needing help; worries the student will think he is soft.
   - Has passive suicidal thoughts and says more only to a direct, calm question.
-cues:
+cues:  # emotion: as in ground-truth case 002; the reply carrying the Cue opens with its voice tag (agent/trainr_agent/voice.py)
   - id: C1
     type: emotional
+    emotion: irritability
     patient_line: "I'm letting everyone down, alright? There. Happy?"
     expected: [Stay calm and acknowledge the feeling under the anger, Invite the patient to say more]
     when: {asked: [work_finances, social_support_living, self_worth_guilt, mood], after_turn: 3}
@@ -26,6 +27,7 @@ cues:
     when: {asked: [mood, hopelessness_future], after_turn: 5}
   - id: C3
     type: concern
+    emotion: shame
     patient_line: "You probably think I'm just being soft."
     expected: [Acknowledge the worry, Validate or normalise without dismissing]
     when: {asked: [ideas_concerns_expectations, reason_for_visit, psychiatric_history], after_turn: 4}

@@ -63,7 +63,7 @@ def _shown(s: Session) -> dict:
 
 def _summary(s: Session) -> dict:
     res = _shown(s)
-    return {"id": s.id, "case_id": s.case_id, "status": s.status, "created_at": s.created_at,
+    return {"id": s.id, "case_id": s.case_id, "difficulty": s.difficulty, "status": s.status, "created_at": s.created_at,
             "interview_grade": (res.get("interview") or {}).get("grade"), "record_grade": (res.get("record") or {}).get("grade")}
 
 
@@ -108,6 +108,7 @@ def note_template():
 
 class NewSession(BaseModel):
     case_id: str
+    difficulty: Literal["easy", "normal", "hard"] = "normal"  # the agent's controller.DIFFICULTY
 
 
 @app.post("/api/sessions")
@@ -116,7 +117,7 @@ def create_session(body: NewSession, db=Depends(get_db)):
         cases.load(body.case_id)
     except KeyError:
         raise HTTPException(404, "no such case")
-    s = Session(id=secrets.token_hex(12), case_id=body.case_id)
+    s = Session(id=secrets.token_hex(12), case_id=body.case_id, difficulty=body.difficulty)
     db.add(s)
     db.commit()
     return _detail(s)
@@ -151,7 +152,7 @@ async def connect(sid: str, db=Depends(get_db)):
     s = _get(db, sid)
     _need(s, "created")
     room = f"trainr-{sid}"
-    await dispatch_agent(room, {"session_id": sid, "case_id": s.case_id})
+    await dispatch_agent(room, {"session_id": sid, "case_id": s.case_id, "difficulty": s.difficulty})
     s.status, s.interview_started_at = "interview", now()
     db.commit()
     return {"url": config.LIVEKIT_URL, "token": student_token(room), "room": room}
@@ -214,7 +215,7 @@ Text = Annotated[str, StringConstraints(max_length=20_000)]
 
 class ICD10(BaseModel):
     duration_2_weeks: bool = False
-    symptoms: dict[str, bool] = {}
+    symptoms: dict[str, bool | Literal["present", "absent"]] = {}  # a missing key is not assessed; true is a legacy tick
     code: Annotated[str, StringConstraints(max_length=40)] = ""
 
 

@@ -19,7 +19,7 @@ from . import cases, config, db as store, record
 from .db import Session, Turn, now
 
 log = logging.getLogger("trainr.worker")
-ASKED = 0.5  # Decisions probability above which a student turn counts as asking about a topic
+ASKED = 0.5  # Jev probability above which a student turn counts as asking about a topic
 SETTLE = timedelta(seconds=10)  # the agent posts its last turns a few seconds after the Interview ends
 STALE = timedelta(minutes=45)  # a Session left unsubmitted longer than this is graded only once submitted
 ATTEMPTS = 2  # a part cut off by this many restarts fails: its Session may be what kills the worker
@@ -82,7 +82,10 @@ def patient_log(s: Session, turns: list[Turn], recording_end: float | None = Non
             and (recording_end is None or t.t_start <= recording_end)]
     return {"clock": "unix", "begin_received": s.begin_received, "utterances": [
         {"id": f"P{i:02d}", "text": t.text, "t_start": t.t_start, "t_end": t.t_end or t.t_start, "interrupted": t.interrupted,
-         "played_text": t.played_text or t.text, "cues": t.cues} for i, t in enumerate(utts, 1)]}
+         "played_text": t.played_text or t.text, "cues": t.cues,
+         # a breath or sigh opened the reply: the words began this long after the first sound
+         **({"onset_s": t.metrics["content_s"]} if (t.metrics or {}).get("content_s") else {})}
+        for i, t in enumerate(utts, 1)]}
 
 
 def trainr(*args, timeout: int) -> None:

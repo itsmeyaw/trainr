@@ -1,33 +1,46 @@
 "use client";
 
-// The consultation, ported from the recording kit (kit/web/index.html): the same capture settings, stereo Recording,
+// The interview, ported from the recording kit (kit/web/index.html): the same capture settings, stereo Recording,
 // Calibration and client log, because `trainr ingest` reads them.
-import { Room, RoomEvent, Track, VideoPresets } from "livekit-client";
+import { Room, RoomEvent, Track, VideoPresets, type RemoteTrack } from "livekit-client";
+import {
+  ArrowLeftIcon,
+  CaptionsIcon,
+  CaptionsOffIcon,
+  LoaderCircleIcon,
+  PhoneOffIcon,
+  RotateCcwIcon,
+  TriangleAlertIcon,
+} from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Countdown, useCountdown } from "@/components/countdown";
+import { PatientFigure } from "@/components/patient-figure";
 import { Setup } from "@/components/setup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Progress, ProgressLabel } from "@/components/ui/progress";
 import { Textarea } from "@/components/ui/textarea";
-import { SAVE_LABEL, useAutosave } from "@/hooks/use-autosave";
+import { SAVE_LABEL, SAVE_SHORT, useAutosave } from "@/hooks/use-autosave";
 import { API, api, postRecording, type ClientLog, type SessionDetail } from "@/lib/api";
+import { playRoomTone, ROOM_TONE } from "@/lib/room-tone";
 import { createUploader, type UploadState } from "@/lib/uploader";
 import { cn } from "@/lib/utils";
 
-type Phase = "setup" | "connecting" | "waiting" | "calibrating" | "live" | "ending";
+type Phase = "setup" | "connecting" | "waiting" | "calibrating" | "live" | "ending" | "failed";
 
 const STATUS: Record<Exclude<Phase, "setup">, string> = {
   connecting: "Connecting…",
-  waiting: "Waiting for the Patient to join…",
+  waiting: "Waiting for the Patient…",
   calibrating: "Calibrating",
-  live: "Consultation in progress",
-  ending: "Ending the consultation…",
+  live: "Live",
+  ending: "Ending…",
+  failed: "Not connected",
 };
 const MIMES = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -52,8 +65,11 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const [patientVideo, setPatientVideo] = useState<Track | null>(null);
   const [selfVideo, setSelfVideo] = useState<Track | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [agent, setAgent] = useState("listening"); // lk.agent.state of the Patient
+  const [patientAudio, setPatientAudio] = useState<MediaStreamTrack | null>(null);
+  const [studentAudio, setStudentAudio] = useState<MediaStreamTrack | null>(null);
   const [lines, setLines] = useState({ patient: "", student: "" });
-  const [captions, setCaptions] = useState(false); // off by default, as in a real consultation
+  const [captions, setCaptions] = useState(false); // off by default, as in a real interview
   const [target, setTarget] = useState<{ text: string; x: number; y: number } | null>(null);
   const [deadline, setDeadline] = useState<number | null>(null);
   const [upload, setUpload] = useState<UploadState | null>(null);
@@ -76,20 +92,22 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   // Leaving the page ends the call, so the camera never keeps running unseen.
   useEffect(() => () => call.current?.teardown(), []);
   useEffect(() => {
-    if (phase === "setup") return;
+    if (phase === "setup" || phase === "failed") return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [phase]);
 
-  // Runs in the click on "Join consultation", so the browser lets the audio start.
+  // Runs in the click on "Join the Interview", so the browser lets the audio start.
   function join() {
     const ac = new AudioContext({ sampleRate: 48000 });
     void ac.resume();
     setPhase("connecting");
     run(ac).catch((e: Error) => {
       call.current?.teardown();
-      setError(`${e.name}: ${e.message}`);
+      // A browser error's name says what failed, such as NotAllowedError. An API error's name is just "Error".
+      setError(e.name && e.name !== "Error" ? `${e.name}: ${e.message}` : e.message);
+      setPhase("failed");
     });
   }
 
@@ -104,6 +122,12 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     let t0: number | null = null; // recorder start, performance clock (ms)
     const now = () => (performance.now() - (t0 ?? 0)) / 1000; // seconds on the Recording's clock
     const ev = (type: string, data = {}) => log.events.push({ t: t0 === null ? null : now(), type, ...data });
+    // The Patient's room behind their voice, from the click on "Join" (it needs that gesture, like `ac`) to the end.
+    const tone = ROOM_TONE.on ? playRoomTone(ac) : null;
+    tone?.ready.then(
+      (on) => on && ev("room_tone_start", { gain_db: ROOM_TONE.gainDb }),
+      (e: Error) => ev("room_tone_failed", { error: e.message }),
+    );
 
     const merger = ac.createChannelMerger(2);
     const dest = ac.createMediaStreamDestination();
@@ -128,6 +152,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const players: HTMLMediaElement[] = [];
     let rec: MediaRecorder | null = null;
     let patient = false;
+    let patientAudio: RemoteTrack | null = null;
     let tapped = false;
     let ending = false;
     let dead = false;
@@ -159,6 +184,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       ending = true;
       setError(null);
       setPhase("ending");
+      if (tone?.stop()) ev("room_tone_stop");
       try {
         if (rec && rec.state !== "inactive") {
           ev("finish");
@@ -168,6 +194,18 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
           await stopped; // the last slice is queued before onstop
         }
         resize.disconnect();
+        // how long the browser held the Patient's audio before playing it (docs/research/11-voice-latency.md §5)
+        const report = await patientAudio?.getRTCStatsReport().catch(() => undefined);
+        report?.forEach((s) => {
+          if (s.type === "inbound-rtp" && s.jitterBufferEmittedCount)
+            ev("patient_audio", {
+              jitter_buffer_s: s.jitterBufferDelay / s.jitterBufferEmittedCount,
+              jitter_target_s: s.jitterBufferTargetDelay / s.jitterBufferEmittedCount,
+              jitter_minimum_s: s.jitterBufferMinimumDelay / s.jitterBufferEmittedCount,
+            });
+          if (s.type === "media-playout" && s.totalSamplesCount)
+            ev("patient_playout", { playout_s: s.totalPlayoutDelay / s.totalSamplesCount });
+        });
         await uploader.drain();
         await api.putClientLog(id, log);
         await room.localParticipant.publishData(signal("end"), { reliable: true, topic: "trainr" }).catch(() => {});
@@ -188,22 +226,31 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
 
     call.current = { end, teardown };
 
-    room.on(RoomEvent.TrackSubscribed, (track) => {
+    room.on(RoomEvent.TrackSubscribed, (track, publication) => {
       patient = true;
       if (track.kind === Track.Kind.Audio) {
         // Plays the Patient; Chrome also needs the element for WebAudio to receive remote audio.
         players.push(document.body.appendChild(track.attach()));
-        if (!tapped) {
+        if (publication.trackName === "patient_filler") {
+          // the Patient's breaths and "um"s while a reply is prepared (agent/trainr_agent/fillers.py): heard, so
+          // recorded too, in the right channel, where Web Audio sums them with the voice
+          tap(track.mediaStreamTrack, 1);
+        } else if (!tapped) {
           tap(track.mediaStreamTrack, 1); // right channel = the Patient as heard
+          patientAudio = track;
           tapped = true;
+          setPatientAudio(track.mediaStreamTrack); // its loudness opens the photo figure's mouth
         }
       } else if (track.kind === Track.Kind.Video) {
         setPatientVideo((v) => v ?? track); // the talking avatar
       }
     });
     room.on(RoomEvent.TrackUnsubscribed, (track) => setPatientVideo((v) => (v === track ? null : v)));
-    const agentState = () =>
-      setSpeaking([...room.remoteParticipants.values()].some((p) => p.attributes["lk.agent.state"] === "speaking"));
+    const agentState = () => {
+      const states = [...room.remoteParticipants.values()].map((p) => p.attributes["lk.agent.state"]);
+      setSpeaking(states.includes("speaking"));
+      setAgent(states.find(Boolean) ?? "listening");
+    };
     room.on(RoomEvent.ParticipantAttributesChanged, agentState);
     room.on(RoomEvent.ParticipantDisconnected, agentState);
     room.registerTextStreamHandler("lk.transcription", async (reader, { identity }) => {
@@ -243,6 +290,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const camTrack = cam.track.mediaStreamTrack;
     setSelfVideo(cam.track);
     tap(micTrack, 0); // left channel = the Student's microphone, raw
+    setStudentAudio(micTrack); // the photo figure reacts when the Student stops speaking
     log.mic_settings = micTrack.getSettings();
     log.camera_settings = camTrack.getSettings();
     log.audio_context = { sampleRate: ac.sampleRate, baseLatency: ac.baseLatency, outputLatency: ac.outputLatency };
@@ -277,7 +325,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     const nb = notes.current!.getBoundingClientRect();
     const targets: [string, string, number, number][] = [
       ["camera", "Look at your camera", window.innerWidth / 2, 22],
-      ["patient", "Look at the patient's face", pt.x + pt.width / 2, pt.y + pt.height / 2],
+      ["patient", "Look at the Patient's face", pt.x + pt.width / 2, pt.y + pt.height / 2],
       ["notes", "Look at your notes", nb.x + nb.width / 2, nb.y + nb.height / 2],
     ];
     for (const [name, text, x, y] of targets) {
@@ -298,7 +346,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     setPhase("live");
   }
 
-  if (phase === "setup") return <Setup onJoin={join} />;
+  if (phase === "setup") return <Setup c={c} onJoin={join} />;
 
   const initials = c.identity.name
     .split(/\s+/)
@@ -306,37 +354,58 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     .join("");
   const percent = upload?.total ? (upload.sent / upload.total) * 100 : 0;
   return (
-    <div className="dark fixed inset-0 z-50 grid grid-rows-[auto_1fr] bg-background text-foreground">
-      <header className="flex items-center gap-4 border-b px-4 py-2">
-        <span className="font-medium">{c.identity.name}</span>
-        <span role="status" className="text-sm text-muted-foreground">
+    <div className="fixed inset-0 z-50 grid grid-rows-[auto_1fr] bg-background text-foreground">
+      <header className="flex h-12 items-center gap-3 border-b bg-card px-4">
+        <span className="font-heading text-md font-medium">{c.identity.name}</span>
+        <span role="status" className="flex items-center gap-2 text-sm text-muted-foreground">
+          <span
+            aria-hidden
+            className={cn(
+              "size-2 rounded-full",
+              phase === "live" ? "bg-success" : phase === "failed" ? "bg-destructive" : "animate-pulse bg-muted-foreground/50",
+            )}
+          />
           {STATUS[phase]}
         </span>
-        <div className="ml-auto flex items-center gap-4">
-          <Button variant="outline" size="sm" aria-pressed={captions} onClick={() => setCaptions((on) => !on)}>
-            Captions {captions ? "on" : "off"}
+        <div className="ml-auto flex items-center gap-2">
+          <Button
+            variant="outline"
+            aria-pressed={captions}
+            onClick={() => setCaptions((on) => !on)}
+            className="aria-pressed:border-primary/40 aria-pressed:bg-accent aria-pressed:text-accent-foreground"
+          >
+            {captions ? <CaptionsIcon aria-hidden /> : <CaptionsOffIcon aria-hidden />}
+            Captions
           </Button>
           <Countdown left={left} />
           <Button
             variant="destructive"
             onClick={() => void call.current?.end()}
-            disabled={phase === "calibrating" || phase === "ending"}
+            disabled={phase === "calibrating" || phase === "ending" || phase === "failed"}
           >
-            End consultation
+            <PhoneOffIcon aria-hidden />
+            End interview
           </Button>
         </div>
       </header>
 
-      <div className="grid min-h-0 grid-cols-[1fr_minmax(16rem,24rem)] gap-3 p-3">
+      <div className="grid min-h-0 grid-cols-[1fr_minmax(16rem,22rem)] gap-2 bg-background p-2">
         <div
           ref={tile}
           className={cn(
-            "relative grid min-h-0 place-items-center overflow-hidden rounded-xl bg-muted",
-            speaking && "ring-4 ring-emerald-500",
+            "relative grid min-h-0 place-items-center overflow-hidden rounded-xl bg-foreground text-background ring-primary transition-shadow",
+            speaking && "ring-4",
           )}
         >
           {patientVideo ? (
             <TrackVideo track={patientVideo} className="size-full object-contain" />
+          ) : c.avatar ? (
+            <>
+              <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} mic={studentAudio} />
+              <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-sm text-white">
+                {c.identity.name}
+              </span>
+            </>
           ) : c.portrait ? (
             <>
               <Image src={API + c.portrait} alt={`Photo of ${c.identity.name}`} fill unoptimized className="object-cover" />
@@ -346,14 +415,37 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
             </>
           ) : (
             <div className="flex flex-col items-center gap-3">
-              <div className="grid size-40 place-items-center rounded-full bg-secondary text-5xl" aria-hidden>
+              <div className="grid size-40 place-items-center rounded-full bg-background/10 text-5xl" aria-hidden>
                 {initials}
               </div>
               <span className="text-lg">{c.identity.name}</span>
             </div>
           )}
+          {(phase === "connecting" || phase === "waiting" || phase === "failed") && (
+            // Until the Patient is there, cover the tile with its status, because the photo alone looks like a live call.
+            <div className="absolute inset-0 grid place-items-center bg-foreground/70 backdrop-blur-xs">
+              <div className="flex flex-col items-center gap-2 px-6 text-center text-white">
+                {phase === "failed" ? (
+                  <PhoneOffIcon className="size-6" aria-hidden />
+                ) : (
+                  <LoaderCircleIcon className="size-6 animate-spin" aria-hidden />
+                )}
+                <p className="text-lg font-medium">
+                  {phase === "failed"
+                    ? "Not connected"
+                    : phase === "waiting"
+                      ? `Waiting for ${c.identity.name} to join…`
+                      : "Connecting…"}
+                </p>
+                {phase === "failed" && <p className="text-sm text-white/75">The Interview has not started.</p>}
+              </div>
+            </div>
+          )}
           {selfVideo && (
-            <TrackVideo track={selfVideo} className="absolute top-3 right-3 w-48 -scale-x-100 rounded-lg shadow-lg" />
+            <TrackVideo
+              track={selfVideo}
+              className="absolute top-3 right-3 w-48 -scale-x-100 rounded-lg shadow-lg ring-2 ring-white/80"
+            />
           )}
           <div className="absolute inset-x-6 bottom-4 flex flex-col items-center gap-1 text-center">
             {captions && lines.patient && (
@@ -365,7 +457,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
           </div>
         </div>
 
-        <div className="flex min-h-0 flex-col gap-2">
+        <div className="flex min-h-0 flex-col gap-2 rounded-xl border bg-card p-3">
           <Label htmlFor="scratchpad">Notes</Label>
           <Textarea
             id="scratchpad"
@@ -376,28 +468,39 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
               setScratchpad(e.target.value);
               autosave.schedule(e.target.value);
             }}
-            placeholder="Jot down what you hear. You will see these notes again when you write your assessment."
+            placeholder="What you hear. You will see these again in your note."
             className="flex-1 resize-none field-sizing-fixed"
           />
           <p className="text-xs text-muted-foreground" aria-live="polite">
-            {SAVE_LABEL[autosave.state]}
+            {autosave.state === "error" ? SAVE_LABEL.error : SAVE_SHORT[autosave.state]}
           </p>
         </div>
       </div>
 
       {error && phase !== "ending" && (
         <Alert variant="destructive" className="fixed top-16 left-1/2 z-[60] w-full max-w-lg -translate-x-1/2">
-          <AlertTitle>Could not start the consultation</AlertTitle>
+          <TriangleAlertIcon aria-hidden />
+          <AlertTitle>Could not start the Interview</AlertTitle>
           <AlertDescription>
-            {error}. Check that this browser can use your camera and microphone, then reload the page.
+            {error}. Reload to try again.
           </AlertDescription>
+          <div className="col-start-2 mt-3 flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => window.location.reload()}>
+              <RotateCcwIcon data-icon="inline-start" aria-hidden />
+              Reload the page
+            </Button>
+            <Link href="/" className={buttonVariants({ variant: "outline" })}>
+              <ArrowLeftIcon data-icon="inline-start" aria-hidden />
+              Dashboard
+            </Link>
+          </div>
         </Alert>
       )}
 
       {target && (
-        <div className="fixed inset-0 z-[60] bg-black/85 text-white">
+        <div className="fixed inset-0 z-[60] bg-foreground/90 text-white">
           <div
-            className="absolute size-9 rounded-full bg-red-500 shadow-[0_0_0_10px_rgb(239_68_68/0.3)]"
+            className="absolute size-9 rounded-full bg-highlight shadow-[0_0_0_10px_color-mix(in_oklch,var(--highlight)_30%,transparent)]"
             style={{ left: target.x - 18, top: target.y - 18 }}
           />
           <p
@@ -411,13 +514,13 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       )}
 
       {phase === "ending" && (
-        <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 p-4">
+        <div className="fixed inset-0 z-[60] grid place-items-center bg-foreground/40 p-4">
           <Card className="w-full max-w-md">
             <CardHeader>
               <CardTitle>
-                <h2>Saving your consultation</h2>
+                <h2>Saving the Recording</h2>
               </CardTitle>
-              <CardDescription>Keep this page open until the Recording is uploaded.</CardDescription>
+              <CardDescription>Keep this page open.</CardDescription>
             </CardHeader>
             <CardContent className="space-y-3">
               <Progress value={percent}>
@@ -425,7 +528,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
                   Uploaded {upload?.sent ?? 0} of {upload?.total ?? 0} parts
                 </ProgressLabel>
               </Progress>
-              {upload?.retrying && <p className="text-muted-foreground">Connection problem, retrying…</p>}
+              {upload?.retrying && <p className="text-muted-foreground">Connection lost, retrying…</p>}
               {upload?.error && <p className="text-destructive">{upload.error}</p>}
               {error && (
                 <Alert variant="destructive">

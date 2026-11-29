@@ -1,6 +1,9 @@
 """The findings-to-voice table for the live patient: which voice tags a case's findings allow, and when a reply leads with one."""
 
+from pathlib import Path
+
 import pytest
+import yaml
 
 from trainr_agent import voice
 
@@ -113,3 +116,72 @@ async def test_the_models_own_allowed_tag_counts_as_the_one_tag():
 async def test_square_brackets_that_are_not_tags_stay():
     p = voice.plan(case({}))
     assert await spoken(p, 0, "Room [4B] is fine.") == "Room [4B] is fine."
+
+
+# ---------------------------------------------------------------- a Cue's emotion
+
+LINE = "I just feel like I'm letting everyone down."
+
+
+async def cued(plan, tag, *parts) -> str:
+    return "".join([c async for c in voice.shape_stream(chunks(*parts), plan, 1, cue=lambda: tag)])
+
+
+def test_the_cue_emotions_are_the_ground_truth_vocabulary():
+    assert set(voice.CUE_TAGS) == {"sadness", "crying", "silence", "shame", "anger", "anxiety", "irritability", "suspicion"}
+    assert all(voice.TAG.fullmatch(t) for t in voice.CUE_TAGS.values())
+
+
+def test_only_cues_that_name_an_emotion_get_a_tag():
+    c = {"cues": [{"id": "C1", "emotion": "sadness"}, {"id": "C2", "type": "risk"}, {"id": "C3", "emotion": None}]}
+    assert voice.cue_tags(c) == {"C1": "[sighs]"}
+    assert voice.cue_tags({}) == {}
+
+
+def test_unknown_emotion_is_refused():
+    with pytest.raises(ValueError):
+        voice.cue_tags({"cues": [{"id": "C1", "emotion": "glee"}]})
+
+
+async def test_a_reply_carrying_a_cue_opens_with_its_tag():
+    assert await cued(None, "[sighs]", "Yeah. ", LINE) == f"[sighs] Yeah. {LINE}"
+
+
+async def test_the_cue_tag_is_the_replys_one_tag():
+    out = await cued(None, "[sighs]", "[quietly] Yeah. ", "[pause] ", LINE)
+    assert out == f"[sighs] Yeah. {LINE}"
+    assert await cued(None, "[sighs]", "[sighs] ", LINE) == f"[sighs] {LINE}"  # the model's own, kept once
+
+
+async def test_the_cue_tag_comes_before_the_findings_lead():
+    p = voice.plan(case({"psychomotor_retardation": "severe"}))  # [slowly] on every reply
+    assert await cued(p, "[annoyed]", "[slowly] Fine. ", "[sighs] Whatever.") == "[annoyed] Fine. Whatever."
+
+
+async def test_without_a_cue_tag_the_findings_decide():
+    p = voice.plan(case({"psychomotor_retardation": "severe"}))
+    assert await cued(p, None, "Fine.") == "[slowly] Fine."
+    assert await cued(None, None, "[sighs] Fine.") == "[sighs] Fine."
+
+
+async def test_the_cue_is_asked_once_the_reply_has_begun():
+    picked = {"tag": None}
+
+    async def reply():
+        picked["tag"] = "[sighs]"  # llm_node picks the reply's Cue before its first chunk
+        yield LINE
+
+    out = "".join([c async for c in voice.shape_stream(reply(), None, 0, cue=lambda: picked["tag"])])
+    assert out == f"[sighs] {LINE}"
+
+
+async def test_an_empty_reply_stays_empty():
+    assert await cued(None, "[sighs]") == ""
+
+
+def test_every_case_names_known_emotions():
+    cases = Path(__file__).resolve().parents[2] / "scenarios" / "cases"
+    tags = {p.stem: voice.cue_tags(yaml.safe_load(p.read_text())) for p in cases.glob("*.yaml")}
+    assert tags["depression_risk"] == {"C1": "[sighs]", "C3": "[sheepishly]", **dict.fromkeys(["M1", "M2", "M3"], "[annoyed]")}
+    assert tags["depression_risk_irritable"] == {"C1": "[annoyed]", "C3": "[sheepishly]"}
+    assert tags["depression_plan_means"] == {"C1": "[pause]", "C2": "[sighs]", "C3": "[nervously]"}

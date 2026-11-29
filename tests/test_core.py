@@ -116,6 +116,21 @@ def test_patient_log_snaps_to_heard_onsets():
     segs = [(10.18, 12.9), (13.0, 13.1), (20.15, 22.2)]
     out = ingest.snap(utts, segs, offset=1000.0)
     assert [u["t_start"] for u in out] == [10.18, 20.15] and out[0]["t_end"] == 13.1 and out[1]["snap_ms"] == 150
+    # a reply opened by a breath: Silero hears no speech in it, so the words are snapped and the breath kept aside
+    out = ingest.snap([{"id": "P01", "text": "a", "t_start": 1010.0, "t_end": 1013.0, "onset_s": 0.8}], [(11.3, 13.4)], 1000.0)
+    assert out[0]["t_start"] == 11.3 and out[0]["onset_start"] == 10.5
+
+
+def test_a_student_carrying_on_after_the_patient_cut_in_is_not_interrupting():
+    utts = [
+        {"id": "U001", "speaker": "student", "t_start": 0.0, "t_end": 2.0, "backchannel": False},
+        {"id": "U002", "speaker": "patient", "t_start": 2.4, "t_end": 6.0, "interrupted": True},
+        {"id": "U003", "speaker": "student", "t_start": 3.0, "t_end": 5.0, "backchannel": False},  # went on, 0.6 s in
+        {"id": "U004", "speaker": "patient", "t_start": 8.0, "t_end": 12.0, "interrupted": True},
+        {"id": "U005", "speaker": "student", "t_start": 8.5, "t_end": 9.0, "backchannel": False},  # after a 3 s gap
+    ]
+    ev = [e for e in timeline._conversation_events(utts) if e["type"] == "interruption"]
+    assert [e["utterance"] for e in ev] == ["U005"]
 
 
 def test_agreement_statistics():
@@ -162,3 +177,12 @@ def test_direct_question_that_draws_out_a_risk_disclosure_counts_for_the_cue():
         {"id": "U002", "speaker": "patient", "t_start": 15.5, "t_end": 20.0, "text": "Yes, sometimes.", "cues": ["C2"]}]}
     (unit,) = judge.units_for({"unit": "cue", "cue_types": ["risk"]}, case, tl)
     assert unit.reply_window == (10.0, 110.0)
+
+
+def test_a_moment_is_scored_from_the_patients_line_not_the_slip_before_it():
+    case = {"cues": [{"id": "M1", "type": "emotional", "when": {"student": ["interrupted"]}}]}
+    tl = {"utterances": [
+        {"id": "U001", "speaker": "student", "t_start": 10.0, "t_end": 13.0, "text": "Sorry, and your sleep?"},
+        {"id": "U002", "speaker": "patient", "t_start": 14.0, "t_end": 17.0, "text": "Can you let me finish?", "cues": ["M1"]}]}
+    (unit,) = judge.units_for({"unit": "cue", "cue_types": ["emotional"]}, case, tl)
+    assert unit.reply_window == (14.0, 107.0)

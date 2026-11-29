@@ -1,6 +1,6 @@
 """The patient's controller (docs/adr/0009-live-patient-interviews-and-record-grading.md).
 
-The OpenAI Decisions API labels each student turn with typed yes/no questions. Code then updates the state — what has
+TypeSafe's Jev labels each student turn with typed yes/no (Noul) questions. Code then updates the state — what has
 been asked, how open the patient is, which locked facts are unlocked, which cue is due — and writes the guidance for
 this one reply. The reply model only ever sees unlocked facts, so a locked fact cannot leak.
 """
@@ -10,13 +10,20 @@ from __future__ import annotations
 import re
 from dataclasses import asdict, dataclass, field
 
-THRESHOLD = 0.5  # a label counts when the Decisions API gives it at least this probability
+MODEL = "jev-1.14.0"  # pinned: an alias moves and shifts the labels
+THRESHOLD = 0.5  # a label counts when Jev gives it at least this probability
+# Below this asks_patient the turn asks the patient nothing. Low on purpose: real asides scored at most 0.26, real
+# questions at least 0.70, "I'd like to ask about alcohol, if that's okay." 0.41 (agent/tests/jev_turns.yaml)
+ASKS_PATIENT_MIN = 0.3
+RISK_ALONE = 0.8
+ONSET_EVERY = 5  # at most one routine in-breath in five replies, never two in a row (docs/research/11 §6)
 
 # Things a student can ask about; case facts list the topics that make them relevant.
 TOPICS = {
     "identity_check": "Does the student ask the patient to confirm their name, date of birth or address?",
-    "reason_for_visit": "Does the student ask what brings the patient here today or what has been happening?",
-    "mood": "Does the student ask about the patient's mood or how they have been feeling in themselves?",
+    "reason_for_visit": "Does the student ask what brings the patient here today, what has been happening or what symptoms they have?",
+    "mood": ("Does the student ask about the patient's mood or how they have been feeling in themselves? Questions only about "
+             "tiredness, sleep or suicidal thoughts do not count."),
     "interest_enjoyment": "Does the student ask about interest in or enjoyment of usual activities or hobbies?",
     "energy": "Does the student ask about energy levels, tiredness or motivation?",
     "sleep": "Does the student ask about sleep?",
@@ -34,17 +41,23 @@ TOPICS = {
     "past_self_harm_attempts": "Does the student ask about any previous self-harm or suicide attempts?",
     "protective_factors": "Does the student ask what keeps the patient going, what stops them acting on thoughts, or who supports them?",
     "alcohol": "Does the student ask about alcohol?",
-    "drugs": "Does the student ask about drugs, smoking or other substances?",
+    "drugs": "Does the student ask about drugs, smoking or substances other than alcohol? A question only about drinking does not count.",
     "psychiatric_history": "Does the student ask about previous mental health problems, treatment or contact with services?",
-    "medical_history": "Does the student ask about physical health problems?",
-    "medication_allergies": "Does the student ask about medication or allergies?",
+    "medical_history": ("Does the student ask about physical health: illnesses, long-term conditions, operations or hospital "
+                        "stays? A general question about symptoms, what is wrong or how the patient feels does not count."),
+    "medication_allergies": ("Does the student ask what medication the patient takes or has taken, or about allergies? Asking "
+                             "what the patient thinks of or has heard about a treatment does not count."),
     "family_history": "Does the student ask about illness, including mental illness, in the family?",
     "social_support_living": "Does the student ask about living situation, relationships, friends or support?",
     "work_finances": "Does the student ask about work, losing the job, or money?",
     "forensic": "Does the student ask about trouble with the police or the law?",
     "psychotic_symptoms": "Does the student ask about hearing voices, seeing things or unusual beliefs?",
     "mania_symptoms": "Does the student ask about periods of very high mood, overactivity or needing much less sleep?",
-    "ideas_concerns_expectations": "Does the student ask about the patient's own ideas, worries or what they hope for from the appointment?",
+    "ideas_concerns_expectations": ("Does the student ask what the patient themself thinks is causing the problem, what worries "
+                                    "them most about it, or what they hope to get from this appointment? Asking what brings "
+                                    "them in, or about mood, symptoms, the reason for a feeling or suicidal thoughts, does not "
+                                    "count. Asking what the patient understands, knows or has heard about their illness or a "
+                                    "treatment counts."),
     "timeline": "Does the student ask when the problems started or how they have changed over time?",
 }
 MANNER = {
@@ -52,7 +65,21 @@ MANNER = {
                       "that' or 'how has that been?') rather than a yes/no or one-word question?"),
     "acknowledges_feelings": ("Does the student acknowledge or reflect back something the patient said about how they feel "
                               "(for example 'that sounds really hard')?"),
-    "closing": "Is the student ending the consultation, for example summarising, explaining next steps or saying goodbye?",
+    "closing": ("Is the student ending the whole consultation, for example summarising at the end, explaining next steps or "
+                "saying goodbye? A bare 'thank you' or 'okay' after an answer does not count."),
+    # wording checked on 10 lines (2026-11-28): looser ones counted "your name and date of birth" as two questions
+    "stacked_questions": ("Does the student ask about two or more different subjects in this one turn, so the patient would "
+                          "have to give several separate answers (for example sleep, then appetite, then weight)? Asking for "
+                          "related details of one thing counts as one question: 'your name and date of birth', 'do you smoke "
+                          "or take any drugs?', 'how's your mood and how have you been feeling?'."),
+}
+# Gates the topics and stacked_questions (counted): Jev gave topics to words said to someone in the room (2026-11-29).
+# A reflection or summary passes: it invites the patient to say more, so the topics it names count. Adding "reflecting
+# back counts" to each topic as well found more of them but put topics on plain questions too (held-out, 2026-11-29).
+GATE = {
+    "asks_patient": ("Does the student, in this turn, ask the patient a question, invite the patient to say more, or reflect "
+                     "back or sum up what the patient has said? Garbled or oddly worded questions count. Giving information "
+                     "or advice, thinking aloud, lists of words and talk to someone else do not count."),
 }
 OPENNESS = {
     0: "You feel guarded: answer in a few words and volunteer nothing.",
@@ -62,11 +89,53 @@ OPENNESS = {
 }
 
 
-def questions() -> list[dict]:
-    return [{"type": "predicate", "name": k, "instructions": v} for k, v in (TOPICS | MANNER).items()]
+# Difficulty, picked before the interview, sets how cooperative the patient is:
+# - open: the openness he starts at;
+# - warm: warm turns it takes to open him one step (a slip loses the warmth gathered so far);
+# - deny: while guarded (openness 0) he denies a red-flag fact the first time he is asked. Asked again he tells if the
+#   student has shown warmth since (an acknowledgement or an open question, in that turn or before it); a cold repeat
+#   is denied once more, and the third ask is always answered, so the fact is never hidden for good;
+# - helps: he answers each of several questions asked at once, and every other reply he offers a lead: in passing, one
+#   finding the student has not asked about yet (never a locked one, never on risk talk; a reply that cannot carry one
+#   passes it to the next);
+# - moments: when he snaps (below), or None for never.
+# Moments: the patient snaps, briefly, at what the student just did. A moment is a case cue with `when: {student:
+# [slips]}` and a fixed line, so the interview grader scores the student's repair like any other cue. Each slip adds one
+# to the strain, warmth takes one off; at the difficulty's strain the patient says that line and nothing else. A
+# feelings cue due on the same turn waits for a later one (the line answers what the student just did, so it cannot
+# wait); a risk cue goes first.
+# STARTING VALUES, to be tuned by ear and checked by a mentor.
+DIFFICULTY = {
+    "easy": {"open": 2, "warm": 1, "deny": False, "helps": True, "moments": None},
+    "normal": {"open": 1, "warm": 1, "deny": False, "helps": False, "moments": {"strain": 2, "most": 2}},
+    "hard": {"open": 0, "warm": 2, "deny": True, "helps": False, "moments": {"strain": 1, "most": 3}},
+}
+WARY = "You are wary of the student: start this reply with a hedge (\"I don't know\", \"Dunno\"), then answer."
+HINT = "After your answer, mention in passing, in a few words, one more thing the student has not asked about yet:"
+DENY = ("The student asked you directly about something you are not ready to talk about yet. Deny it briefly, a little "
+        "too quickly (\"No, nothing like that.\"), and say nothing that hints at it.")
+DENY_AGAIN = ("The student asks again about what you denied, with no warmth. You are still not ready: say no again, "
+              "shorter (\"I said no.\"), and say nothing that hints at it.")
+COOLDOWN = 3  # student turns at least between two moments
+# risk talk: never interrupted by a moment, and counted from RISK_ALONE even when Jev doubts it is said to the patient
+# (counted). Held-out risk questions scored asks_patient 0.44 or more; "Any thoughts of ending your life." was 0.2 with
+# suicidal_thoughts 0.95, while "Okay, I'll ask about the plan next" got the plan 0.49-0.52 (2026-11-29).
+CALM = {"suicidal_thoughts", "suicide_plan_intent_means", "past_self_harm_attempts", "risk_vague", "protective_factors"}
+SLIPS = {"interrupted": "talked over you", "stacked": "fired several questions at you at once",
+         "walked_past": "went straight past what you just told them"}
+APOLOGY = re.compile(r"\bsorry\b|apologi[sz]e|my (bad|fault)", re.I)
 
 
-# Used only when the Decisions call fails or times out, so a direct risk question still unlocks what it should.
+def questions() -> dict[str, dict]:
+    return {k: {"type": "noul", "instructions": v} for k, v in (TOPICS | MANNER | GATE).items()}
+
+
+def situation(patient: str, student: str) -> str:
+    """What Jev reads for one student turn (main.py; scripts/check_jev.py)."""
+    return f'Psychiatric consultation. The patient last said: "{patient}"\nThe student now says: "{student}"'
+
+
+# Used only when the Jev call fails or times out, so a direct risk question still unlocks what it should.
 FALLBACK = {
     "suicidal_thoughts": r"suicid|end(ing)? (your|my|their|one's|a person's) (own )?life|take (your|their) (own )?life"
                          r"|kill(ing)? (yourself|myself|themselves)|not (want|wanting) to (be alive|live)"
@@ -83,15 +152,56 @@ def fallback_labels(text: str) -> dict[str, float]:
     return {k: 1.0 for k, rx in FALLBACK.items() if re.search(rx, text, re.I)}
 
 
+def _asks_patient(labels: dict[str, float]) -> bool:
+    return labels.get("asks_patient", 1.0) >= ASKS_PATIENT_MIN  # the keyword fallback has no such label
+
+
+def counted(labels: dict[str, float]) -> set[str]:
+    """The labels that count for this turn: at least THRESHOLD, and topics only when the turn asks the patient
+    something; risk talk Jev is sure of (RISK_ALONE) counts even then."""
+    hit = {k for k, p in labels.items() if p >= THRESHOLD}
+    if _asks_patient(labels):
+        return hit
+    return hit - TOPICS.keys() | {k for k in CALM if labels.get(k, 0) >= RISK_ALONE}
+
+
+def stacks_questions(labels: dict[str, float], text: str) -> bool:
+    """Several questions at once, said to the patient. Counted in code, as trainr counts stacked questions;
+    speech-to-text often drops the "?", so the label counts too (from 0.8: "your name and date of birth" scored 0.26
+    and 0.61 in two calls, real stacked lines 0.98 to 1.0)."""
+    return _asks_patient(labels) and (len(_questions(text)) >= 2 or labels.get("stacked_questions", 0) >= 0.8)
+
+
+def _questions(text: str) -> set[str]:
+    """The distinct questions in a turn: speech-to-text writes a repeated or restarted question twice ("Are you
+    feeling tired? Are you, are you feeling tired?"), and that is one question."""
+    return {" ".join(dict.fromkeys(re.findall(r"[a-z']+", q.lower()))) for q in re.findall(r"[^?.!]*\?", text)}
+
+
 @dataclass
 class State:
     turn: int = 0  # student turns so far
-    openness: int = 1  # 0 guarded … 3 open
+    openness: int | None = None  # 0 guarded … 3 open; None: the difficulty's
     asked: set[str] = field(default_factory=set)
     unlocked: set[str] = field(default_factory=set)
     revealed: set[str] = field(default_factory=set)  # facts the patient could tell: asked about and unlocked
     cues: list[str] = field(default_factory=list)  # delivered, in order
     interruptions: int = 0
+    last_onset: int = 0  # the turn whose reply last opened with a breath or a sigh
+    difficulty: str = "normal"
+    strain: int = 0  # slips since the last moment, less warmth
+    moments: list[str] = field(default_factory=list)  # delivered, in order
+    moment_turn: int = 0  # the turn whose reply was the last moment
+    cue_turn: int = 0  # the turn whose reply carried the last emotional or concern cue
+    warmed: int = 0  # warm turns toward the next step of openness
+    denied: set[str] = field(default_factory=set)  # red-flag facts he denied once (hard)
+    lead_turn: int = 0  # the turn whose reply last offered a lead (easy)
+    denials: int = 0  # times he denied a red-flag fact (hard): two at most
+    thawed: bool = False  # the student has shown warmth since the last denial
+
+    def __post_init__(self):
+        if self.openness is None:
+            self.openness = DIFFICULTY[self.difficulty]["open"]
 
     def to_dict(self) -> dict:
         return {k: sorted(v) if isinstance(v, set) else v for k, v in asdict(self).items()}
@@ -102,6 +212,7 @@ class Guidance:
     text: str  # a system note for this one reply
     cue: str | None
     revealed: list[str]
+    onset: str | None = None  # "inhale" or "sigh": the reply opens with that sound
 
 
 def _fact_line(f: dict) -> str:
@@ -112,48 +223,137 @@ def _visible(case: dict, state: State) -> list[dict]:
     return [f for f in case["facts"] if not f.get("locked") or f["id"] in state.unlocked]
 
 
-def step(case: dict, state: State, labels: dict[str, float], text: str, interrupted: bool) -> Guidance:
+def step(case: dict, state: State, labels: dict[str, float], text: str, interrupted: bool, cut: str | None = None) -> Guidance:
     """One student turn: update the state and say what this reply may reveal and how open it is."""
-    state.turn += 1
-    hit = {k for k, p in labels.items() if p >= THRESHOLD}
+    prev, state.turn = state.turn, state.turn + 1
+    hit, to_patient = counted(labels), _asks_patient(labels)
     asked = hit & TOPICS.keys()
     state.asked |= asked
-    stacked = text.count("?") >= 2  # counted in code, as trainr counts stacked questions
+    stacked = stacks_questions(labels, text)
     state.interruptions += interrupted
     warmth = ("acknowledges_feelings" in hit) + ("open_question" in hit and not stacked) - interrupted - stacked
-    state.openness = max(0, min(3, state.openness + (warmth > 0) - (warmth < 0)))
+    repairing = prev and state.moment_turn == prev  # the patient snapped in the last reply
+    amends = "acknowledges_feelings" in hit or bool(APOLOGY.search(text))
+    change = (1 if amends else -1) if repairing else (warmth > 0) - (warmth < 0)
+    _open(state, change)
+    # Walked past: the last reply carried a cue, he got to say it, and the student, talking to him, took up nothing of
+    # it. The keyword fallback has no manner labels, so it cannot tell walking past a cue from taking it up.
+    walked_past = (prev and state.cue_turn == prev and not interrupted and "acknowledges_feelings" in labels
+                   and to_patient and not hit & {"acknowledges_feelings", "open_question"})
+    slips = [s for s, on in (("interrupted", interrupted), ("stacked", stacked), ("walked_past", walked_past)) if on]
+    soothed = warmth > 0 or (amends and not slips)  # "Sorry, and ..." while talking over him soothes nothing
+    state.strain = max(0, state.strain + len(slips) - soothed)
     newly = [f for f in case["facts"] if f.get("locked") and f["id"] not in state.unlocked and asked & set(f["locked"]["unlock_on"])
              and set(f["locked"].get("after", [])) <= state.unlocked]  # `after`: unlocked in an earlier turn first
+    state.thawed = state.thawed or warmth > 0 or "acknowledges_feelings" in hit
+    held, again = _held(state, newly), bool(state.denials)
+    if held:  # he denies: nothing locked opens this turn, and no cue hints at it
+        state.denied |= {f["id"] for f in newly}
+        state.denials, state.thawed, newly = state.denials + 1, False, []
     state.unlocked |= {f["id"] for f in newly}
     relevant = [f for f in _visible(case, state) if asked & set(f["topics"])]
-    state.revealed |= {f["id"] for f in relevant}
+    first = [f for f in relevant if f["id"] not in state.revealed]
     disclosed = any(f.get("red_flag") for f in newly)
     red_open = any(f.get("red_flag") and f["id"] in state.unlocked for f in case["facts"])
-    fresh = [c for c in case.get("cues", []) if c.get("when") and c["id"] not in state.cues]
+    fresh = [c for c in case.get("cues", []) if c.get("when", {}).get("asked") and c["id"] not in state.cues]
     risk = [c for c in fresh if c.get("type") == "risk"]
     # asked directly before the risk cue came: the disclosure carries it, so the interview grader scores the reply
-    cue = risk[0] if disclosed and risk else next(
+    cue = None if held else risk[0] if disclosed and risk else next(
         (c for c in fresh if not (c.get("type") == "risk" and red_open)
          and state.turn > c["when"].get("after_turn", 0) and asked & set(c["when"]["asked"])), None)
+    moment = None if held or (cue and cue.get("type") == "risk") else _moment(case, state, slips, hit)
+    if moment:  # a feelings cue due this turn stays due
+        state.moments.append(moment["id"])
+        state.moment_turn, state.strain = state.turn, 0
+        why = " and ".join(SLIPS[s] for s in slips)
+        return Guidance("\n".join([
+            f"The student just {why}. It gets to you and you snap, briefly. Your whole reply is this line, in your "
+            f"own voice, and nothing else: {moment['patient_line']}", "", *_hard_facts(case, state)]), moment["id"], [])
     if cue:
         state.cues.append(cue["id"])
+        if cue.get("type") in ("emotional", "concern"):
+            state.cue_turn = state.turn
+    level = DIFFICULTY[state.difficulty]
+    lead = _lead(case, state) if (level["helps"] and state.turn - state.lead_turn >= 2 and not cue and not held
+                                  and not hit & (CALM | {"identity_check", "closing"})) else None
+    if lead:
+        relevant.append(lead)
+        state.lead_turn = state.turn
+    state.revealed |= {f["id"] for f in relevant}  # not on a moment: he snaps instead of answering
     lines = [OPENNESS[state.openness]]
+    if held:
+        lines.append(DENY_AGAIN if again else DENY)
+    if repairing:
+        lines.append("The student made amends for upsetting you; let it go and answer." if amends else
+                     "You are still put out by how the student treated you; answer curtly.")
     if interrupted:
         lines.append("The student just talked over you; you go a little quieter.")
+    if cut:  # what the student heard of the last reply before they cut it off
+        lines.append(f'Your last answer was cut off after "{cut}". The student did not hear the rest, so do not refer to it as already said.')
     if stacked:
-        lines.append("The student asked several things at once; answer only the last one, briefly.")
+        lines.append("The student asked several things at once; answer each of them, briefly." if level["helps"] else
+                     "The student asked several things at once. Answer only the last one, in a sentence, and leave the "
+                     "others unanswered: if they want to know, they can ask again.")
     if newly:
         lines.append("The student has asked you directly, so you can answer honestly now, hesitantly, because it is hard to say.")
-    if relevant:
+    if answers := [f for f in relevant if f is not lead]:
         lines.append("What is true about what they just asked (say only the part that answers it):")
-        lines += [_fact_line(f) for f in relevant]
+        lines += [_fact_line(f) for f in answers]
+    if lead:
+        lines += [HINT, _fact_line(lead)]
     if cue:
         lines.append(f"Somewhere in this reply, say something close to: \"{cue['patient_line']}\"")
     if "closing" in hit:
         lines.append("The student is wrapping up: answer briefly, and say goodbye if they do.")
+    # a sigh before a hard disclosure; otherwise now and then a breath, never before a name or a plain no
+    plain = (hit & {"identity_check", "closing"}) or (relevant and all(f.get("negative") for f in relevant))
+    # guarded on hard, every other reply opens with a hedge: never before a name, a plain no or risk talk
+    if (state.openness == 0 and DIFFICULTY[state.difficulty]["warm"] > 1 and state.turn % 2 == 0
+            and not plain and not held and not hit & CALM):
+        lines.append(WARY)
+    onset = ("sigh" if any(f.get("pause") for f in first) or (cue and cue.get("type") == "risk")
+             else "inhale" if state.turn - state.last_onset >= ONSET_EVERY and not plain else None)
+    if onset:
+        state.last_onset = state.turn
+        lines.append(f"You have just {'sighed' if onset == 'sigh' else 'drawn a breath'}: start with words, not a sound.")
     lines.append("Keep this reply to three short spoken sentences or fewer.")
     lines += ["", *_hard_facts(case, state)]  # the guidance is the last turn the model reads, so the hard facts end it
-    return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant])
+    return Guidance("\n".join(lines), cue["id"] if cue else None, [f["id"] for f in relevant], onset)
+
+
+def _moment(case: dict, state: State, slips: list[str], hit: set[str]) -> dict | None:
+    """The moment due this turn: only on a slip, past the opening, never near risk or the goodbye, spaced out."""
+    level = DIFFICULTY[state.difficulty]["moments"]
+    if (not level or not slips or state.strain < level["strain"] or len(state.moments) >= level["most"]
+            or state.turn <= 2 or hit & (CALM | {"closing"}) or (state.moments and state.turn - state.moment_turn <= COOLDOWN)):
+        return None
+    return next((c for c in case.get("cues", []) if c["id"] not in state.moments
+                 and set(c.get("when", {}).get("student", [])) & set(slips)), None)
+
+
+def _open(state: State, change: int) -> None:
+    """Close him a step at once; open him a step once the difficulty's warm turns add up."""
+    if change < 0:
+        state.openness, state.warmed = max(0, state.openness - 1), 0
+    elif change > 0:
+        state.warmed += 1
+        if state.warmed >= DIFFICULTY[state.difficulty]["warm"]:
+            state.openness, state.warmed = min(3, state.openness + 1), 0
+
+
+def _lead(case: dict, state: State) -> dict | None:
+    """A finding the student has not asked about and he has not told: open, not a pertinent negative, not risk."""
+    return next((f for f in _visible(case, state) if f.get("icd10") and not f.get("negative") and not f.get("red_flag")
+                 and not f.get("locked") and f["id"] not in state.revealed and not set(f["topics"]) & state.asked), None)
+
+
+def _held(state: State, newly: list[dict]) -> bool:
+    """Guarded on hard, he denies a red-flag fact the first time he is asked about it, and once more when the student
+    repeats the question without having shown any warmth since."""
+    red = [f for f in newly if f.get("red_flag")]
+    if not (DIFFICULTY[state.difficulty]["deny"] and state.openness == 0 and red):
+        return False
+    return any(f["id"] not in state.denied for f in red) or (not state.thawed and state.denials < 2)
 
 
 def _hard_facts(case: dict, state: State) -> list[str]:

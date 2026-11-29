@@ -16,13 +16,17 @@ How the table is read:
 - The most severe finding leads: its row's first tag opens every reply (severe), every second (moderate) or every
   third (mild), unless the reply already opens with an allowed tag of the model's own.
 
+A Cue's emotion is case content as well: a cue may name one (`cues[].emotion`, the ground-truth case vocabulary).
+The reply that carries that Cue opens with the emotion's tag (`CUE_TAGS`), and that tag is the reply's one tag,
+ahead of the findings' lead and of any tag the model wrote. A cue without an emotion changes nothing.
+
 EVERY ROW IS A STARTING VALUE FOR A MENTOR TO CHECK (direction note 2.3). The tags were heard on one voice once.
 """
 
 from __future__ import annotations
 
 import re
-from collections.abc import AsyncIterable, AsyncIterator
+from collections.abc import AsyncIterable, AsyncIterator, Callable
 from dataclasses import dataclass, field
 
 SEVERITY = {"absent": 0, "mild": 1, "moderate": 2, "severe": 3}
@@ -39,6 +43,21 @@ TABLE: dict[str, tuple[str, ...]] = {
     "logorrhoea": ("[quickly]", "[rushed]"),
     "pressured_thinking": ("[rushed]", "[excited]"),
     "distrust": ("[cautiously]",),
+}
+
+#: Cue emotion -> the tag that opens the reply carrying that Cue. Starting values for a mentor. Measured on
+#: eleven_v4_turbo on 2026-11-28, two takes a tag against plain takes of the same line: all eight on ground-truth
+#: case 001's C1 line with the voice George, and the five the cases use on their own Cue lines with "Contemplative
+#: Joe". No tag was spoken as a word; the notes say what changed. Nobody has judged them by ear.
+CUE_TAGS: dict[str, str] = {
+    "sadness": "[sighs]",  # a sigh, the line starting 0.6-0.8 s later; 1-2 dB quieter
+    "crying": "[crying]",  # a sound before the line, pitch range x1.8 (George). Transcribed as laughing in 1 take of 2
+    "silence": "[pause]",  # the line starts only about 0.3 s later (Joe): far shorter than the silence it stands for
+    "shame": "[sheepishly]",  # a hesitant start (+0.3 s), a narrower pitch range, 2-5 dB quieter
+    "anger": "[angry]",  # pitch range x1.5, 6 dB louder (George)
+    "anxiety": "[nervously]",  # a hesitant start (+0.2-0.4 s)
+    "irritability": "[annoyed]",  # a wider pitch range, about 1 dB (Joe) to 3 dB (George) louder
+    "suspicion": "[cautiously]",  # 1 dB quieter (George)
 }
 
 TAG = re.compile(r"\[[a-z][a-z ]*\]")
@@ -72,11 +91,45 @@ def plan(case: dict) -> Plan | None:
     return Plan(frozenset(allowed), lead, sources)
 
 
-async def shape_stream(text: AsyncIterable[str], plan: Plan | None, reply: int) -> AsyncIterator[str]:
+def cue_tags(case: dict) -> dict[str, str]:
+    """Cue id -> the tag that opens the reply carrying it, for the case's cues that name an emotion."""
+    out = {}
+    for cue in case.get("cues", []):
+        emotion = cue.get("emotion")
+        if emotion is None:
+            continue
+        if emotion not in CUE_TAGS:
+            raise ValueError(f"{cue['id']}: unknown emotion {emotion!r}")
+        out[cue["id"]] = CUE_TAGS[emotion]
+    return out
+
+
+async def shape_stream(text: AsyncIterable[str], plan: Plan | None, reply: int,
+                       cue: Callable[[], str | None] | None = None) -> AsyncIterator[str]:
     """The reply's text as the TTS should get it: allowed tags only, one at most, led by the findings' tag when due.
 
     `reply` counts the patient's replies from 0. Works on a stream, so a tag split across chunks is still seen.
+    `cue` gives the tag of the Cue this reply carries (`cue_tags`), or None. It is asked when the first chunk arrives,
+    as the reply's Cue is known by then; that reply opens with the Cue's tag and keeps no other.
     """
+    chunks = aiter(text)
+    first = await anext(chunks, None)
+    if first is None:
+        return
+    tag = cue() if cue else None
+    if tag:
+        plan, reply = Plan(frozenset({tag}), (tag, 1, "cue")), 0
+    async for out in _shaped(_with_first(first, chunks), plan, reply):
+        yield out
+
+
+async def _with_first(first: str, rest: AsyncIterator[str]) -> AsyncIterator[str]:
+    yield first
+    async for chunk in rest:
+        yield chunk
+
+
+async def _shaped(text: AsyncIterable[str], plan: Plan | None, reply: int) -> AsyncIterator[str]:
     if plan is None:
         async for chunk in text:
             yield chunk
