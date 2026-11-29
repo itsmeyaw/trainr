@@ -68,6 +68,11 @@ MIN_ROOM_S = 0.4  # with less time than this left before the reply, a sound woul
 # are confirmed 0.3 s (min_delay 0.4) or 0.75 s (min_delay 1.0) after the student stopped, well before this.
 EARLY_S = 1.0
 WAIT_S = 0.15  # how long a confirmed turn waits for the decision model's pick before the rules pick
+# The model is asked when the student stops, before their last words are transcribed: "How have you been" may be a
+# sore question, "How have you been sleeping?" is not. So it is asked again whenever more words come in before the
+# turn is confirmed, and the newest pick is the one. A turn confirmed with words no pick knew of is asked once more
+# and waits this long for that pick before it takes an earlier one (Jev answers in ~0.17 s).
+REASK_S = 0.3
 ASK_TIMEOUT = 0.6  # the decision model's pick is of no use after this
 MIN_ODDS = 0.05  # a kind the decision model gives less than this is not taken: below it the rules pick
 FADE_S = 0.04
@@ -144,6 +149,9 @@ class Kind:
     min_gap: int = 0  # at least this many turns between two sounds of this kind: a sigh before every answer is too many
     may_repeat: bool = False  # its words may come again within WORD_GAP turns ("um", "hmm": said all the time)
     not_after: frozenset[str] = frozenset()  # kinds after which this one never comes on the next turn
+    # Played only as the model's most likely kind, never in place of one that may not play now: a sigh says much,
+    # it is no stand-in for a word that just came.
+    first_only: bool = False
 
     @property
     def rules(self) -> list[dict]:
@@ -176,7 +184,7 @@ def load(case_id: str, env=os.environ, root: Path = DIR, rng: random.Random | No
     sr = int(m["sample_rate"])
     kinds = [Kind(k, " ".join(v["fits"].split()), float(v.get("p", 1)), v.get("when", []), frozenset(v.get("never_on", [])),
                   float(v.get("weight", 1)), int(v.get("min_gap", 0)), bool(v.get("may_repeat", False)),
-                  frozenset(v.get("not_after", [])))
+                  frozenset(v.get("not_after", [])), bool(v.get("first_only", False)))
              for k, v in m["kinds"].items()]
     clips = [Clip(c["id"], c["kind"], _read_wav(path.parent / c["file"], sr), sr, (c.get("says") or "").lower())
              for c in m["clips"]]
@@ -215,7 +223,9 @@ class Fillers:
         self._heard = ""  # the student's latest transcript, partial or final
         self._patient_said = ""
         self._stopped: float | None = None  # when the student stopped speaking (VAD); None while they speak
-        self._asked: asyncio.Task | None = None  # the decision model's pick for what was heard when they stopped
+        # the decision model's picks since the student stopped, oldest first: (what was heard, its pick)
+        self._asks: list[tuple[str, asyncio.Task]] = []
+        self._may_ask = False  # the interview has begun: the model may be asked for this turn
         self._unanswered: asyncio.Task | None = None  # a pick no turn waits for: asked at the start, or too late
         self._model_ok: bool | None = None  # whether the decision model answered the last question
         self._turn: asyncio.Task | None = None
@@ -295,14 +305,19 @@ class Fillers:
                 and not any(self._kind_at.get(a) == self._picks - 1 for a in k.not_after)}
 
     def choose(self, m: Moment, answer: dict[str, float] | None, allowed: dict[str, Kind]) -> str | None:
-        """The kind for this turn ("none" for no sound), before its `p`: the model's most likely allowed one, else
-        one drawn by the rules; None when neither names one."""
+        """The kind for this turn ("none" for no sound), before its `p`: the model's most likely allowed one (a
+        `first_only` kind only when it is the most likely of all), else one drawn by the rules; None when neither
+        names one."""
         if answer is not None:  # with nothing left of it (its kind just played, or does not fit), the rules pick
-            odds = {k: p * (allowed[k].weight if k in allowed else 1) for k, p in answer.items()
-                    if (k == "none" or k in allowed) and p >= MIN_ODDS}
+            weighted = {k: p * (self._kind_of[k].weight if k in self._kind_of else 1) for k, p in answer.items()}
+            top = max(weighted, key=weighted.get, default=None)
+            odds = {k: x for k, x in weighted.items() if (k == "none" or k in allowed) and answer[k] >= MIN_ODDS
+                    and (k == top or not allowed.get(k, Kind(k)).first_only)}
             if odds:
                 return max(odds, key=odds.get)
-        if odds := {k.id: k.weight for k in allowed.values() if m.asks and self._holds(k, m)}:
+        # the rules stand in for the model, but a `first_only` kind not even for an answer that named nothing that may play
+        if odds := {k.id: k.weight for k in allowed.values()
+                    if m.asks and self._holds(k, m) and not (answer is not None and k.first_only)}:
             return self.rng.choices(list(odds), weights=list(odds.values()))[0]
         return None
 
@@ -350,17 +365,38 @@ class Fillers:
         session.on("agent_state_changed", lambda ev: ev.new_state == "speaking" and self.stop())
 
     def heard(self, transcript: str) -> None:
+        """More of the student's turn is transcribed. After they stopped, a transcript with more words than any pick
+        knew of is asked about again."""
         self._heard = transcript
+        if self._stopped is not None and not self._reacted:
+            self._ask_if_more(transcript)
+
+    def _ask_if_more(self, text: str) -> bool:
+        """Ask the decision model about `text` if it has more words than the newest pick was asked about."""
+        if not (self._may_ask and text.strip()) or self._model_ok is False:
+            return False
+        if self._asks and len(text.split()) <= len(self._asks[-1][0].split()):
+            return False
+        self._asks.append((text, asyncio.create_task(self._ask(text))))
+        return True
+
+    def _drop_asks(self) -> None:
+        for _, t in self._asks:
+            t.cancel()
+        self._asks = []
 
     def user_stopped(self, ask: bool = True) -> None:
         """The student stopped speaking (VAD): ask the decision model now, so that its pick is there when the turn is
-        confirmed. The transcript so far usually lacks the last word or two; the question says so."""
+        confirmed. The transcript so far usually lacks the last word or two; the question says so, and the words that
+        come in later are asked about again."""
         self._stopped = time.monotonic()
-        for t in (self._asked, self._early):
-            if t:
-                t.cancel()
+        self._drop_asks()
+        if self._early:
+            self._early.cancel()
+        self._may_ask = ask
         spoke = ask and bool(self._heard.strip())
-        self._asked = asyncio.create_task(self._ask(self._heard)) if spoke else None
+        if spoke:  # asked even while the model is failing: it says whether it is up again
+            self._asks.append((self._heard, asyncio.create_task(self._ask(self._heard))))
         self._early = asyncio.create_task(self._breathe_if_unconfirmed()) if spoke and self.usual else None
 
     async def _breathe_if_unconfirmed(self) -> None:
@@ -380,11 +416,12 @@ class Fillers:
                                          "seconds": round(clip.seconds, 2), "after_stop_ms": round(EARLY_S * 1000)})
 
     def user_speaking(self) -> None:
-        for t in (self._asked, self._turn, self._early):
+        for t in (self._turn, self._early):
             if t:
                 t.cancel()
+        self._drop_asks()
         self.fade()
-        self._asked = self._stopped = None
+        self._stopped = None
         self._heard = ""  # what was heard before belongs to earlier speech
         self.played, self._said, self._reacted, self._reply_started = False, "", False, False
 
@@ -393,7 +430,7 @@ class Fillers:
         """Call when the student's turn is committed, before the reply is planned. `labels` is the turn's labelling
         task; its result is used only if it is already there. Returns at once, with the task that picks and plays the
         sound, or None when the turn gets none: the task may wait WAIT_S for the decision model, the reply does not."""
-        asked, self._asked, self._heard = self._asked, None, ""
+        asks, self._asks, self._heard = self._asks, [], ""
         there = labels is not None and labels.done() and not labels.cancelled() and labels.exception() is None
         m = self.moment(case, state, last, labels.result()["labels"] if there else None, text)
         since = None if self._stopped is None else time.monotonic() - self._stopped  # since the student stopped
@@ -402,24 +439,37 @@ class Fillers:
                else "never on this turn" if m.hit & self.never_on else None)
         self._reacted = True
         if why:
-            if asked:
-                asked.cancel()
+            for _, t in asks:
+                t.cancel()
             if not self.played:  # a turn without a sound: the last clip may come again
                 self.last = None
             log.info("no filler", extra={"why": why, "after_stop_ms": since and round(since * 1000)})
             return None
-        self._turn = asyncio.create_task(self._react(m, asked, since))
+        self._asks = asks
+        again = self._ask_if_more(text)  # words no pick knew of: asked once more, with the whole turn
+        asks, self._asks = self._asks, []
+        self._turn = asyncio.create_task(self._react(m, asks, since, again))
         return self._turn
 
-    async def _react(self, m: Moment, asked: asyncio.Task | None, since: float) -> None:
-        answer, t0 = None, time.monotonic()
-        self._unanswered = asked  # held, so that a pick that comes too late still lands and says whether the model is up
-        if asked and (asked.done() or self._model_ok is not False):  # a model that is failing is not waited for
-            with contextlib.suppress(TimeoutError):
-                answer = await asyncio.wait_for(asyncio.shield(asked), WAIT_S)
+    async def _react(self, m: Moment, asks: list[tuple[str, asyncio.Task]], since: float, again: bool = False) -> None:
+        """Pick and play: the newest pick, waited for WAIT_S (REASK_S when it was asked only now, at confirmation),
+        else the newest earlier one that is there, else the rules."""
+        answer, t0, on = None, time.monotonic(), None
+        newest = asks[-1][1] if asks else None
+        self._unanswered = newest  # held, so that a pick that comes too late still lands and says whether the model is up
+        if newest and (newest.done() or self._model_ok is not False):  # a model that is failing is not waited for
+            with contextlib.suppress(TimeoutError, asyncio.CancelledError):
+                answer = await asyncio.wait_for(asyncio.shield(newest), REASK_S if again else WAIT_S)
+            on = asks[-1][0] if answer is not None else None
+        for text, t in reversed(asks[:-1]):
+            if answer is not None:
+                break
+            if t.done() and not t.cancelled() and t.result() is not None:
+                answer, on = t.result(), text
         waited = time.monotonic() - t0
         room = REPLY_S - since - waited  # seconds left before the reply, roughly
-        times = {"after_stop_ms": round(since * 1000), "waited_ms": round(waited * 1000), "room_ms": round(room * 1000)}
+        times = {"after_stop_ms": round(since * 1000), "waited_ms": round(waited * 1000), "room_ms": round(room * 1000),
+                 "asks": len(asks), "on_words": len(on.split()) if on else None}
         by = "model" if answer is not None else "rules"
         clip = None if self._reply_started else self.pick(m, answer, room)
         if clip is None:

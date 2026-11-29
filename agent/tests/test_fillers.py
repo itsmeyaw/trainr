@@ -201,7 +201,7 @@ def test_the_picks_reuse_the_client_they_are_given():
     assert fillers.load("depression_risk", env=ON, client=jev)._client is jev
 
 
-async def test_the_decision_model_picks_the_kind_from_what_was_heard_when_the_student_stopped():
+async def test_the_decision_model_is_asked_when_the_student_stops_and_again_on_the_whole_turn():
     asked = []
 
     async def decide(text):
@@ -210,7 +210,54 @@ async def test_the_decision_model_picks_the_kind_from_what_was_heard_when_the_st
 
     f = made(clip("in", "breath"), clip("sigh"), decide=decide)
     assert await turn(f, HARD, heard="Have you had any thoughts of ending") == "sigh"
-    assert asked == ["Have you had any thoughts of ending"]
+    assert asked == ["Have you had any thoughts of ending", HARD]  # the last words came after it stopped
+    asked.clear()
+    await turn(f, HARD, heard=HARD)
+    assert asked == [HARD]  # nothing new at confirmation: not asked twice
+
+
+async def test_the_newest_pick_wins_the_words_that_come_in_after_the_stop_are_asked_about():
+    """Live 2026-11-29: "How have you been" got a sigh; "How have you been sleeping?" gets hmm/um."""
+    async def decide(text):
+        await asyncio.sleep(0.01)
+        return {"sigh": 0.9, "think": 0.1} if "sleeping" not in text else {"think": 0.9, "sigh": 0.1}
+
+    f = made(clip("in", "breath"), clip("sigh"), clip("hmm", "think", says="hmm"), decide=decide)
+    f._may_ask = True
+    f.user_speaking()
+    f.heard("And how have you been")
+    f.user_stopped()
+    f.heard(PLAIN)  # the final transcript, before the turn is confirmed
+    await asyncio.sleep(0.03)
+    assert [a for a, _ in f._asks] == ["And how have you been", PLAIN]
+    await f.turn_confirmed(CASE, controller.State(), None, None, PLAIN)
+    assert f.last == "hmm"
+
+
+async def test_with_no_whole_turn_pick_in_time_an_earlier_one_is_taken(monkeypatch):
+    monkeypatch.setattr(fillers, "REASK_S", 0.02)
+
+    async def decide(text):
+        if text == PLAIN:
+            await asyncio.sleep(0.5)
+        return {"sigh": 1.0}
+
+    f = made(clip("in", "breath"), clip("sigh"), kinds=[kind("breath"), kind("sigh", when=[])], decide=decide)
+    assert await turn(f, PLAIN, heard="And how have you been") == "sigh"  # the early pick, not the rules
+    f._unanswered.cancel()
+
+
+def test_a_first_only_kind_is_never_a_stand_in_for_the_model_s_choice():
+    sigh = fillers.Kind("sigh", first_only=True)
+    f = made(clip("well", says="well"), clip("sigh"), clip("hmm", "think", says="hmm"),
+             kinds=[kind("well"), sigh, kind("think")])
+    assert f.pick(moment(), {"well": 0.5, "sigh": 0.4, "think": 0.1}).kind == "well"
+    # "well" just came, so it may not: the next most likely is the sigh, which only plays as the first choice
+    assert f.pick(moment(), {"well": 0.5, "sigh": 0.4, "think": 0.1}).kind == "think"
+    assert f.pick(moment(), {"sigh": 0.6, "well": 0.3, "think": 0.1}).kind == "sigh"  # its own pick: it plays
+    f = made(clip("sigh"), clip("in", "breath"), kinds=[fillers.Kind("sigh", when={}, first_only=True), kind("breath")])
+    assert f.pick(moment(), {"so": 0.9, "breath": 0.01}).kind == "breath"  # nothing named may play: no sigh by the rules
+    assert {f.pick(moment()).kind for _ in range(50)} >= {"sigh"}  # the model did not answer: the rules may draw it
 
 
 def test_a_kind_the_model_barely_considers_is_never_drawn():
@@ -233,6 +280,7 @@ def test_the_model_may_pick_a_sound_where_the_rules_stay_silent():
 
 async def test_the_rules_pick_when_the_model_is_slow_and_the_wait_is_short(monkeypatch):
     monkeypatch.setattr(fillers, "WAIT_S", 0.03)
+    monkeypatch.setattr(fillers, "REASK_S", 0.03)
 
     async def slow(text):
         await asyncio.sleep(0.5)
@@ -259,7 +307,9 @@ async def test_a_model_that_is_down_is_not_waited_for(monkeypatch):
     t0 = time.monotonic()
     assert await turn(f, PLAIN, heard="And how") and time.monotonic() - t0 < 0.05  # the second answer is still out
     await f._unanswered
-    assert len(calls) == 2  # it is still asked, so it is used again once it is back
+    # the first turn was asked about twice (when it stopped, then whole); the second only when it stopped: it is still
+    # asked, so it is used again once it is back, but not again at confirmation while it is down
+    assert calls == ["And how", PLAIN, "And how"]
 
 
 # ------------------------------------------------------------------ turns that get no sound
@@ -729,7 +779,7 @@ async def test_attached_to_a_session_it_asks_the_model_at_the_end_of_speech_once
     s.emit("conversation_item_added", item=types.SimpleNamespace(role="assistant", text_content="[sighs] Not great."))
     says("And how have you been")
     await f.turn_confirmed(CASE, controller.State(), None, None, PLAIN)
-    assert asked == [("And how have you been", "Not great.")] and f.playing
+    assert asked == [("And how have you been", "Not great."), (PLAIN, "Not great.")] and f.playing
     s.emit("agent_state_changed", old_state="thinking", new_state="speaking")  # the reply's first audio
     await asyncio.sleep(0.01)
     assert not f.playing and f._source.cleared == 1

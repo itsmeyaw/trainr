@@ -21,6 +21,8 @@
 #   weight: its odds are multiplied by this, whoever picks (default 1)
 #   min_gap: at least this many turns between two sounds of this kind (default 0); 2: never on two turns in a row
 #   not_after: kinds after which this one never comes on the next turn: no light sigh right after a deep one
+#   first_only: played only as the decision model's most likely kind, never in place of one that may not play now
+#       (a sigh says much: it is no stand-in for a word that just came)
 #   may_repeat: its words may come again within 3 turns (default no: "well" twice in three turns sounds stuck;
 #       fillers.py WORD_GAP); for "hmm"/"um", said all the time
 #   usual: the kind for a turn left without a sound, also when the decision model says `none`. It says no word.
@@ -61,6 +63,7 @@ kinds:
       plain question about sleep, appetite, energy or his day, and not before a question he answers with a plain no.
     min_gap: 2
     not_after: [deep_sigh]
+    first_only: true
     when:
       - labels: [work_finances, interest_enjoyment, self_worth_guilt]
     never_on: [identity_check, closing]
@@ -70,6 +73,7 @@ kinds:
       or what his thoughts of not wanting to be alive are like. Not before a question he answers with a plain no, such
       as whether he has ever harmed himself, has made plans, or has tablets at home.
     min_gap: 2
+    first_only: true
     when:
       - labels: [hopelessness_future, suicidal_thoughts, risk_vague]
     never_on: [identity_check, closing]
