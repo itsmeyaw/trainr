@@ -16,6 +16,7 @@ import { useEffect, useRef, useState } from "react";
 import { Page, SessionHeader } from "@/components/app-header";
 import { FilledDot, Grade, LevelMark, Pill, ScoreBar, type Tone } from "@/components/marks";
 import { MomentsCard } from "@/components/moments";
+import { PatientDebrief } from "@/components/patient-debrief";
 import { Details, Section } from "@/components/section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -813,6 +814,12 @@ export function Report({ session }: { session: SessionDetail }) {
                 overall={rc?.overall ?? null}
                 warning={rc?.capped ? "Capped at D" : null}
               />
+              <TabsTrigger
+                value="patient"
+                className="h-11 flex-none rounded-lg border-transparent bg-muted px-4 text-md font-medium text-muted-foreground hover:bg-card hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-sm data-active:ring-1 data-active:ring-primary"
+              >
+                Patient
+              </TabsTrigger>
             </TabsList>
             <p className="ml-auto text-muted-foreground tabular-nums">{formatDateTime(session.created_at)}</p>
           </div>
@@ -821,6 +828,9 @@ export function Report({ session }: { session: SessionDetail }) {
           </TabsContent>
           <TabsContent value="record" className="animate-in duration-200 fade-in-0 motion-reduce:animate-none">
             {rc ? <RecordTab r={rc} /> : <NotGraded what="The note" r={record as Failed} />}
+          </TabsContent>
+          <TabsContent value="patient" className="animate-in duration-200 fade-in-0 motion-reduce:animate-none">
+            <PatientDebrief id={session.id} inReport />
           </TabsContent>
         </Tabs>
       </Page>

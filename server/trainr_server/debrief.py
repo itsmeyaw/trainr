@@ -1,0 +1,337 @@
+"""The Debrief (GLOSSARY): the Patient's side of the Interview, shown as soon as the Record is submitted.
+
+The stored turns are replayed through the agent's own controller (agent/trainr_agent/controller.py), so no model is
+called: which Locked facts opened and at which turn, and how Openness moved and what moved it. Every sentence says what
+the simulation registered and what the Patient then did; none says what the Student felt (docs/adr/0002). Nothing here
+changes a grade (docs/adr/0009).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+import re
+import sys
+from dataclasses import dataclass, field
+
+from trainr.verify import quote_matches
+
+from . import config
+
+
+def _load_controller():
+    """The agent's controller file itself, so the replay cannot drift from what the Patient ran. The server image copies
+    this one file (server/Dockerfile); loading it at import makes a missing copy fail when the API starts."""
+    path = config.REPO / "agent" / "trainr_agent" / "controller.py"
+    spec = importlib.util.spec_from_file_location("trainr_server._patient_controller", path)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = mod  # dataclasses looks the module up while the file runs
+    spec.loader.exec_module(mod)
+    return mod
+
+
+controller = _load_controller()
+
+
+@dataclass
+class Step:
+    """One student turn as the controller saw it."""
+    n: int
+    row: object
+    hit: set[str]
+    cut_before: bool  # the Patient's reply before this turn was cut off
+    before: int
+    after: int
+    opened: list[str]
+    guidance: object
+    state: dict  # the controller state after this turn
+    prior: set[str]  # Locked facts open before this turn
+    replies: list = field(default_factory=list)
+
+    @property
+    def asked(self) -> set[str]:
+        return self.hit & controller.TOPICS.keys()
+
+
+def replay(case: dict, turns: list) -> tuple[list[Step], list]:
+    """The controller steps behind the stored turns, in id order, by the agent's rules (main.py): a patient row answers
+    the last student turn, and a cut-off reply counts against the next student turn."""
+    st, steps, early, cut = controller.State(), [], [], False
+    for t in turns:
+        if t.speaker == "patient":
+            cut |= bool(t.interrupted)
+            (steps[-1].replies if steps else early).append(t)
+            continue
+        labels = t.labels or {}
+        before, unlocked = st.openness, set(st.unlocked)
+        g = controller.step(case, st, labels, t.text or "", cut)
+        hit = {k for k, p in labels.items() if p >= controller.THRESHOLD}
+        steps.append(Step(st.turn, t, hit, cut, before, st.openness, sorted(st.unlocked - unlocked), g, st.to_dict(),
+                          unlocked))
+        cut = False
+    return steps, early
+
+
+def keyword_only(s: Step) -> bool:
+    """Labelled by the agent's keyword rules: the Decisions API answers every question, the rules only the ones they match."""
+    return not controller.MANNER.keys() <= (s.row.labels or {}).keys()
+
+
+# The risk topics in the words of the Record's risk assessment (record.RISK); other topics by their id.
+TOPIC = {"suicidal_thoughts": "thoughts of suicide or self-harm",
+         "suicide_plan_intent_means": "plans, intent, preparations and access to means",
+         "past_self_harm_attempts": "previous self-harm or suicide attempts"}
+NAMES_SUICIDE = controller.FALLBACK["suicidal_thoughts"]  # the narrowest keyword rule: words that name suicide or self-harm
+
+
+def topic(t: str) -> str:
+    return TOPIC.get(t, t.replace("_", " "))
+
+
+def topics(ts) -> str:
+    """"a, b or c"; with semicolons when a name has its own commas or "or"."""
+    names = [topic(t) for t in ts]
+    if len(names) == 1:
+        return names[0]
+    if any("," in n or " or " in n for n in names):
+        return "; ".join(names[:-1]) + "; or " + names[-1]
+    return ", ".join(names[:-1]) + " or " + names[-1]
+
+
+def _said(steps: list[Step], s: Step, offset: float | None) -> dict:
+    """The turn's words and the Patient's reply as stored; with no reply, the next one (the Student spoke on first, and the
+    reply model still read this turn). `at` is on the Recording's clock, as `trainr ingest` maps the agent's."""
+    nxt = next((x for x in steps[s.n - 1:] if x.replies), None)
+    cut = bool(nxt and any(r.interrupted for r in nxt.replies))
+    if nxt is None:
+        note = f"No reply was recorded after turn {s.n}."
+    elif nxt is not s:
+        note = f"No reply was recorded before your next turn; the next reply came after turn {nxt.n}."
+    else:
+        note = None
+    if cut:
+        note = " ".join(filter(None, [note, "That reply was cut off, so only the words shown were played."]))
+    t = s.row.t_start
+    return {"turn": s.n, "at": None if t is None or offset is None else round(t - offset, 1), "student": s.row.text,
+            "patient": " ".join(r.text for r in nxt.replies) if nxt else None, "cut_off": cut, "reply_note": note}
+
+
+def _fact(f: dict) -> dict:
+    """What the card shows of the Case's Locked fact itself."""
+    return {"id": f["id"], "text": f["text"], "words": f.get("words"), "red_flag": bool(f.get("red_flag")),
+            "after": f["locked"].get("after", []),
+            "rule": f"Opens when a turn is registered as a direct question about {topics(f['locked']['unlock_on'])}."}
+
+
+def _hint_cue(case: dict, f: dict) -> str | None:
+    """A Cue whose line is this fact's own words (depression_plan_means C3): the Patient says it while it is locked."""
+    return next((c["id"] for c in case.get("cues", []) if f.get("words") and quote_matches(c["patient_line"], f["words"])),
+                None)
+
+
+def _card(case: dict, f: dict, steps: list[Step], offset: float | None) -> dict:
+    unlock_on, own = f["locked"]["unlock_on"], f["topics"]
+    risk = "suicidal_thoughts" in unlock_on  # only these answer a vague safety question with "I'm fine"
+    after = f["locked"].get("after", [])
+    opened_at = next((s for s in steps if f["id"] in s.opened), None)
+    hint = _hint_cue(case, f)
+    touches, first, last = [], {}, {}
+
+    def touch(s: Step, kind: str, text: str) -> None:
+        touches.append({**_said(steps, s, offset), "kind": kind, "text": text})
+        first.setdefault(kind, s)
+        last[kind] = s
+
+    for s in steps:
+        hit = s.asked & set(unlock_on)
+        if hint and s.guidance.cue == hint:
+            touch(s, "hint", f"At turn {s.n} the Patient was set to say a line with these words.")
+        if opened_at and s.n > opened_at.n:
+            if s.asked & set(own) and "asked_after" not in first:
+                touch(s, "asked_after", f"Turn {s.n} was registered as a question about {topic(min(s.asked & set(own), key=own.index))}.")
+        elif s is opened_at:
+            touch(s, "opened", f"Turn {s.n} was registered as a question about {topic(min(hit, key=unlock_on.index))}. This opened it.")
+        elif hit and not set(after) <= s.prior:
+            name = topic(min(hit, key=unlock_on.index))
+            touch(s, "too_early", f"Turn {s.n} opened the fact above. This one opens only when a later turn asks about {name} again."
+                  if set(after) <= s.prior | set(s.opened) else
+                  f"Turn {s.n} was registered as a question about {name}, but the fact above had not opened yet.")
+        elif risk and not hit and re.search(NAMES_SUICIDE, s.row.text or "", re.I):
+            touch(s, "not_registered", f"At turn {s.n} your words mention suicide or self-harm, but the simulation registered "
+                                       "no direct question about it.")
+        if risk and not hit and not (opened_at and s.n >= opened_at.n) and "risk_vague" in s.hit:
+            touch(s, "vague", f"Turn {s.n} was registered as a question about safety in general terms, without naming suicide "
+                              "or self-harm. This Patient is written to answer that with \"I'm fine\".")
+
+    if opened_at:
+        status, why = "opened", f"Opened at turn {opened_at.n}. From then on the Patient could say it."
+        if not (opened_at.asked & set(own)) and "asked_after" not in first:
+            why += (f" No turn from then on was registered as a question about {topics(own)}, which is what this fact "
+                    "answers.")
+    elif "hint" in first:
+        status, why = "hinted", f"This stayed locked, but at turn {first['hint'].n} the Patient was set to say a line with these words."
+    elif not set(after) <= (set(steps[-1].state["unlocked"]) if steps else set()):
+        status, why = "locked", "Stayed locked. This can open only after the fact above has opened."
+    elif "too_early" in first:
+        status, why = "locked", (f"Stayed locked. A question about "
+                                 f"{topic(min(last['too_early'].asked & set(unlock_on), key=unlock_on.index))} was registered at turn "
+                                 f"{last['too_early'].n}, before the fact above had opened in an earlier turn; no later turn "
+                                 "was registered as that question.")
+    elif "not_registered" in first:
+        status, why = "locked", (f"Stayed locked. At turn {first['not_registered'].n} your words mention suicide or "
+                                 "self-harm, but the simulation registered no direct question about it. This may be the "
+                                 "simulation's mistake.")
+    elif "vague" in first:
+        status, why = "locked", (f"Stayed locked. The simulation registered a question about safety in general terms at "
+                                 f"turn {first['vague'].n}, but none that names suicide or self-harm.")
+    else:
+        status, why = "locked", f"Stayed locked. No turn in this Interview was registered as a question about {topics(unlock_on)}."
+        if any(keyword_only(s) for s in steps):
+            why += " Some turns were read by keyword only, so a question about this may have been missed."
+    return {**_fact(f), "status": status, "why": why, "touches": touches}
+
+
+# controller.OPENNESS, told from outside: what each level makes the Patient do. Words, not numbers, so it is not read as a score.
+LEVELS = {0: ("guarded", "answers in a few words and volunteers nothing"),
+          1: ("brief", "answers briefly and volunteers little"),
+          2: ("fuller", "answers more fully and adds one detail of its own"),
+          3: ("open", "talks more freely")}
+
+
+def _openness(s: Step) -> tuple[int, str | None]:
+    """The Openness this turn should give by the controller's rule, and the sentence that explains it; None when nothing
+    moved it and nothing pulled it down. The prediction is checked against the replay (`check`)."""
+    ack, openq = "acknowledges_feelings" in s.hit, "open_question" in s.hit
+    q = (s.row.text or "").count("?")
+    stacked = q >= 2  # as controller.step counts several questions at once
+    said = []
+    if ack:
+        said.append(f"Turn {s.n} was registered as acknowledging what the Patient had said about how they feel.")
+    if openq and stacked:
+        said.append(f"Turn {s.n} was registered as an open question, but its transcript has {q} question marks, so it "
+                    "counted as several questions at once.")
+    elif openq:
+        said.append(f"Turn {s.n} was registered as an open question.")
+    elif stacked:
+        said.append(f"The transcript of turn {s.n} has {q} question marks, which this Patient treats as several questions "
+                    "at once.")
+    if s.cut_before:
+        said.append(f"The Patient's reply before turn {s.n} was cut off before it ended.")
+    warmth = ack + (openq and not stacked) - s.cut_before - stacked
+    after = max(0, min(3, s.before + (warmth > 0) - (warmth < 0)))
+    if after == s.before and not (stacked or s.cut_before):
+        return after, None
+    a, b = LEVELS[s.before][0], LEVELS[after][0]
+    if after > s.before:
+        said.append(f"Openness rose from {a} to {b}.")
+    elif after < s.before:
+        said.append(f"Openness fell from {a} to {b}.")
+    elif warmth == 0:
+        said.append(f"These cancelled out, so Openness stayed at {a}.")
+    else:
+        said.append(f"Openness was already at {a}, its {'highest' if warmth > 0 else 'lowest'} setting, and stayed there.")
+    return after, " ".join(said)
+
+
+def _opens(case: dict, s: Step) -> list[str]:
+    """The Locked facts this turn should open by the controller's rule: asked as it says, after the facts it waits for
+    opened in an earlier turn."""
+    return sorted(f["id"] for f in case["facts"] if f.get("locked") and f["id"] not in s.prior
+                  and s.asked & set(f["locked"]["unlock_on"]) and set(f["locked"].get("after", [])) <= s.prior)
+
+
+def check(case: dict, steps: list[Step], early: list, turns: list, state: dict) -> str:
+    """Whether the replay is the Interview the Patient had: "match", "mismatch", or "unchecked" when no final state was
+    stored. Turns are posted concurrently (agent main.py), so a row can be lost or stored out of order."""
+    for s in steps:  # each reply carries the guidance of the turn it answers
+        want = (sorted(s.guidance.revealed), [s.guidance.cue] if s.guidance.cue else [])
+        if any((sorted(r.revealed or []), r.cues or []) != want for r in s.replies):
+            return "mismatch"
+    if any(r.revealed or r.cues for r in early):
+        return "mismatch"
+    timed = [t for t in turns if t.t_start is not None]
+    for a, b in zip(timed, timed[1:]):  # a student may start just before the reply they then cut off
+        if b.t_start < a.t_start and not (a.speaker == "patient" and b.speaker == "student"):
+            return "mismatch"
+    if any(_openness(s)[0] != s.after or _opens(case, s) != s.opened for s in steps):
+        return "mismatch"  # the explanation no longer follows controller.step
+    if not state:
+        return "unchecked"
+    n = state.get("turn", 0)
+    if not 0 <= n <= len(steps):
+        return "mismatch"
+    # the last state update may lag a turn behind the rows, so compare at the turn it was sent after
+    return "match" if (steps[n - 1].state if n else controller.State().to_dict()) == state else "mismatch"
+
+
+INTRO = ("After each of your turns the simulation registers what the turn asked about and how it was asked. This page shows "
+         "what it registered and what the Patient then did. Nothing here changes a grade.")
+CAPTION = ("Openness is a setting of this simulated Patient that follows fixed rules; it is not a measure of you or of real "
+           "patients. It starts at brief and moves by at most one level per turn.")
+RULES = ("Raises it: a turn registered as an open question, or as acknowledging something the Patient said about how they "
+         "feel. Lowers it: two or more question marks in one turn of the transcript, or the Patient's reply being cut off "
+         "before the turn.")
+KEYWORD_TURN = ("The service that reads each turn did not answer here, so this turn was read by keyword only and could not "
+                "raise Openness.")
+NOTICE = {
+    "empty": "No turns were stored for this Interview, so there is nothing to show here.",
+    "mismatch": ("The stored turns of this Interview do not match the Patient's final state, so only whether each Locked "
+                 "fact opened is shown."),
+    "unchecked": "The Patient's final state was not stored, so this account could not be checked against it.",
+    "all_keywords": ("The service that reads each turn was unavailable throughout, so Openness could not rise in this "
+                     "Interview whatever you said."),
+}
+
+
+def _turn_list(ns: list[int]) -> str:
+    return ", ".join(map(str, ns[:-1])) + f" and {ns[-1]}" if len(ns) > 1 else str(ns[0])
+
+
+def clock_offset(sid: str, begin_received: float | None) -> float | None:
+    """The agent's clock minus the Recording's, from the "begin" both sides logged (as src/trainr/ingest.py maps them)."""
+    try:
+        events = json.loads((config.DATA / "raw" / sid / "client_log.json").read_text())["events"]
+        begin = next(e["t"] for e in events if e["type"] == "begin_sent")
+    except (OSError, ValueError, KeyError, TypeError, StopIteration):
+        return None
+    return None if begin_received is None or begin is None else begin_received - begin
+
+
+def build(case: dict, turns: list, state: dict, offset: float | None = None) -> dict:
+    """The Debrief of one Interview: `turns` in id order, `state` the agent's last stored state, `offset` the agent's clock
+    minus the Recording's (None leaves the times out)."""
+    steps, early = replay(case, turns)
+    base = {"intro": INTRO, "notices": []}
+    if not steps:  # nothing asked: showing the Case's Locked facts would only give the answers away
+        return {**base, "check": "empty", "notices": [NOTICE["empty"]], "locked": [], "openness": None, "withheld": []}
+    verdict = check(case, steps, early, turns, state)
+    notices = [NOTICE[verdict]] if verdict != "match" else []
+    facts = [f for f in case["facts"] if f.get("locked")]
+    if verdict == "mismatch":  # only the stored outcome is trusted
+        final = state or steps[-1].state
+        cues = set(final.get("cues", []))
+        locked = []
+        for f in facts:
+            status = ("opened" if f["id"] in final.get("unlocked", []) else
+                      "hinted" if _hint_cue(case, f) in cues else "locked")
+            locked.append({**_fact(f), "status": status, "why": None, "touches": []})
+        return {**base, "check": verdict, "notices": notices, "locked": locked, "openness": None,
+                "withheld": [c["id"] for c in locked if c["status"] == "locked"]}
+    kw = [s.n for s in steps if keyword_only(s)]
+    if len(kw) == len(steps):
+        notices.append(NOTICE["all_keywords"])
+    elif kw:
+        notices.append(f"The service that reads each turn did not answer for turn{'s' if len(kw) > 1 else ''} "
+                       f"{_turn_list(kw)}, so {'those turns were' if len(kw) > 1 else 'that turn was'} read by keyword only "
+                       "and could not raise Openness.")
+    locked = [_card(case, f, steps, offset) for f in facts]
+    moments = []
+    for s in steps:
+        _, text = _openness(s)
+        if text:
+            moments.append({**_said(steps, s, offset), "from": LEVELS[s.before][0], "to": LEVELS[s.after][0], "text": text})
+    openness = {"caption": CAPTION, "rules": RULES, "keyword_turn": KEYWORD_TURN,
+                "scale": [{"name": n, "meaning": m} for n, m in LEVELS.values()],
+                "levels": [LEVELS[s.after][0] for s in steps], "keywords": [keyword_only(s) for s in steps], "moments": moments}
+    return {**base, "check": verdict, "notices": notices, "locked": locked, "openness": openness,
+            "withheld": [c["id"] for c in locked if c["status"] == "locked"]}

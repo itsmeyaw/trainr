@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
-from . import cases, config, db as store, drills, record
+from . import cases, config, db as store, debrief, drills, record
 from .db import Session, Turn, now
 
 MAX_CHUNK = 64 << 20  # one MediaRecorder slice is a few MB
@@ -287,6 +287,15 @@ def end_drill(sid: str, background: BackgroundTasks, db=Depends(get_db)):
         background.add_task(drills.finish, sid)
     _need(s, "done")
     return _detail(s)
+
+
+@app.get("/api/sessions/{sid}/debrief")
+def get_debrief(sid: str, db=Depends(get_db)):
+    """The Patient's side of the Interview (GLOSSARY: Debrief). Only after submitting: the Locked facts answer the Record."""
+    s = _get(db, sid)
+    _need(s, "submitted", "grading", "done", "failed")
+    turns = list(db.scalars(select(Turn).where(Turn.session_id == sid).order_by(Turn.id)))
+    return debrief.build(cases.load(s.case_id), turns, s.state or {}, debrief.clock_offset(sid, s.begin_received))
 
 
 @app.get("/api/sessions/{sid}/files/{path:path}")

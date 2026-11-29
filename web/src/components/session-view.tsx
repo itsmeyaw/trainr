@@ -10,6 +10,7 @@ import { DrillView } from "@/components/drill-result";
 import { InterviewRoom } from "@/components/interview-room";
 import { MomentsCard } from "@/components/moments";
 import { NoteForm } from "@/components/note-form";
+import { PatientDebrief } from "@/components/patient-debrief";
 import { Report } from "@/components/report";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -235,6 +236,8 @@ export function SessionView({ id }: { id: string }) {
           </Holding>
           <Page className="pt-0">
             <MomentsCard sessionId={id} />
+            {/* ready at once: no model is called (GLOSSARY: Debrief) */}
+            <PatientDebrief id={id} />
           </Page>
         </>
       );
@@ -249,6 +252,9 @@ export function SessionView({ id }: { id: string }) {
           <Holding>
             <GradingFailed session={session} busy={busy} onRetry={() => act(() => api.regrade(id))} />
           </Holding>
+          <Page className="pt-0">
+            <PatientDebrief id={id} />
+          </Page>
         </>
       );
   }
