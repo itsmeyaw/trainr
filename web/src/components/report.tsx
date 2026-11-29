@@ -547,6 +547,38 @@ function InterviewTab({ session, r }: { session: SessionDetail; r: InterviewResu
   );
 }
 
+// The Student's own Appearance and behaviour text beside what the Patient's figure showed on screen. It changes no score.
+function Observed({ session }: { session: SessionDetail }) {
+  if (!session.case.avatar) return null;
+  const own = session.note.sections?.mse_appearance?.trim();
+  return (
+    <Section
+      id="observed"
+      title="What the patient showed"
+      description="Your note beside what the figure showed on screen. Compare the two. This is not part of the grade."
+    >
+      <div className="grid gap-6 md:grid-cols-2">
+        <div className="space-y-2">
+          <h3 className="text-sm text-muted-foreground">Your note: Appearance and behaviour</h3>
+          {own ? <p className="whitespace-pre-wrap">{own}</p> : <p className="text-muted-foreground">Left empty.</p>}
+        </div>
+        <div className="space-y-2">
+          <h3 className="text-sm text-muted-foreground">On screen, measured from the figure</h3>
+          {session.observed.length ? (
+            <ul className="space-y-1">
+              {session.observed.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-muted-foreground">Nothing was recorded: the figure was not shown in this Interview.</p>
+          )}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 type FactFilter = "all" | "absent" | "documented";
 
 function Coverage({ facts }: { facts: RecordResult["facts"] }) {
@@ -830,7 +862,10 @@ export function Report({ session }: { session: SessionDetail }) {
             {iv ? <InterviewTab session={session} r={iv} /> : <NotGraded what="The Interview" r={interview as Failed} />}
           </TabsContent>
           <TabsContent value="record" className="animate-in duration-200 fade-in-0 motion-reduce:animate-none">
-            {rc ? <RecordTab r={rc} /> : <NotGraded what="The note" r={record as Failed} />}
+            <div className="space-y-6">
+              {rc ? <RecordTab r={rc} /> : <NotGraded what="The note" r={record as Failed} />}
+              <Observed session={session} />
+            </div>
           </TabsContent>
           <TabsContent value="patient" className="animate-in duration-200 fade-in-0 motion-reduce:animate-none">
             <PatientDebrief id={session.id} inReport />

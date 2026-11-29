@@ -27,6 +27,7 @@ import time
 from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
+from typing import Callable
 
 import aiohttp
 import httpx2
@@ -53,6 +54,7 @@ REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
 REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
 THINKING = {"type": "disabled"} if "haiku" in REPLY_MODEL else {"type": "between_tools"}  # Sonnet 5.5 rejects "disabled"
 TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
+AVATAR_MOMENTS = ("irritability", "anger")  # Cue emotions the figure acts out with the line
 DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY when the dispatch names none
 assert DIFFICULTY in controller.DIFFICULTY, f"PATIENT_DIFFICULTY must be one of {sorted(controller.DIFFICULTY)}"
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
@@ -171,6 +173,10 @@ class Patient(Agent):
         self._lang = LanguageCode("en")
         self.cue_tags = voice.cue_tags(case)  # Cue id -> the tag opening the reply that carries it (trainr_agent/voice.py)
         self.reply_tag: str | None = None  # the Cue tag of the reply llm_node is generating
+        self.reply_cue: str | None = None  # and that Cue's id
+        # Cues whose reply the figure acts out (web/src/lib/avatar: MOMENTS): an irritated or angry moment
+        self.moments = {c["id"]: c["emotion"] for c in case.get("cues", []) if c.get("emotion") in AVATAR_MOMENTS}
+        self.send: Callable[[dict], object] | None = None  # a message to the page's figure, set by entrypoint
         history = llm.ChatContext.empty()
         for role, text in (resume or {}).get("history", []):  # a Drill (server/trainr_server/drills.py): the patient
             history.add_message(role=role, content=text)  # as it was at one Moment of an earlier Interview
@@ -300,6 +306,7 @@ class Patient(Agent):
             st, guidance, got = await final
             trace["plan"] = time.time()
             self.reply_tag = self.cue_tags.get(guidance.cue)  # read by tts_node at the reply's words (voice.py)
+            self.reply_cue = guidance.cue
             prompt = controller.instructions(self.case, st)
             made = (p := getattr(self, "_pregen", None)) and p.match(prompt, guidance.text, chat_ctx, got["labels"], text)
             if made and early:  # made in advance for exactly this plan and history: no need for the one started now
@@ -339,8 +346,12 @@ class Patient(Agent):
 
     def _take_reply_tag(self) -> str | None:
         tag, self.reply_tag = self.reply_tag, None  # taken once, so no later reply reuses it
+        cue, self.reply_cue = self.reply_cue, None
         if tag:
             log.info("cue tag %s opens reply %d", tag, self.replies)
+        # The reply's words are on their way: the figure flares with them (it waits for the Patient's voice to start)
+        if cue in self.moments and self.send:
+            self.send({"type": "avatar_moment", "cue": cue, "emotion": self.moments[cue], "reply": self.replies})
         return tag
 
     async def tts_node(self, text, model_settings):
@@ -572,6 +583,13 @@ async def entrypoint(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(_close)
     await ctx.connect()
+
+    def _to_figure(msg: dict) -> None:  # topic trainr.avatar: read by the page's photo figure, nothing else
+        task = asyncio.create_task(ctx.room.local_participant.publish_data(json.dumps(msg), reliable=True, topic="trainr.avatar"))
+        patient._tasks.add(task)
+        task.add_done_callback(patient._tasks.discard)
+
+    patient.send = _to_figure
     if sounds:
         await sounds.start(ctx.room)
     tts.prewarm()

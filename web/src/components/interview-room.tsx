@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Countdown, useCountdown } from "@/components/countdown";
-import { PatientFigure } from "@/components/patient-figure";
+import { PatientFigure, type AvatarLog, type FigureHandle, type Moment } from "@/components/patient-figure";
 import { Setup } from "@/components/setup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -63,6 +63,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const [phase, setPhase] = useState<Phase>("setup");
   const [error, setError] = useState<string | null>(null);
   const [patientVideo, setPatientVideo] = useState<Track | null>(null);
+  const [moment, setMoment] = useState<Moment | null>(null);
   const [selfVideo, setSelfVideo] = useState<Track | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [agent, setAgent] = useState("listening"); // lk.agent.state of the Patient
@@ -77,6 +78,9 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const tile = useRef<HTMLDivElement>(null);
   const notes = useRef<HTMLTextAreaElement>(null);
   const call = useRef<{ end: () => Promise<void>; teardown: () => void } | null>(null);
+  const logEvent = useRef<AvatarLog | null>(null); // the call's ev(), once it runs
+  const figure = useRef<FigureHandle | null>(null);
+  const avatarLog = useCallback<AvatarLog>((type, data) => logEvent.current?.(type, data), []);
 
   const saveScratchpad = useCallback(
     (text: string) => api.putNote(id, { ...session.note, scratchpad: text }),
@@ -122,6 +126,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     let t0: number | null = null; // recorder start, performance clock (ms)
     const now = () => (performance.now() - (t0 ?? 0)) / 1000; // seconds on the Recording's clock
     const ev = (type: string, data = {}) => log.events.push({ t: t0 === null ? null : now(), type, ...data });
+    logEvent.current = ev; // the photo figure writes its avatar_* events here
     // The Patient's room behind their voice, from the click on "Join" (it needs that gesture, like `ac`) to the end.
     const tone = ROOM_TONE.on ? playRoomTone(ac) : null;
     tone?.ready.then(
@@ -186,6 +191,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       setPhase("ending");
       if (tone?.stop()) ev("room_tone_stop");
       try {
+        figure.current?.summary(); // what the photo figure drew, before the log is uploaded
         if (rec && rec.state !== "inactive") {
           ev("finish");
           const r = rec;
@@ -252,6 +258,15 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       setAgent(states.find(Boolean) ?? "listening");
     };
     room.on(RoomEvent.ParticipantAttributesChanged, agentState);
+    room.on(RoomEvent.DataReceived, (payload, _from, _kind, topic) => {
+      if (topic !== "trainr.avatar") return; // the agent's messages to the figure (agent/trainr_agent/main.py)
+      try {
+        const m = JSON.parse(new TextDecoder().decode(payload));
+        if (m.type === "avatar_moment" && typeof m.emotion === "string") setMoment({ emotion: m.emotion, at: Date.now() });
+      } catch {
+        // not ours
+      }
+    });
     room.on(RoomEvent.ParticipantDisconnected, agentState);
     room.registerTextStreamHandler("lk.transcription", async (reader, { identity }) => {
       const who = identity === room.localParticipant.identity ? "student" : "patient";
@@ -401,7 +416,16 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
             <TrackVideo track={patientVideo} className="size-full object-contain" />
           ) : c.avatar ? (
             <>
-              <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} mic={studentAudio} />
+              <PatientFigure
+                avatar={c.avatar}
+                state={agent}
+                audio={patientAudio}
+                mic={studentAudio}
+                live={phase === "live"}
+                log={avatarLog}
+                moment={moment}
+                handleRef={figure}
+              />
               <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-sm text-white">
                 {c.identity.name}
               </span>

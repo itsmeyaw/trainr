@@ -209,6 +209,7 @@ export type SessionDetail = SessionSummary & {
   submitted_at: string | null;
   graded_at: string | null;
   has_report: boolean;
+  observed: string[]; // what the Patient's figure showed (server observed.py), once the note is submitted
   drill: DrillInfo | null; // set when this Session is a Drill of another one
 };
 

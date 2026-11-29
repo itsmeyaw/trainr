@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
-from . import cases, config, db as store, debrief, drills, record
+from . import cases, config, db as store, debrief, drills, observed, record
 from .db import Session, Turn, now
 
 MAX_CHUNK = 64 << 20  # one MediaRecorder slice is a few MB
@@ -75,7 +75,7 @@ def _detail(s: Session) -> dict:
             "error": s.error, "interview_started_at": s.interview_started_at, "interview_ended_at": s.interview_ended_at,
             "submitted_at": s.submitted_at, "graded_at": s.graded_at,
             "has_report": _report_ready(s) and (config.DATA / "sessions" / s.id / "out" / "report.html").is_file(),
-            "drill": drills.info(d, case) if d else None}
+            "observed": _observed(s), "drill": drills.info(d, case) if d else None}
 
 
 def _report_ready(s: Session) -> bool:
@@ -87,6 +87,17 @@ def _report_ready(s: Session) -> bool:
 def _not_drill(s: Session) -> None:
     if drills.drill_of(s) is not None:
         raise HTTPException(409, "this is a Drill: it has no note and is never graded")
+
+
+def _observed(s: Session) -> list[str]:
+    """What the Patient's figure showed, once the note is submitted: before that it would tell the Student what to write."""
+    if s.submitted_at is None:
+        return []
+    try:
+        log = json.loads((raw_dir(s.id) / "client_log.json").read_text())
+    except (OSError, ValueError):
+        return []
+    return observed.observed(log)
 
 
 @app.get("/api/health")
