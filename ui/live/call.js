@@ -15,7 +15,7 @@ const signal = (msg) => new TextEncoder().encode(msg);
    tile, figureBox, notesBox   elements: the patient tile, where the photo figure draws, the notes paper
    calibrate(now)     runs Vippy's calibration (the patient's face); returns [{target, t_start, t_end, x, y}] on the clock `now`
    state(s)           vippyState.show / hide, as call.html words them: "connecting" | "waiting" | null
-   speaking(on), caption(text), selfView(track), needSound(allow), reconnecting(on), startCountdown(ms)
+   speaking(on), caption(text), needSound(allow), reconnecting(on), startCountdown(ms)
    saving({sent, total, retrying, error}, why), failed(message, retry), flushNotes() -> Promise<boolean>, done()
 */
 export function startCall(ui) {
@@ -186,7 +186,6 @@ export function startCall(ui) {
     if (!mic?.track || !cam?.track) throw new Error("The camera or microphone did not start.");
     const micTrack = mic.track.mediaStreamTrack;
     const camTrack = cam.track.mediaStreamTrack;
-    ui.selfView(cam.track);
     tap(micTrack, 0); // left channel = the Student's microphone, raw
     figure?.studentMic(micTrack);
     log.mic_settings = micTrack.getSettings();

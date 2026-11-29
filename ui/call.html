@@ -159,12 +159,10 @@
     0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--ok) 55%, transparent); }
     100% { box-shadow: 0 0 0 22px transparent; }
   }
-  /* live call: the photo figure fills the tile, your camera in the corner */
+  /* live call: the photo figure fills the tile (no self view: the camera only records) */
   .tile .figure { position: absolute; inset: 0; }
   .tile.live-figure .avatar { display: none; }
   .tile.live-figure.speaking { box-shadow: 0 0 0 3px var(--ok), 0 12px 36px rgba(0,0,0,.28); }
-  .tile .self { position: absolute; top: 14px; right: 14px; width: min(22%, 200px); border-radius: 12px; transform: scaleX(-1);
-    border: 2px solid rgba(255,255,255,.75); box-shadow: 0 8px 24px rgba(0,0,0,.35); }
   .tile .name-tag { position: absolute; top: 14px; left: 14px; padding: 4px 10px; font-size: 13px; font-weight: 600; }
   .glass { background: rgba(0,0,0,.5); color: #fff; backdrop-filter: blur(6px); border-radius: 10px; }
 
@@ -390,7 +388,6 @@
       </div>
       <div class="figure" id="figure" hidden></div>
       <span class="name-tag glass" id="nameTag" hidden></span>
-      <video class="self" id="self" autoplay muted playsinline hidden aria-label="Your camera"></video>
       <p class="caption glass" id="caption" hidden></p>
     </div>
 
@@ -889,7 +886,6 @@ const liveUi = () => ({
     : vippyState.hide(),
   speaking: (on) => $("tile").classList.toggle("speaking", on),
   caption: (text) => trainrCaption(text),
-  selfView: (track) => { track.attach($("self")); $("self").hidden = false; },
   needSound,
   reconnecting: (on) => on ? vippyState.show({ mood: "busy", title: "Reconnecting…", text: `The connection to ${firstName()} wobbled. This takes a few seconds.` }) : vippyState.hide(),
   startCountdown: (ms) => { startCountdown(ms); $("clock").classList.remove("paused"); notes.focus(); },
