@@ -169,8 +169,7 @@ class Patient(Agent):
         t0 = time.perf_counter()
         try:
             d = await asyncio.wait_for(self._decisions.system_one(
-                model="jev-1.14.0", questions=controller.questions(),  # pinned: an alias moves and shifts the labels
-                state=f'Psychiatric consultation. The patient last said: "{self.last_patient}"\nThe student now says: "{text}"'),
+                model=controller.MODEL, questions=controller.questions(), state=controller.situation(self.last_patient, text)),
                 timeout=DECISIONS_TIMEOUT)
             labels = {k: round(a.noul, 3) for k, a in d.nouls.items()}
             if key in self._labels and (self._latest is None or t0 > self._latest[0]):  # this turn's, and newer
