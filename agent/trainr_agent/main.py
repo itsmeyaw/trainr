@@ -330,6 +330,8 @@ class Patient(Agent):
 
     def _take_reply_tag(self) -> str | None:
         tag, self.reply_tag = self.reply_tag, None  # taken once, so no later reply reuses it
+        if tag:
+            log.info("cue tag %s opens reply %d", tag, self.replies)
         return tag
 
     async def tts_node(self, text, model_settings):
