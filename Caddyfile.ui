@@ -1,6 +1,9 @@
 # Xiao's static pages (ui/) next to the API, the second front end beside web/ (compose.yaml service `ui`).
 # The pages call /api on their own origin; the photo figure and the room tone are web/'s files, served as they are.
 :80 {
+	# pages change often during the demo work: the browser asks again each time (a 304 when unchanged)
+	header Cache-Control "no-cache"
+
 	handle /api/* {
 		reverse_proxy api:8000
 	}
