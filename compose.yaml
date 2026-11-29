@@ -40,6 +40,10 @@ services:
       <<: *server-env
       EARLY_INTERVIEW: "1"  # grade the Interview while the Record is written; needs an api that withholds it
 
+  casegen:  # generates cases from a description (one at a time); the first start mirrors StatPearls into ./data/app
+    <<: *server
+    command: ["python", "-m", "trainr_server.casegen.worker"]
+
   agent:
     build: {context: ., dockerfile: agent/Dockerfile}
     env_file: .env

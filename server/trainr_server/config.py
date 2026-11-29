@@ -8,6 +8,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 DATA = Path(os.environ.get("DATA_DIR", REPO / "data" / "app"))  # raw/<id>/ uploads, sessions/<id>/ trainr session folders
 CASES = REPO / "scenarios" / "cases"
+GENERATED = DATA / "cases"  # published generated cases (drafts/ holds those awaiting review); the agent reads it too
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql+psycopg://trainr:trainr@localhost:5432/trainr")
 WEB_ORIGIN = os.environ.get("WEB_ORIGIN", "http://localhost:3000")
 INTERNAL_TOKEN = os.environ.get("INTERNAL_TOKEN", "")  # shared with the agent, which posts the turns it hears and speaks

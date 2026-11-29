@@ -16,6 +16,7 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
 from . import cases, config, db as store, debrief, drills, observed, record
+from .casegen.api import router as case_jobs
 from .db import Session, Turn, now
 
 MAX_CHUNK = 64 << 20  # one MediaRecorder slice is a few MB
@@ -32,6 +33,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="trainr", lifespan=lifespan)
 app.add_middleware(CORSMiddleware, allow_origins=[config.WEB_ORIGIN], allow_methods=["*"], allow_headers=["*"])
+app.include_router(case_jobs)
 
 
 def get_db():
