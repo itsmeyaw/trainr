@@ -21,6 +21,12 @@ function Exchange({ t }: { t: DebriefTurn }) {
         <span className="font-medium text-foreground">You{t.at !== null && ` (${clock(t.at)})`}:</span>{" "}
         <span className="italic">{t.student}</span>
       </p>
+      {t.then.map((x) => (
+        <p key={x.turn}>
+          <span className="font-medium text-foreground">You (turn {x.turn}):</span>{" "}
+          <span className="italic">{x.student}</span>
+        </p>
+      ))}
       {t.patient && (
         <p>
           <span className="font-medium text-foreground">Patient:</span> <span className="italic">{t.patient}</span>
