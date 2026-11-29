@@ -214,7 +214,7 @@ class Pregen:
               text: str) -> Candidate | None:
         """The finished candidate made for exactly this plan and history, if the turn is a question it answers. The
         manner of the question is kept: the next candidates lead with it."""
-        said = {k for k, p in labels.items() if p >= controller.THRESHOLD}
+        said = controller.counted(labels)  # a remark to someone in the room asks about nothing
         about, h = said & controller.TOPICS.keys(), history(chat_ctx, drop_user=True)
         opened = "open_question" in said
         if about:

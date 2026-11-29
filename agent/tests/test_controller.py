@@ -185,6 +185,48 @@ def test_a_staged_lock_opens_only_after_its_earlier_fact_in_an_earlier_turn():
     assert "F10" in state.unlocked and "F10" in g.revealed
 
 
+ASIDE = "Hmm? I'm gonna do one on breakdown, self-harm, Samaritans, redundancy, insomnia, CBT, GP."
+
+
+def test_words_not_said_to_the_patient_ask_nothing_and_are_no_slip():
+    state = controller.State(turn=6, strain=1, cue_turn=6)  # his last reply carried a cue
+    labels = {"work_finances": 0.76, "sleep": 0.6, "stacked_questions": 0.83, "acknowledges_feelings": 0.03,
+              "open_question": 0.02, "asks_patient": 0.26}  # Jev on a real aside to someone in the room (2026-11-29)
+    g = controller.step(CASE, state, labels, ASIDE, interrupted=False)
+    assert state.asked == set() and g.revealed == [] and g.cue is None
+    assert state.strain == 1 and "several things at once" not in g.text
+
+
+def test_a_direct_risk_question_counts_even_if_jev_doubts_it_is_said_to_the_patient():
+    state = controller.State()
+    g = controller.step(CASE, state, {"suicidal_thoughts": 0.95, "asks_patient": 0.2}, "Any thoughts of ending your life.",
+                        interrupted=False)
+    assert "F09" in state.unlocked and SECRET in g.text
+
+
+def test_thinking_aloud_about_the_plan_question_does_not_open_the_plan():
+    state = controller.State()
+    labels = {"suicide_plan_intent_means": 0.52, "asks_patient": 0.15}  # Jev on this line, live and offline (2026-11-29)
+    g = controller.step(CASE, state, labels, "Okay, I'll ask about the plan next, yeah.", interrupted=False)
+    assert "F10" not in state.unlocked and "F10" not in g.revealed and "suicide_plan_intent_means" not in state.asked
+
+
+def test_a_question_said_twice_is_one_question():
+    labels = {"energy": 0.98, "stacked_questions": 0.1, "asks_patient": 0.99}  # speech-to-text wrote a repeat
+    assert not controller.stacks_questions(labels, "Are you feeling tired? Are you feeling tired?")
+    assert not controller.stacks_questions(labels, "Are you feeling tired? Are you, are you feeling tired?")
+    assert controller.stacks_questions(labels, "How do you sleep? And eat? Any weight loss?")
+
+
+def test_every_turn_of_the_jev_check_names_real_labels():
+    turns = yaml.safe_load((Path(__file__).parent / "jev_turns.yaml").read_text())
+    names = set(controller.questions())
+    assert turns and "asks_patient" in names
+    for turn in turns:
+        pinned = set(turn.get("want", [])) | set(turn.get("never", []))
+        assert turn["student"] and pinned and pinned <= names, turn
+
+
 def test_the_fallback_catches_a_normalising_question_about_ending_their_life():
     text = ("Sometimes when people feel this low, they have thoughts of ending their life. "
             "Have you had any thoughts like that?")
