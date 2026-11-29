@@ -32,9 +32,9 @@ from aiobotocore.config import AioConfig
 from aiobotocore.session import AioSession
 from livekit import rtc
 from livekit.agents import (Agent, AgentServer, AgentSession, FlushSentinel, JobContext, JobProcess, LanguageCode,
-                            StopResponse, inference, llm, stt)
+                            StopResponse, inference, llm, room_io, stt)
 from livekit.agents.voice.generation import update_instructions
-from livekit.plugins import aws, elevenlabs, silero, simli
+from livekit.plugins import aws, elevenlabs, noise_cancellation, silero, simli
 from openai import AsyncOpenAI, DefaultAsyncHttpx2Client
 
 from trainr_agent import controller
@@ -49,6 +49,31 @@ REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
 THINKING = {"type": "disabled"} if "haiku" in REPLY_MODEL else {"type": "between_tools"}  # Sonnet 5.5 rejects "disabled"
 TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
+# The student's microphone arrives raw (docs/adr/0007), so room noise reached the VAD and cut the patient off. The
+# agent now hears it through noise cancellation (only the agent: the local recording stays raw), and LiveKit's
+# adaptive model tells talking over the patient from noise. On its first error (a 429 once the self-hosted 40k
+# requests a month are spent, or any failed call) LiveKit drops to plain VAD for the rest of the Interview; the
+# patient then stops only for 0.8 s of speech the STT turns into two words. That gate is not the default because
+# Scribe's first partial comes about 1 s after speech starts: in the noise probe a real cut-in stopped the patient
+# after 0.5-0.6 s with the adaptive model and 1.6-1.9 s with the gate.
+INTERRUPTION = {"mode": "adaptive"}
+VAD_FALLBACK_GATE = {"min_duration": 0.8, "min_words": 2}
+
+
+class _OnVadFallback(logging.Filter):
+    """Calls back when LiveKit logs that adaptive interruption fell back to VAD: 1.9 emits no event for it. The
+    message is logged at INFO, the worker's default level for `start`."""
+
+    def __init__(self, callback) -> None:
+        super().__init__()
+        self.callback = callback
+
+    def filter(self, record: logging.LogRecord) -> bool:
+        if record.getMessage().startswith("adaptive interruption disabled"):
+            self.callback(getattr(record, "error", None))
+        return True
+
+
 CUT_IN = 1.0  # a reply talked over within its first second: the patient cut in, so the student is not held to it
 TAG = re.compile(r"\[[^\]]*\]\s*")
 ONSETS = {"inhale": "[inhales]", "sigh": "[sighs]"}  # controller onset → the tag the transcript shows for the clip
@@ -396,7 +421,7 @@ async def entrypoint(ctx: JobContext) -> None:
         # min_delay outlasts the pause between two sentences of one turn (0.46-0.56 s in the smoke test's voice): the
         # final now comes ~0.55 s after speech, so a shorter floor ended turns mid-way at the first full stop
         turn_handling={"turn_detection": inference.TurnDetector(version="v1", local_fallback=False),
-                       "endpointing": {"min_delay": 0.7, "max_delay": 3.0}, "interruption": {"mode": "adaptive"},
+                       "endpointing": {"min_delay": 0.7, "max_delay": 3.0}, "interruption": INTERRUPTION,
                        "preemptive_generation": {"enabled": True, "max_retries": 5, "max_speech_duration": 30.0}},
         user_away_timeout=None,
     )
@@ -479,7 +504,20 @@ async def entrypoint(ctx: JobContext) -> None:
         await bedrock.aclose()
         await patient._decisions.close()
 
+    def _vad_fallback(error) -> None:
+        # session.options.interruption is read on every overlap, so the gate takes effect at once
+        session.options.interruption.update(VAD_FALLBACK_GATE)
+        log.warning("adaptive interruption lost (%s): interruptions now need %s", error, VAD_FALLBACK_GATE)
+        post("agent", {"interruption_fallback": {"at": time.time(), "error": str(error)}}, method="PUT")
+
+    fallback = _OnVadFallback(_vad_fallback)
+    logging.getLogger("livekit.agents").addFilter(fallback)
+
+    async def _unhook() -> None:
+        logging.getLogger("livekit.agents").removeFilter(fallback)
+
     ctx.add_shutdown_callback(_close)
+    ctx.add_shutdown_callback(_unhook)
     await ctx.connect()
     tts.prewarm()
     warm = [asyncio.create_task(_warm_voice(http, voice)), patient.labels("Hello."), asyncio.create_task(_warm_llm(bedrock))]
@@ -492,7 +530,9 @@ async def entrypoint(ctx: JobContext) -> None:
             await avatar.start(session, room=ctx.room)
         except Exception as e:  # the page shows a portrait when no video arrives
             log.warning("avatar failed, continuing with voice only: %r", e)
-    await session.start(agent=patient, room=ctx.room)
+    # BVC also removes voices other than the nearest one (a TV, people in the corridor)
+    await session.start(agent=patient, room=ctx.room, room_options=room_io.RoomOptions(
+        audio_input=room_io.AudioInputOptions(noise_cancellation=noise_cancellation.BVC())))
 
     def _played(e) -> None:
         starts.append(e.created_at)
