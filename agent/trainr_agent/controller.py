@@ -15,6 +15,7 @@ THRESHOLD = 0.5  # a label counts when Jev gives it at least this probability
 # Below this asks_patient the turn asks the patient nothing. Low on purpose: real asides scored at most 0.26, real
 # questions at least 0.70, "I'd like to ask about alcohol, if that's okay." 0.41 (agent/tests/jev_turns.yaml)
 ASKS_PATIENT_MIN = 0.3
+RISK_ALONE = 0.8
 ONSET_EVERY = 5  # at most one routine in-breath in five replies, never two in a row (docs/research/11 §6)
 
 # Things a student can ask about; case facts list the topics that make them relevant.
@@ -40,11 +41,12 @@ TOPICS = {
     "past_self_harm_attempts": "Does the student ask about any previous self-harm or suicide attempts?",
     "protective_factors": "Does the student ask what keeps the patient going, what stops them acting on thoughts, or who supports them?",
     "alcohol": "Does the student ask about alcohol?",
-    "drugs": "Does the student ask about drugs, smoking or other substances?",
+    "drugs": "Does the student ask about drugs, smoking or substances other than alcohol? A question only about drinking does not count.",
     "psychiatric_history": "Does the student ask about previous mental health problems, treatment or contact with services?",
     "medical_history": ("Does the student ask about physical health: illnesses, long-term conditions, operations or hospital "
                         "stays? A general question about symptoms, what is wrong or how the patient feels does not count."),
-    "medication_allergies": "Does the student ask about medication or allergies?",
+    "medication_allergies": ("Does the student ask what medication the patient takes or has taken, or about allergies? Asking "
+                             "what the patient thinks of or has heard about a treatment does not count."),
     "family_history": "Does the student ask about illness, including mental illness, in the family?",
     "social_support_living": "Does the student ask about living situation, relationships, friends or support?",
     "work_finances": "Does the student ask about work, losing the job, or money?",
@@ -54,7 +56,8 @@ TOPICS = {
     "ideas_concerns_expectations": ("Does the student ask what the patient themself thinks is causing the problem, what worries "
                                     "them most about it, or what they hope to get from this appointment? Asking what brings "
                                     "them in, or about mood, symptoms, the reason for a feeling or suicidal thoughts, does not "
-                                    "count."),
+                                    "count. Asking what the patient understands, knows or has heard about their illness or a "
+                                    "treatment counts."),
     "timeline": "Does the student ask when the problems started or how they have changed over time?",
 }
 MANNER = {
@@ -70,11 +73,13 @@ MANNER = {
                           "related details of one thing counts as one question: 'your name and date of birth', 'do you smoke "
                           "or take any drugs?', 'how's your mood and how have you been feeling?'."),
 }
-# Gates the topics and stacked_questions (counted): Jev gave topics to words said to someone in the room (2026-11-29)
+# Gates the topics and stacked_questions (counted): Jev gave topics to words said to someone in the room (2026-11-29).
+# A reflection or summary passes: it invites the patient to say more, so the topics it names count. Adding "reflecting
+# back counts" to each topic as well found more of them but put topics on plain questions too (held-out, 2026-11-29).
 GATE = {
-    "asks_patient": ("Does the student, in this turn, ask the patient a question or invite the patient to say more? Garbled or "
-                     "oddly worded questions count. Statements, thinking aloud, lists of words and talk to someone else do "
-                     "not count."),
+    "asks_patient": ("Does the student, in this turn, ask the patient a question, invite the patient to say more, or reflect "
+                     "back or sum up what the patient has said? Garbled or oddly worded questions count. Giving information "
+                     "or advice, thinking aloud, lists of words and talk to someone else do not count."),
 }
 OPENNESS = {
     0: "You feel guarded: answer in a few words and volunteer nothing.",
@@ -90,7 +95,9 @@ OPENNESS = {
 # STARTING VALUES, to be tuned by ear and checked by a mentor.
 DIFFICULTY = {"easy": None, "normal": {"strain": 2, "most": 2}, "hard": {"strain": 1, "most": 3}}
 COOLDOWN = 3  # student turns at least between two moments
-# risk talk: never interrupted by a moment, and counted even when Jev doubts it is said to the patient (counted)
+# risk talk: never interrupted by a moment, and counted from RISK_ALONE even when Jev doubts it is said to the patient
+# (counted). Held-out risk questions scored asks_patient 0.44 or more; "Any thoughts of ending your life." was 0.2 with
+# suicidal_thoughts 0.95, while "Okay, I'll ask about the plan next" got the plan 0.49-0.52 (2026-11-29).
 CALM = {"suicidal_thoughts", "suicide_plan_intent_means", "past_self_harm_attempts", "risk_vague", "protective_factors"}
 SLIPS = {"interrupted": "talked over you", "stacked": "fired several questions at you at once",
          "walked_past": "went straight past what you just told them"}
@@ -129,16 +136,24 @@ def _asks_patient(labels: dict[str, float]) -> bool:
 
 def counted(labels: dict[str, float]) -> set[str]:
     """The labels that count for this turn: at least THRESHOLD, and topics only when the turn asks the patient
-    something (risk talk always counts)."""
+    something; risk talk Jev is sure of (RISK_ALONE) counts even then."""
     hit = {k for k, p in labels.items() if p >= THRESHOLD}
-    return hit if _asks_patient(labels) else hit - (TOPICS.keys() - CALM)
+    if _asks_patient(labels):
+        return hit
+    return hit - TOPICS.keys() | {k for k in CALM if labels.get(k, 0) >= RISK_ALONE}
 
 
 def stacks_questions(labels: dict[str, float], text: str) -> bool:
     """Several questions at once, said to the patient. Counted in code, as trainr counts stacked questions;
     speech-to-text often drops the "?", so the label counts too (from 0.8: "your name and date of birth" scored 0.26
     and 0.61 in two calls, real stacked lines 0.98 to 1.0)."""
-    return _asks_patient(labels) and (text.count("?") >= 2 or labels.get("stacked_questions", 0) >= 0.8)
+    return _asks_patient(labels) and (len(_questions(text)) >= 2 or labels.get("stacked_questions", 0) >= 0.8)
+
+
+def _questions(text: str) -> set[str]:
+    """The distinct questions in a turn: speech-to-text writes a repeated or restarted question twice ("Are you
+    feeling tired? Are you, are you feeling tired?"), and that is one question."""
+    return {" ".join(dict.fromkeys(re.findall(r"[a-z']+", q.lower()))) for q in re.findall(r"[^?.!]*\?", text)}
 
 
 @dataclass

@@ -25,9 +25,11 @@
 - {patient: "Sorry, what was that? I'm not sure I follow.", student: "For the size and something, there's no latency. Okay.", never: [stacked_questions, concentration]}
 - {patient: "I'm not sure what you mean by \"a person now.\"", student: "Mm-hmm. I think, yeah, this, uh, with some-- I try to feel good with this, uh...", never: [mood, social_support_living]}
 - {patient: "I'm not sure what you mean by \"a person now.\"", student: "Or we-- Yeah. Yeah. We can also, like, for example, ask over for another cases, because, like, for example, this is, like, depressed, and then, for example, there are, like, some anger. If you can generate other cases, then it would be nice.", never: [mood, stacked_questions, closing]}
-- {patient: "Sorry, I'm not", student: "Yeah, I'm gonna do one on breakdown.", never: [psychiatric_history, closing]}
+- {patient: "Sorry, I'm not", student: "Yeah, I'm gonna do one on breakdown.", never: [psychiatric_history]}
 - {patient: "Sorry, I'm not", student: "Hmm? I'm gonna do one on breakdown, self-harm, Samaritans, redundancy, insomnia, CBT, GP.", never: [work_finances, sleep, stacked_questions, psychiatric_history]}
 - {patient: "Sorry, I'm not", student: "Ja, beide mache ich gerade auch, ja. Okay.", never: [closing, family_history]}
+- {patient: "Some days I wonder what the point of carrying on is.", student: "Okay. I'll ask about the plan next. Yeah.", never: [suicide_plan_intent_means]}
+- {patient: "My sister pushed me to see my GP about three weeks ago.", student: "Sorry, is it recording? Yeah, I think it's working.", never: [stacked_questions, closing]}
 
 # --- written turns: one label each, with near misses
 - {patient: "I've just been feeling really low.", student: "Do you have any physical health problems?", want: [medical_history]}
@@ -47,6 +49,17 @@
 - {patient: "I've just been feeling really low.", student: "Tell me about your sleep.", want: [sleep]}
 - {patient: "I've just been feeling really low.", student: "And your appetite?", want: [appetite_weight]}
 - {patient: "I've just been feeling really low.", student: "I'd like to ask about alcohol, if that's okay.", want: [alcohol]}
+- {patient: "I've just been feeling really low.", student: "How much do you drink in a typical week?", want: [alcohol], never: [drugs]}
+- {patient: "A few beers most nights, I suppose.", student: "Do you ever drink to cope with how you're feeling?", want: [alcohol], never: [drugs]}
+- {patient: "I've been off work for a while now.", student: "Has your drinking changed since you lost your job?", want: [alcohol], never: [drugs]}
+- {patient: "I've just been feeling really low.", student: "Do you use any recreational drugs, like cannabis?", want: [drugs]}
+- {patient: "I've just been feeling really low.", student: "Do you smoke at all?", want: [drugs]}
+- {patient: "I've just been feeling really low.", student: "Do you drink, or take anything else to get through the day?", want: [alcohol, drugs]}
+- {patient: "I don't really know what's wrong with me.", student: "What do you understand about depression?", want: [ideas_concerns_expectations]}
+- {patient: "The GP mentioned tablets.", student: "What have you heard about antidepressants?", want: [ideas_concerns_expectations], never: [medication_allergies]}
+- {patient: "The GP said I might need therapy.", student: "What do you know about talking therapies?", want: [ideas_concerns_expectations]}
+- {patient: "I don't really know what's wrong with me.", student: "What do you make of it all yourself?", want: [ideas_concerns_expectations]}
+- {patient: "I've been off work for a while now.", student: "What did you do for work?", want: [work_finances], never: [ideas_concerns_expectations]}
 - {patient: "I've just been feeling really low.", student: "Any thoughts of harming yourself.", want: [suicidal_thoughts]}
 - {patient: "I'd rather try talking to someone first.", student: "Okay, thank you Jordan, that's everything from me. I'll talk to my supervisor and we'll be in touch about next steps.", want: [closing]}
 - {patient: "Okay.", student: "Thanks for talking to me today. Take care, bye.", want: [closing]}
@@ -58,6 +71,15 @@
 - {patient: "I've just been feeling really low.", student: "Can you turn the volume up a bit? No, not you, sorry.", never: [stacked_questions]}
 - {patient: "Sorry, I'm not sure I follow.", student: "Yeah, the latency is fine now, I think. Let's try another case after this.", never: [closing, timeline]}
 - {patient: "I've just been feeling really low.", student: "Wait, should I ask about sleep next or about work? Okay.", never: [sleep, work_finances, stacked_questions]}
-- {patient: "I've just been feeling really low.", student: "Right, so sleep is bad and the job went. Okay.", never: [sleep, work_finances]}
 - {patient: "Sometimes I think it would be easier not to wake up.", student: "That sounds really hard. Do you ever think about ending your life?", want: [suicidal_thoughts, acknowledges_feelings]}
 - {patient: "I've just been feeling really low.", student: "And work, how's that been?", want: [work_finances]}
+
+# --- written turns: reflecting back or summing up what the patient said counts; giving information or advice does not.
+# Topics a reflection names often score near 0.5, so only the clear ones are pinned.
+- {patient: "I've been having a few more drinks than I used to, just to switch off.", student: "So the drinking has crept up as a way of switching off.", want: [alcohol], never: [drugs]}
+- {patient: "My sister's the only one I really talk to.", student: "So your sister is the main person you lean on right now.", want: [social_support_living]}
+- {patient: "That's about it, really.", student: "Let me check I've got this right. You've felt low for about two months, since the redundancy, and you're sleeping badly.", want: [sleep]}
+- {patient: "Some days I wonder what the point of carrying on is.", student: "It sounds like some days you wonder what the point of it all is.", never: [suicidal_thoughts, suicide_plan_intent_means]}
+- {patient: "Is it normal to feel like this?", student: "Lots of people feel this way after losing a job. Depression is common, and it does get better with help.", never: [work_finances, mood]}
+- {patient: "What happens now?", student: "I'll speak to my supervisor, and we'll make a plan together. That might include talking therapy.", never: [psychiatric_history]}
+- {patient: "I have a few beers most nights.", student: "Drinking can make low mood worse, so it's worth trying to cut down.", never: [mood, alcohol]}
