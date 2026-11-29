@@ -17,6 +17,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Page, SessionHeader } from "@/components/app-header";
 import { useCountdown } from "@/components/countdown";
+import { PatientFigure, type AvatarLog, type Moment } from "@/components/patient-figure";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,6 +34,7 @@ const STATUS: Record<Exclude<Phase, "intro">, string> = {
   ending: "Ending…",
 };
 const NO_VOICE_MS = 15_000; // the patient says its line within seconds of "begin"; past this the Drill did not start
+const noLog: AvatarLog = () => {}; // a Drill keeps no client log
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const signal = (msg: "begin" | "end") => new TextEncoder().encode(msg);
 // Captions drop ElevenLabs audio tags such as "[sighs]", including one still arriving.
@@ -60,6 +62,10 @@ export function DrillRoom({ session, onEnded }: { session: SessionDetail; onEnde
   const [mute, setMute] = useState(false); // the browser blocked the patient's audio until a click
   const [patientVideo, setPatientVideo] = useState<Track | null>(null);
   const [speaking, setSpeaking] = useState(false);
+  const [agent, setAgent] = useState("listening"); // lk.agent.state of the patient, for the photo figure
+  const [patientAudio, setPatientAudio] = useState<MediaStreamTrack | null>(null);
+  const [studentAudio, setStudentAudio] = useState<MediaStreamTrack | null>(null);
+  const [moment, setMoment] = useState<Moment | null>(null); // the agent's cue to act out an anger moment
   const [lines, setLines] = useState({ patient: "", student: "" });
   const [deadline, setDeadline] = useState<number | null>(null);
   const call = useRef<{
@@ -76,6 +82,8 @@ export function DrillRoom({ session, onEnded }: { session: SessionDetail; onEnde
     () => () => {
       setPhase("intro");
       setDeadline(null);
+      setPatientAudio(null);
+      setStudentAudio(null);
     },
     [],
   );
@@ -118,10 +126,12 @@ export function DrillRoom({ session, onEnded }: { session: SessionDetail; onEnde
     }
     call.current = { room, end, teardown };
 
-    room.on(RoomEvent.TrackSubscribed, (track) => {
+    room.on(RoomEvent.TrackSubscribed, (track, publication) => {
       if (track.kind === Track.Kind.Audio) {
         players.push(document.body.appendChild(track.attach())); // a plain <audio>, as echo cancellation expects
         audio = true;
+        // the voice, not the filler sounds, opens the photo figure's mouth (as in interview-room.tsx)
+        if (publication.trackName !== "patient_filler") setPatientAudio((a) => a ?? track.mediaStreamTrack);
       } else if (track.kind === Track.Kind.Video) {
         setPatientVideo((v) => v ?? track);
       }
@@ -130,8 +140,10 @@ export function DrillRoom({ session, onEnded }: { session: SessionDetail; onEnde
     room.on(RoomEvent.AudioPlaybackStatusChanged, () => setMute(!room.canPlaybackAudio));
     // The clock starts when the opening line has been said: speaking, then anything else, once.
     const agentState = () => {
-      const now = [...room.remoteParticipants.values()].some((p) => p.attributes["lk.agent.state"] === "speaking");
+      const states = [...room.remoteParticipants.values()].map((p) => p.attributes["lk.agent.state"]);
+      const now = states.includes("speaking");
       setSpeaking(now);
+      setAgent(states.find(Boolean) ?? "listening");
       if (now) spoke = true;
       else if (spoke && !live) {
         live = true;
@@ -141,6 +153,15 @@ export function DrillRoom({ session, onEnded }: { session: SessionDetail; onEnde
     };
     room.on(RoomEvent.ParticipantAttributesChanged, agentState);
     room.on(RoomEvent.ParticipantDisconnected, agentState);
+    room.on(RoomEvent.DataReceived, (payload, _from, _kind, topic) => {
+      if (topic !== "trainr.avatar") return; // the agent's messages to the figure (agent/trainr_agent/main.py)
+      try {
+        const m = JSON.parse(new TextDecoder().decode(payload));
+        if (m.type === "avatar_moment" && typeof m.emotion === "string") setMoment({ emotion: m.emotion, at: Date.now() });
+      } catch {
+        // not ours
+      }
+    });
     room.registerTextStreamHandler("lk.transcription", async (reader, { identity }) => {
       const who = identity === room.localParticipant.identity ? "student" : "patient";
       let text = "";
@@ -158,7 +179,8 @@ export function DrillRoom({ session, onEnded }: { session: SessionDetail; onEnde
     if (dead) return;
     await room.connect(url, token);
     room.on(RoomEvent.Disconnected, () => void end()); // dropped, or the patient's time ran out
-    await room.localParticipant.setMicrophoneEnabled(true); // browser defaults: echo cancellation on
+    const mic = await room.localParticipant.setMicrophoneEnabled(true); // browser defaults: echo cancellation on
+    if (mic?.track) setStudentAudio(mic.track.mediaStreamTrack); // the photo figure reacts when the student stops
     setPhase("waiting");
     // An uninterruptible line must not play into a muted page: "begin" only once the patient can be heard.
     while (!audio || !room.canPlaybackAudio) {
@@ -269,6 +291,16 @@ export function DrillRoom({ session, onEnded }: { session: SessionDetail; onEnde
         >
           {patientVideo ? (
             <TrackVideo track={patientVideo} className="size-full object-contain" />
+          ) : c.avatar ? (
+            <PatientFigure
+              avatar={c.avatar}
+              state={agent}
+              audio={patientAudio}
+              mic={studentAudio}
+              live={phase === "live"}
+              log={noLog}
+              moment={moment}
+            />
           ) : c.portrait ? (
             <Image src={API + c.portrait} alt={`Photo of ${c.identity.name}`} fill unoptimized className="object-cover" />
           ) : (

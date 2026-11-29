@@ -20,6 +20,11 @@ def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
         door = c.get(f"/api/sessions/{sid}").json()
         assert door["status"] == "created" and door["case"]["identity"]["name"] == "Jordan Hayes"
         assert "facts" not in door["case"]  # the door note never shows the case's facts
+        # A Case's title names what the Student should find ("... passive suicidal thoughts"): it never leaves the server.
+        assert "title" not in door["case"] and all("title" not in x for x in c.get("/api/cases").json())
+        labels = {x["id"]: x["label"] for x in c.get("/api/cases").json()}  # the two Jordan Hayes cards differ by it
+        assert labels["depression_risk"] is None and labels["depression_risk_irritable"] == "Irritable"
+        assert "suicid" not in c.get("/api/cases").text.lower() and "suicid" not in c.get(f"/api/sessions/{sid}").text.lower()
         assert c.get(door["case"]["portrait"]).headers["content-type"] == "image/jpeg"  # voice-only fallback picture
 
         assert c.post(f"/api/sessions/{sid}/connect").json()["token"]

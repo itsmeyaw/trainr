@@ -29,6 +29,7 @@ def playable() -> list[dict]:
 def public(case: dict) -> dict:
     """Door note and chart header: no facts, cues or hidden concerns."""
     out = {k: case.get(k) for k in ("id", "identity", "referral", "door_note")}
+    out["label"] = case.get("card_label")  # tells apart two Cases with the same patient; the manner, never a finding
     out["portrait"] = f"/api/cases/{case['id']}/portrait" if portrait(case) else None
     agent = case.get("patient_agent") or {}
     # The photo figure: frames served by the web app, and the signal values that move it (numbers, not findings).

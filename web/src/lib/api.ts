@@ -28,6 +28,7 @@ export type DoorNote = {
 export type Case = {
   id: string;
   identity: Identity;
+  label: string | null; // tells apart two Cases with the same patient (the case's card_label), e.g. "Irritable"
   referral: Referral;
   door_note: DoorNote;
   portrait: string | null; // image path relative to the API base, e.g. /api/cases/<id>/portrait
