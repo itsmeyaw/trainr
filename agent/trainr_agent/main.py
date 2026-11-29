@@ -51,7 +51,7 @@ REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
 REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
 THINKING = {"type": "disabled"} if "haiku" in REPLY_MODEL else {"type": "between_tools"}  # Sonnet 5.5 rejects "disabled"
 TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
-DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY; the Student picks it later
+DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY when the dispatch names none
 assert DIFFICULTY in controller.DIFFICULTY, f"PATIENT_DIFFICULTY must be one of {sorted(controller.DIFFICULTY)}"
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
 CUT_IN = 1.0  # a reply talked over within its first second: the patient cut in, so the student is not held to it
@@ -137,9 +137,9 @@ class Patient(Agent):
     sounds: fillers.Fillers | None = None  # a breath or "well..." when a turn is confirmed (fillers.py), set by entrypoint
     replies = 0
 
-    def __init__(self, case: dict, post) -> None:
+    def __init__(self, case: dict, post, difficulty: str = DIFFICULTY) -> None:
         self.case, self.post = case, post
-        self.state = controller.State(difficulty=DIFFICULTY)
+        self.state = controller.State(difficulty=difficulty)
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
         self.cut: str | None = None  # what they heard of it, when they cut it off
@@ -403,6 +403,15 @@ async def _clips(tts: elevenlabs.TTS) -> dict[str, list[rtc.AudioFrame]]:
     return out
 
 
+def difficulty_of(meta: dict) -> str:
+    """The difficulty the Student picked (the API sends it with the dispatch); else PATIENT_DIFFICULTY."""
+    picked = meta.get("difficulty") or DIFFICULTY
+    if picked not in controller.DIFFICULTY:
+        log.warning("unknown difficulty %r, playing %s", picked, DIFFICULTY)
+        return DIFFICULTY
+    return picked
+
+
 @server.rtc_session(agent_name=os.environ.get("AGENT_NAME", "trainr-patient"))
 async def entrypoint(ctx: JobContext) -> None:
     meta = json.loads(ctx.job.metadata or "{}")
@@ -423,7 +432,8 @@ async def entrypoint(ctx: JobContext) -> None:
         pending.add(t)
         t.add_done_callback(pending.discard)
 
-    patient = Patient(case, post)
+    patient = Patient(case, post, difficulty_of(meta))
+    log.info("session %s: case %s at %s", sid, meta["case_id"], patient.state.difficulty)
     patient.sounds = sounds = fillers.load(meta["case_id"])  # None unless PATIENT_FILLERS=1 and the case has clips
     bedrock = _OneClient(REGION)
     pg = pregen.of(patient, lambda: _llm(bedrock))  # None unless PATIENT_PREGEN=1

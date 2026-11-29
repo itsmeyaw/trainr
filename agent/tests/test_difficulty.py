@@ -99,6 +99,17 @@ def test_below_hard_he_never_denies():
     assert "F09" in say(state, SUICIDE).revealed
 
 
+def test_the_patient_plays_the_difficulty_the_dispatch_names(monkeypatch):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test")  # main.Patient builds the Jev client
+    from trainr_agent import main
+
+    assert main.difficulty_of({"difficulty": "hard"}) == "hard"
+    assert main.difficulty_of({}) == main.DIFFICULTY  # an older API sends none
+    assert main.difficulty_of({"difficulty": "brutal"}) == main.DIFFICULTY
+    p = main.Patient(CASE, lambda *a, **k: None, "hard")
+    assert p.state.difficulty == "hard" and p.state.openness == 0
+
+
 def test_on_easy_he_offers_a_lead_every_other_turn_and_it_counts_as_told():
     easy = controller.State(difficulty="easy")
     say(easy, ({"identity_check": 1.0}, "Your name and date of birth?"))  # never before a name
