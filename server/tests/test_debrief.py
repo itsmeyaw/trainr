@@ -13,11 +13,12 @@ def D(*keys: str) -> dict[str, float]:
 
 class Agent:
     """Posts turns the way agent/trainr_agent/main.py does: the student row after the controller step, each patient row
-    with the guidance of the last committed step, and a cut-off reply carried into the next student turn."""
+    with the guidance of the last committed step (its cue only when the line was said; else the cue is owed), and a
+    cut-off reply carried into the next student turn."""
 
-    def __init__(self, case_id: str):
-        self.case = cases.load(case_id)
-        self.state, self.guidance, self.cut, self.rows, self.t = C.State(), None, False, [], 100.0
+    def __init__(self, case_id: str, difficulty: str = "normal"):
+        self.case, self.difficulty = cases.load(case_id), difficulty
+        self.state, self.guidance, self.cut, self.rows, self.t = C.State(difficulty=difficulty), None, False, [], 100.0
 
     def _add(self, speaker: str, text: str, **kw) -> None:
         self.rows.append(Turn(id=len(self.rows) + 1, speaker=speaker, text=text, t_start=self.t, t_end=self.t + 2, **kw))
@@ -30,14 +31,20 @@ class Agent:
         self._add("student", text, labels=labels, interrupted=False)
         return self
 
-    def patient(self, text: str = "Mm.", cut: bool = False):
+    def patient(self, text: str | None = None, cut: bool = False):
+        """A reply; with no text, the cue's line when the turn carries one."""
         g = self.guidance
-        self._add("patient", text, interrupted=cut, revealed=list(g.revealed), cues=[g.cue] if g.cue else [])
+        if text is None:
+            text = next((c["patient_line"] for c in self.case.get("cues", []) if c["id"] == g.cue), "Mm.")
+        said = bool(g.cue) and C.line_spoken(self.case, g.cue, text)
+        if g.cue and not said:
+            C.cut_off(self.state, g.cue)
+        self._add("patient", text, interrupted=cut, revealed=list(g.revealed), cues=[g.cue] if said else [])
         self.cut |= cut
         return self
 
     def build(self, **kw) -> dict:
-        return debrief.build(self.case, self.rows, kw.pop("state", self.state.to_dict()), **kw)
+        return debrief.build(self.case, self.rows, kw.pop("state", self.state.to_dict()), difficulty=self.difficulty, **kw)
 
 
 def card(out: dict, fact: str) -> dict:
@@ -136,9 +143,10 @@ def test_a_chained_fact_needs_its_question_again_after_the_fact_above_opened():
 
 
 def test_a_cue_that_speaks_a_locked_fact_is_not_counted_as_kept_back():
-    a = Agent("depression_plan_means")
-    for _ in range(4):
+    a = Agent("depression_plan_means").student("That sounds hard.", D("acknowledges_feelings")).patient()
+    for _ in range(2):
         a.student("How is your mood?", D("mood")).patient()
+    a.student("That must be tiring.", D("acknowledges_feelings")).patient()  # he confides a worry only once he trusts
     a.student("What keeps you going?", D("protective_factors")).patient("My daughter. You won't tell anyone, will you?")
     out = a.build()
     secret = card(out, "fact_confidentiality")
@@ -177,32 +185,89 @@ ACK = "Turn {} was registered as acknowledging what the Patient had said about h
 def test_openness_names_what_raised_and_lowered_it():
     a = Agent("depression_risk").student("That sounds really hard.", D("acknowledges_feelings")).patient()
     assert moments(a) == [(1, ACK.format(1) + " Openness rose from brief to fuller.")]
+    # two questions from a student who asks openly are not held against them
     a.student("How are you sleeping? And eating?", D("sleep", "appetite_weight", "open_question")).patient("Badly.", cut=True)
     a.student("Sorry, go on.", D())
     out = a.build()["openness"]
     assert [(m["turn"], m["text"]) for m in out["moments"]][1:] == [
-        (2, "Turn 2 was registered as an open question, but its transcript has 2 question marks, so it counted as several "
-            "questions at once. Openness fell from fuller to brief."),
-        (3, "The Patient's reply before turn 3 was cut off before it ended. Openness fell from brief to guarded.")]
-    assert out["levels"] == ["fuller", "brief", "guarded"]
+        (2, "Turn 2 was registered as an open question. Openness rose from fuller to open."),
+        (3, "The Patient's reply before turn 3 was cut off before it ended. Openness fell from open to fuller.")]
+    assert out["levels"] == ["fuller", "open", "fuller"]
     assert [l["name"] for l in out["scale"]] == ["guarded", "brief", "fuller", "open"]
+    assert "On Normal it starts at brief" in out["caption"]
 
 
 def test_openness_that_could_not_move_is_explained_and_unchanged_rises_are_left_out():
-    a = Agent("depression_risk").student("That sounds hard. Is it every day? Or some?", D("acknowledges_feelings"))
+    a = Agent("depression_risk").student("That sounds hard. Is it every day? Or some? Or never?", D("acknowledges_feelings"))
     a.patient().student("Why? When?", D()).patient()
     assert moments(a) == [
-        (1, ACK.format(1) + " The transcript of turn 1 has 2 question marks, which this Patient treats as several questions "
-            "at once. These cancelled out, so Openness stayed at brief."),
-        (2, "The transcript of turn 2 has 2 question marks, which this Patient treats as several questions at once. "
-            "Openness fell from brief to guarded.")]
-    a.student("What? Where?", D()).patient()
-    assert moments(a)[-1] == (3, "The transcript of turn 3 has 2 question marks, which this Patient treats as several "
-                                 "questions at once. Openness was already at guarded, its lowest setting, and stayed there.")
+        (1, ACK.format(1) + " Turn 1 asked 3 questions at once. These cancelled out, so Openness stayed at brief."),
+        (2, "Turn 2 asked 2 questions at once. Openness fell from brief to guarded.")]
+    a.student("What? Where?", D()).patient()  # "What?" alone is asking back, so this is one question
+    a.student("Who? How?", D()).patient()
+    assert moments(a)[-1] == (4, "Turn 4 asked 2 questions at once. Openness was already at guarded, its lowest setting, "
+                                 "and stayed there.")
     b = Agent("depression_risk")
     for _ in range(4):
         b.student("Tell me more about that.", D("open_question")).patient()
     assert [t for t, _ in moments(b)] == [1, 2]  # brief → fuller → open; at open, more open questions change nothing
+    c = Agent("depression_risk").student("Is it bad? Tell me.", D("open_question")).patient()
+    c.student("Why? When?", D()).patient()
+    assert moments(c) == [(2, "Turn 2 asked 2 questions at once. Openness fell from brief to guarded.")]  # turn 1: yes or no
+
+
+def test_three_plain_turns_in_a_row_move_openness_back():
+    a = Agent("depression_risk").student("That sounds hard.", D("acknowledges_feelings")).patient()
+    for _ in range(3):
+        a.student("How is your sleep.", D("sleep")).patient()
+    assert moments(a)[1:] == [(4, "Turn 4 was the third turn in a row registered as neither an open question nor an "
+                                  "acknowledgement. Openness moved back from fuller to brief, towards where it started.")]
+
+
+def test_a_line_that_was_passed_by_lowers_openness_and_an_unsaid_line_is_owed():
+    a = Agent("depression_risk").student("What brings you in today?", D("reason_for_visit", "open_question")).patient()
+    a.student("Go on.", D()).patient()
+    a.student("How has your mood been?", D("mood")).patient()  # fuller, past turn 2: the worry slips out
+    assert a.rows[-1].cues == ["C3"]
+    a.student("And how is your appetite?", D("appetite_weight")).patient()
+    out = a.build()
+    assert out["check"] == "match"
+    assert moments(a)[-1] == (4, "The Patient's reply before turn 4 carried a line this Patient is written to find hard "
+                                 "to say, and turn 4 was not registered as taking it up. Openness fell from fuller to brief.")
+
+    b = Agent("depression_risk").student("What brings you in today?", D("reason_for_visit", "open_question")).patient()
+    b.student("Go on.", D()).patient()
+    b.student("How has your mood been?", D("mood")).patient("Low, I suppose.")  # the model left the line out
+    assert b.rows[-1].cues == [] and b.state.owed == ["C3"] and b.build()["check"] == "match"
+    b.student("And how is your appetite?", D("appetite_weight")).patient()  # nothing was said, so nothing was passed by
+    assert [t for t, _ in moments(b)] == [1, 4] and "third turn in a row" in moments(b)[-1][1]
+    b.student("Tell me more about that.", D("open_question")).patient()  # the owed line comes back on an open question
+    assert b.rows[-1].cues == ["C3"] and b.state.owed == [] and b.build()["check"] == "match"
+
+
+def test_on_hard_a_direct_question_is_denied_first_and_the_card_says_so():
+    a = Agent("depression_risk", "hard")
+    a.student("Any thoughts of ending your life?", D("suicidal_thoughts")).patient("No, nothing like that.")
+    out = a.build()
+    f09 = card(out, "F09")
+    assert out["check"] == "match" and f09["status"] == "locked" and "F09" in out["withheld"]
+    assert f09["why"] == ("Stayed locked. A question about thoughts of suicide or self-harm was registered at turn 1, but "
+                          "on Hard this Patient says no to it while Openness is at guarded; no later turn was registered "
+                          "as that question.")
+    a.student("Are you sure? Thoughts of suicide?", D("suicidal_thoughts")).patient("I said no.")
+    for _ in range(2):  # on Hard a step of Openness takes two warm turns
+        a.student("That sounds really hard.", D("acknowledges_feelings")).patient()
+    a.student("Have you thought about suicide?", D("suicidal_thoughts")).patient()
+    out = a.build()
+    f09 = card(out, "F09")
+    assert out["check"] == "match" and f09["status"] == "opened" and f09["why"].startswith("Opened at turn 5.")
+    assert [(t["turn"], t["kind"]) for t in f09["touches"]] == [(1, "denied"), (2, "denied"), (5, "opened")]
+    assert f09["touches"][0]["text"] == ("Turn 1 was registered as a question about thoughts of suicide or self-harm. On "
+                                         "Hard this Patient says no the first time, while Openness is at guarded, so it "
+                                         "stayed locked.")
+    assert f09["touches"][1]["text"].endswith("so the Patient said no once more.")
+    assert moments(a)[-1] == (4, ACK.format(4) + " Openness rose from guarded to brief.")
+    assert "On Hard it starts at guarded" in out["openness"]["caption"]
 
 
 def test_any_recorded_interview_replays_to_the_patients_own_state():
@@ -210,14 +275,17 @@ def test_any_recorded_interview_replays_to_the_patients_own_state():
 
     rng = random.Random(7)
     keys, texts = [*C.TOPICS, *C.MANNER], ["Go on.", "How is it?", "Why? When?", "And sleep? Food? Work?", "Suicide?"]
+    texts += ["Sorry. Go on.", "Is it bad?", "Have you thought about suicide?"]
     for case_id in ("depression_risk", "depression_plan_means", "depression_risk_irritable"):
-        for _ in range(40):
-            a = Agent(case_id)
+        for i in range(90):
+            a = Agent(case_id, ("easy", "normal", "hard")[i % 3])
             for _ in range(rng.randint(1, 14)):
                 labels = None if rng.random() < 0.3 else {k: rng.choice([0.1, 0.6, 0.95]) for k in rng.sample(keys, 5)}
+                if labels and rng.random() < 0.5:  # the manner labels, which the keyword rules never give
+                    labels |= {k: rng.choice([0.1, 0.95]) for k in ("acknowledges_feelings", "open_question", "asks_patient")}
                 a.student(rng.choice(texts), labels)
-                if rng.random() < 0.8:
-                    a.patient(cut=rng.random() < 0.25)
+                if rng.random() < 0.8:  # sometimes the model leaves the cue's line out, and it is owed
+                    a.patient("Mm." if rng.random() < 0.3 else None, cut=rng.random() < 0.25)
             out = a.build()
             assert out["check"] == "match"
             assert out["openness"]["levels"][-1] == LEVEL_NAMES[a.state.openness]

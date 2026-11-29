@@ -25,6 +25,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   api,
+  DIFFICULTIES,
   recordingUrl,
   reportUrl,
   type CheckStatus,
@@ -821,7 +822,9 @@ export function Report({ session }: { session: SessionDetail }) {
                 Patient
               </TabsTrigger>
             </TabsList>
-            <p className="ml-auto text-muted-foreground tabular-nums">{formatDateTime(session.created_at)}</p>
+            <p className="ml-auto text-muted-foreground tabular-nums">
+              {DIFFICULTIES.find((d) => d.value === session.difficulty)?.text} · {formatDateTime(session.created_at)}
+            </p>
           </div>
           <TabsContent value="interview" className="animate-in duration-200 fade-in-0 motion-reduce:animate-none">
             {iv ? <InterviewTab session={session} r={iv} /> : <NotGraded what="The Interview" r={interview as Failed} />}

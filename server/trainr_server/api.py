@@ -64,7 +64,7 @@ def _shown(s: Session) -> dict:
 
 def _summary(s: Session) -> dict:
     res = _shown(s)
-    return {"id": s.id, "case_id": s.case_id, "status": s.status, "created_at": s.created_at,
+    return {"id": s.id, "case_id": s.case_id, "difficulty": s.difficulty, "status": s.status, "created_at": s.created_at,
             "interview_grade": (res.get("interview") or {}).get("grade"), "record_grade": (res.get("record") or {}).get("grade")}
 
 
@@ -117,6 +117,7 @@ def note_template():
 
 class NewSession(BaseModel):
     case_id: str
+    difficulty: Literal["easy", "normal", "hard"] = "normal"  # the agent's controller.DIFFICULTY
 
 
 @app.post("/api/sessions")
@@ -125,7 +126,7 @@ def create_session(body: NewSession, db=Depends(get_db)):
         cases.load(body.case_id)
     except KeyError:
         raise HTTPException(404, "no such case")
-    s = Session(id=secrets.token_hex(12), case_id=body.case_id)
+    s = Session(id=secrets.token_hex(12), case_id=body.case_id, difficulty=body.difficulty)
     db.add(s)
     db.commit()
     return _detail(s)
@@ -160,7 +161,7 @@ async def connect(sid: str, db=Depends(get_db)):
     s = _get(db, sid)
     _need(s, "created")
     room = f"trainr-{sid}"
-    meta = {"session_id": sid, "case_id": s.case_id}
+    meta = {"session_id": sid, "case_id": s.case_id, "difficulty": s.difficulty}
     if (d := drills.drill_of(s)) is not None:
         try:
             drills.check_start(db, d)
@@ -316,7 +317,8 @@ def get_debrief(sid: str, db=Depends(get_db)):
     s = _get(db, sid)
     _need(s, "submitted", "grading", "done", "failed")
     turns = list(db.scalars(select(Turn).where(Turn.session_id == sid).order_by(Turn.id)))
-    return debrief.build(cases.load(s.case_id), turns, s.state or {}, debrief.clock_offset(sid, s.begin_received))
+    return debrief.build(cases.load(s.case_id), turns, s.state or {}, debrief.clock_offset(sid, s.begin_received),
+                         s.difficulty)
 
 
 @app.get("/api/sessions/{sid}/files/{path:path}")

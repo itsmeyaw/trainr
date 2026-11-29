@@ -127,9 +127,9 @@ def report_checks(sid: str, cue: str) -> dict[str, str]:
 def _offer(db, s: Session) -> tuple[dict, list[dict], replay.Walk, list[dict], str | None]:
     case = cases.load(s.case_id)
     turns = turns_of(db, s.id)
-    w = replay.walk(case, turns)
+    w = replay.walk(case, turns, difficulty=s.difficulty)
     why = ("off" if not config.DRILLS else "drill" if db.get(Drill, s.id) is not None
-           else "note" if s.status not in AFTER_NOTE else "replay" if replay.problems(w, s.state or None) else None)
+           else "note" if s.status not in AFTER_NOTE else "replay" if replay.problems(case, w, s.state or None) else None)
     return case, turns, w, moments(case, w), why
 
 
@@ -201,7 +201,7 @@ def create(db, s: Session, turn_id: int) -> Session:
         return waiting
     if _started(sessions) >= config.DRILL_LIMIT:
         raise Refused(409, f"all {config.DRILL_LIMIT} Drills of this Interview are used")
-    x = Session(id=secrets.token_hex(12), case_id=s.case_id)
+    x = Session(id=secrets.token_hex(12), case_id=s.case_id, difficulty=s.difficulty)
     db.add(x)
     db.flush()
     db.add(Drill(id=x.id, parent_id=s.id, turn_id=turn_id, cue=m["cue"]["id"],
@@ -254,14 +254,14 @@ def finish(did: str, wait: float = 5.0, llm: Callable | None = None, checks: boo
 
 
 def patient_side(db, case: dict, d: Drill, s: Session, turns: list[dict], w: replay.Walk) -> dict:
-    probs = replay.problems(w, s.state or None)
+    probs = replay.problems(case, w, s.state or None)
     if not w.lead:
         probs.append("the patient did not say the line again")
     elif not verify.quote_matches(d.resume["opening"], w.lead[0]["text"] or "", 0.9):
         probs.append("the patient's first line was not the Moment's line")
     parent = db.get(Session, d.parent_id)
     pcase, pturns = case, turns_of(db, parent.id)
-    pw = replay.walk(pcase, pturns)
+    pw = replay.walk(pcase, pturns, difficulty=parent.difficulty)
     m = next((m for m in moments(pcase, pw) if m["turn"]["id"] == d.turn_id), None)
     seconds = d.resume.get("max_seconds", config.DRILL_SECONDS)
     ok = not probs

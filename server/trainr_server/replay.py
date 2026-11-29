@@ -19,7 +19,21 @@ except ImportError:  # the agent's package sits next to the server's (server/Doc
     sys.path.insert(0, str(config.REPO / "agent"))
     from trainr_agent import controller
 
-ALL_LABELS = len(controller.TOPICS) + len(controller.MANNER)  # the Decisions API answers every question
+ALL_LABELS = len(controller.TOPICS) + len(controller.MANNER)  # the labels service answers every question
+CUT_IN = 1.0  # as agent/trainr_agent/main.py: a reply talked over within its first second was the patient cutting in
+
+
+def cut_short(t: dict) -> bool:
+    """The student cut this reply off, by the agent's rule: talked over at least CUT_IN after its words began (a reply
+    that opened with a breath or a sigh stores how long that took)."""
+    if not t["interrupted"] or t["t_start"] is None or t["t_end"] is None:
+        return False
+    return t["t_end"] - t["t_start"] - ((t.get("metrics") or {}).get("content_s") or 0) >= CUT_IN
+
+
+def said(case: dict, cue: str | None, t: dict) -> bool:
+    """Whether this reply got the cue's line out, as the agent checks it before it stores the cue on the turn."""
+    return bool(cue) and controller.line_spoken(case, cue, t["text"] or "")
 
 
 def as_dict(t) -> dict:
@@ -27,7 +41,7 @@ def as_dict(t) -> dict:
     if isinstance(t, dict):
         return t
     return {k: getattr(t, k) for k in ("id", "speaker", "text", "played_text", "t_start", "t_end", "interrupted",
-                                       "cues", "labels", "revealed")}
+                                       "cues", "labels", "revealed", "metrics")}
 
 
 @dataclass
@@ -49,33 +63,39 @@ class Walk:
     lead: list[dict]  # patient turns before the first student turn (a Drill's opening line)
     steps: list[Step]
     lead_guidance: tuple[str | None, list[str]] | None = None  # the cue and facts the opening line carries
+    end: dict | None = None  # the state after the last reply: a cue whose line did not come is owed from then on
 
     @property
     def state(self) -> dict:
-        return self.steps[-1].after if self.steps else self.start
+        return self.end if self.end is not None else self.start
 
 
-def walk(case: dict, turns, start: dict | None = None, lead_guidance: tuple[str | None, list[str]] | None = None) -> Walk:
+def walk(case: dict, turns, start: dict | None = None, lead_guidance: tuple[str | None, list[str]] | None = None,
+         difficulty: str = "normal") -> Walk:
     """Run the controller over the stored turns. `start` is a stored state to begin from (a Drill); `lead_guidance` is
-    the cue and facts its opening line carries."""
+    the cue and facts its opening line carries; `difficulty` is the Session's when it starts fresh."""
     turns = [as_dict(t) for t in turns]
-    st = controller.State.from_dict(start) if start else controller.State()
+    st = controller.State.from_dict(start) if start else controller.State(difficulty=difficulty)
     w = Walk(start=st.to_dict(), lead=[], steps=[], lead_guidance=lead_guidance)
     pending = False
     for t in turns:
         if t["speaker"] == "patient":
-            pending = pending or bool(t["interrupted"])
+            pending = pending or cut_short(t)
             (w.steps[-1].patient if w.steps else w.lead).append(t)
+            cue = w.steps[-1].cue if w.steps else lead_guidance[0] if lead_guidance else None
+            if cue and not said(case, cue, t):  # as the agent's _item: the line did not come, so the cue is owed
+                controller.cut_off(st, cue)
             continue
         before = st.to_dict()
         labels = t["labels"] or {}
         g = controller.step(case, st, labels, t["text"] or "", pending)
         w.steps.append(Step(t, before, copy.deepcopy(st.to_dict()), g.cue, g.revealed, pending, len(labels) < ALL_LABELS))
         pending = False
+    w.end = st.to_dict()
     return w
 
 
-def problems(w: Walk, stored_state: dict | None) -> list[str]:
+def problems(case: dict, w: Walk, stored_state: dict | None) -> list[str]:
     """Why this walk may not be what the agent had: a different final state, or a patient turn whose cue or facts differ
     from the guidance the replay gives. Empty when the replay is exact."""
     out = []
@@ -83,11 +103,11 @@ def problems(w: Walk, stored_state: dict | None) -> list[str]:
         out.append("the replayed state differs from the agent's last state")
     guidance = w.lead_guidance
     for p in w.lead:
-        if guidance and (p["cues"] or []) != ([guidance[0]] if guidance[0] else []):
+        if guidance and (p["cues"] or []) != ([guidance[0]] if said(case, guidance[0], p) else []):
             out.append(f"turn {p['id']}: cue differs from the opening's")
     for s in w.steps:
         for p in s.patient:
-            if (p["cues"] or []) != ([s.cue] if s.cue else []) or sorted(p["revealed"] or []) != sorted(s.revealed):
+            if (p["cues"] or []) != ([s.cue] if said(case, s.cue, p) else []) or sorted(p["revealed"] or []) != sorted(s.revealed):
                 out.append(f"turn {p['id']}: cue or facts differ from the replay")
     return out
 

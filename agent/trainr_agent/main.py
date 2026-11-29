@@ -42,6 +42,7 @@ from livekit.plugins import aws, elevenlabs, noise_cancellation, silero, simli
 from typesafe_sdk import AsyncTypeSafeClient
 
 from trainr_agent import controller, fillers, pregen, voice
+from trainr_agent.tics import Tics
 from trainr_agent.timing import Preflight, first_sound, words
 
 log = logging.getLogger("trainr.agent")
@@ -52,7 +53,7 @@ REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
 REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
 THINKING = {"type": "disabled"} if "haiku" in REPLY_MODEL else {"type": "between_tools"}  # Sonnet 5.5 rejects "disabled"
 TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
-DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY; the Student picks it later
+DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY when the dispatch names none
 assert DIFFICULTY in controller.DIFFICULTY, f"PATIENT_DIFFICULTY must be one of {sorted(controller.DIFFICULTY)}"
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
 CUT_IN = 1.0  # a reply talked over within its first second: the patient cut in, so the student is not held to it
@@ -139,9 +140,10 @@ class Patient(Agent):
     replies = 0
     drill: asyncio.Task | None = None  # a Drill's opening line and time limit (entrypoint)
 
-    def __init__(self, case: dict, post, resume: dict | None = None) -> None:
+    def __init__(self, case: dict, post, difficulty: str = DIFFICULTY, resume: dict | None = None) -> None:
         self.case, self.post = case, post
-        self.state = controller.State.from_dict(resume["state"]) if resume else controller.State(difficulty=DIFFICULTY)
+        # a Drill starts from its Moment's state, which carries the Interview's difficulty
+        self.state = controller.State.from_dict(resume["state"]) if resume else controller.State(difficulty=difficulty)
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
         self.cut: str | None = None  # what they heard of it, when they cut it off
@@ -325,8 +327,15 @@ class Patient(Agent):
         ctx = chat_ctx.copy()
         update_instructions(ctx, instructions=controller.instructions(self.case, st), add_if_missing=True)
         ctx.add_message(role="system", content=guidance.text)  # sent as the last turn, ending with the hard facts
+        tics = Tics()  # the model's "honestly" comes out before the voice and the transcript
         async for chunk in Agent.default.llm_node(self, ctx, tools, model_settings):
-            yield chunk
+            content = chunk if isinstance(chunk, str) else (chunk.delta.content if chunk.delta else None)
+            if content is None:
+                yield chunk
+            elif text := tics.feed(content):
+                yield text
+        if text := tics.end():
+            yield text
 
     def _take_reply_tag(self) -> str | None:
         tag, self.reply_tag = self.reply_tag, None  # taken once, so no later reply reuses it
@@ -412,6 +421,15 @@ async def _clips(tts: elevenlabs.TTS) -> dict[str, list[rtc.AudioFrame]]:
     return out
 
 
+def difficulty_of(meta: dict) -> str:
+    """The difficulty the Student picked (the API sends it with the dispatch); else PATIENT_DIFFICULTY."""
+    picked = meta.get("difficulty") or DIFFICULTY
+    if picked not in controller.DIFFICULTY:
+        log.warning("unknown difficulty %r, playing %s", picked, DIFFICULTY)
+        return DIFFICULTY
+    return picked
+
+
 @server.rtc_session(agent_name=os.environ.get("AGENT_NAME", "trainr-patient"))
 async def entrypoint(ctx: JobContext) -> None:
     meta = json.loads(ctx.job.metadata or "{}")
@@ -433,7 +451,8 @@ async def entrypoint(ctx: JobContext) -> None:
         t.add_done_callback(pending.discard)
 
     resume = meta.get("resume")
-    patient = Patient(case, post, resume)
+    patient = Patient(case, post, difficulty_of(meta), resume)
+    log.info("session %s: case %s at %s", sid, meta["case_id"], patient.state.difficulty)
     patient.sounds = sounds = fillers.load(meta["case_id"])  # None unless PATIENT_FILLERS=1 and the case has clips
     bedrock = _OneClient(REGION)
     pg = pregen.of(patient, lambda: _llm(bedrock))  # None unless PATIENT_PREGEN=1
@@ -509,6 +528,11 @@ async def entrypoint(ctx: JobContext) -> None:
         guidance = patient.committed[1] if patient.committed else None
         if item.interrupted and said and stop and stop - said >= CUT_IN:
             patient.interrupted = True
+        # The cue's line did not come: talked over first, or the model left it out. It is owed, and the record does not
+        # count it as said (live runs 2026-11-29: 5 of 31 cues were left out of replies nobody interrupted).
+        unsaid = bool(guidance and guidance.cue and not controller.line_spoken(patient.case, guidance.cue, text))
+        if unsaid:
+            controller.cut_off(patient.state, guidance.cue)
         if item.interrupted and text:
             patient.cut = text  # the next reply must not lean on the words they did not hear
         if start and last_user_stop[0]:
@@ -524,7 +548,7 @@ async def entrypoint(ctx: JobContext) -> None:
         # a reply cut off during its onset clip said nothing: kept for the record, but not as an Utterance
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": start if said else None,
                        "t_end": stop, "interrupted": bool(item.interrupted),
-                       "cues": [guidance.cue] if guidance and guidance.cue else [],
+                       "cues": [guidance.cue] if guidance and guidance.cue and not unsaid else [],
                        "revealed": guidance.revealed if guidance else [], "metrics": m})
         if pg:  # candidates for the next turn, made on this state and history
             pg.outcome = None

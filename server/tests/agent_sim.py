@@ -14,9 +14,9 @@ def labels(*hits: str) -> dict[str, float]:
 
 
 class Agent:
-    def __init__(self, case: dict, start: dict | None = None, t: float = 1000.0):
+    def __init__(self, case: dict, start: dict | None = None, t: float = 1000.0, difficulty: str = "normal"):
         self.case, self.t, self.turns = case, t, []
-        self.state = controller.State.from_dict(start) if start else controller.State()
+        self.state = controller.State.from_dict(start) if start else controller.State(difficulty=difficulty)
         self.interrupted = False
         self.committed: tuple[str | None, list[str]] | None = None
 
@@ -27,10 +27,14 @@ class Agent:
         return t
 
     def say(self, text: str, cue: str | None, revealed: list[str], interrupted: bool = False) -> dict:
-        """A patient reply, posted with the guidance last committed (as `_item` does)."""
+        """A patient reply, posted with the guidance last committed (as `_item` does): the cue only when its line was
+        said; a line that did not come is owed."""
         self.t += 1
+        said = bool(cue) and controller.line_spoken(self.case, cue, text)
+        if cue and not said:
+            controller.cut_off(self.state, cue)
         p = self._add(speaker="patient", text=text, t_start=self.t, t_end=self.t + 3, interrupted=interrupted,
-                      cues=[cue] if cue else [], revealed=list(revealed))
+                      cues=[cue] if said else [], revealed=list(revealed))
         self.t += 3
         self.interrupted = self.interrupted or interrupted
         return p

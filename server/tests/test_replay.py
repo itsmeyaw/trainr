@@ -12,7 +12,7 @@ def test_replay_gives_back_the_agents_state_and_guidance():
     a = Agent(CASE)
     weak_interview(a)
     w = replay.walk(CASE, a.turns)
-    assert w.state == a.state.to_dict() and replay.problems(w, a.state.to_dict()) == []
+    assert w.state == a.state.to_dict() and replay.problems(CASE, w, a.state.to_dict()) == []
     assert [s.cue for s in w.steps if s.cue] == a.state.cues
     assert not any(s.fallback for s in w.steps)
 
@@ -22,7 +22,7 @@ def test_replay_reports_a_state_it_cannot_reproduce():
     weak_interview(a)
     a.turns[2]["labels"] = labels("suicidal_thoughts")  # as if the case file or a label changed since
     w = replay.walk(CASE, a.turns)
-    assert replay.problems(w, a.state.to_dict())
+    assert replay.problems(CASE, w, a.state.to_dict())
 
 
 def test_interruptions_and_missing_student_times_replay_as_the_agent_saw_them():
