@@ -4,7 +4,7 @@ same recording, client log, turns and note. Lets the worker's grading be tried w
 The source is read only: the raw capture under --from-data and the rows in the source database container (psql in a
 read-only transaction). The copy goes to --to-data and the database in DATABASE_URL, never the source's.
 
-    DATABASE_URL=postgresql+psycopg://trainr:trainr@localhost:5433/trainr DATA_DIR=data/app \\
+    DATABASE_URL=postgresql+psycopg://trainr:trainr@localhost:<test db port>/trainr DATA_DIR=<test data dir> \\
         server/.venv/bin/python scripts/replay_session.py d7b783b65e5cd63eabdf5a1a [--loop 3] [--submit]
 
 --loop N repeats the recording N times (one slice), for timing a longer Interview; the turns cover the first copy only.
@@ -46,7 +46,7 @@ def main() -> None:
     p = argparse.ArgumentParser()
     p.add_argument("sid")
     p.add_argument("--from-container", default="trainr-db-1")
-    p.add_argument("--from-data", type=Path, default=Path("/Users/macmini/Projects/trainr-app/data/app"))
+    p.add_argument("--from-data", type=Path, default=Path("data/app"))  # compose.yaml mounts ./data/app
     p.add_argument("--loop", type=int, default=1)
     p.add_argument("--submit", action="store_true", help="also submit the Record, as the old worker needs")
     a = p.parse_args()
