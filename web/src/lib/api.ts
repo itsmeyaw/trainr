@@ -33,6 +33,7 @@ export type Case = {
   door_note: DoorNote;
   portrait: string | null; // image path relative to the API base, e.g. /api/cases/<id>/portrait
   avatar: CaseAvatar | null; // the photo figure, shown instead of the portrait when there is no avatar video
+  generated?: boolean; // made by the case generator from a description
 };
 // frames: a folder of web/public (manifest.json, base photos, atlases); signals: keys of SIGNALS in lib/avatar/avatar.js;
 // habits: behaviour id -> times a minute it comes by itself.
@@ -277,7 +278,7 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
+export async function call<T>(path: string, method = "GET", body?: unknown): Promise<T> {
   const res = await fetch(API + path, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },

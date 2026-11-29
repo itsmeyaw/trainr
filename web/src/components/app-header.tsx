@@ -8,11 +8,42 @@ import type { Case } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 /** The bar on every page but the call: the wordmark, then whatever the page puts beside it. */
-export function AppHeader({ children }: { children?: React.ReactNode }) {
+export function AppHeader({ tab, children }: { tab?: Tab; children?: React.ReactNode }) {
   return (
     <header className="sticky top-0 z-30 border-b bg-card">
-      <div className="flex h-12 items-center gap-4 px-6">{children ?? <Wordmark />}</div>
+      <div className="flex h-12 items-center gap-4 px-6">
+        {children ?? (
+          <>
+            <Wordmark />
+            <Tabs here={tab} />
+          </>
+        )}
+      </div>
     </header>
+  );
+}
+
+const TABS = [
+  { id: "practise", href: "/", label: "Practise" },
+  { id: "generate", href: "/cases/new", label: "Generate a patient" },
+] as const;
+type Tab = (typeof TABS)[number]["id"];
+
+/** The app's two places: practising on Cases, and generating new ones. */
+function Tabs({ here }: { here?: Tab }) {
+  return (
+    <nav aria-label="Main" className="flex h-full items-stretch gap-1">
+      {TABS.map((t) => (
+        <Link
+          key={t.href}
+          href={t.href}
+          aria-current={t.id === here ? "page" : undefined}
+          className="flex items-center border-b-2 border-transparent px-2 text-sm font-medium text-muted-foreground outline-none hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 aria-[current=page]:border-primary aria-[current=page]:text-foreground"
+        >
+          {t.label}
+        </Link>
+      ))}
+    </nav>
   );
 }
 
