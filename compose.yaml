@@ -36,6 +36,9 @@ services:
   worker:
     <<: *server
     command: ["python", "-m", "trainr_server.worker"]
+    environment:
+      <<: *server-env
+      EARLY_INTERVIEW: "1"  # grade the Interview while the Record is written; needs an api that withholds it
 
   agent:
     build: {context: ., dockerfile: agent/Dockerfile}

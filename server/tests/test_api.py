@@ -3,7 +3,8 @@ from pathlib import Path
 
 from fastapi.testclient import TestClient
 
-from trainr_server import api
+from trainr_server import api, db as store
+from trainr_server.db import Session, now
 
 
 def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
@@ -46,8 +47,66 @@ def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
 
         (data / "sessions" / sid / "out").mkdir(parents=True)
         (data / "sessions" / sid / "out" / "report.html").write_text("<html></html>")
+        assert c.get(f"/api/sessions/{sid}/files/out/report.html").status_code == 404  # not graded yet
+        store.patch(sid, lambda s: setattr(s, "result", {"interview": {"grade": "C"}}))
         assert c.get(f"/api/sessions/{sid}/files/out/report.html").status_code == 200
         assert c.get(f"/api/sessions/{sid}/files/..%2F..%2Fraw%2F{sid}%2Fclient_log.json").status_code == 404
         assert c.get(f"/api/sessions/..%2Fraw/files/{sid}/client_log.json").status_code == 404
     parts = sorted((data / "raw" / sid / "parts").glob("*.webm"))
     assert [p.read_bytes() for p in parts] == [b"webm-head", b"webm-rest"]
+
+
+def _graded_session(c, status, result, submitted=False) -> str:
+    sid = c.post("/api/sessions", json={"case_id": "depression_risk"}).json()["id"]
+    with store.SessionLocal() as db, db.begin():
+        s = db.get(Session, sid)
+        s.status, s.result, s.interview_ended_at = status, result, now()
+        s.submitted_at = now() if submitted else None
+    out = Path(os.environ["DATA_DIR"]) / "sessions" / sid
+    (out / "out").mkdir(parents=True)
+    for f in ("out/report.html", "student.mp4", "case.yaml"):
+        (out / f).write_text("x")
+    return sid
+
+
+def test_the_interview_result_is_withheld_until_the_record_is_submitted():
+    graded = {"grade": "C", "overall": 3.1}
+    with TestClient(api.app) as c:
+        sid = _graded_session(c, "note", {"interview": graded})
+        s = c.get(f"/api/sessions/{sid}").json()
+        assert s["result"] == {} and s["interview_grade"] is None and s["has_report"] is False
+        assert c.get(f"/api/sessions/{sid}/files/out/report.html").status_code == 404
+
+        s = c.post(f"/api/sessions/{sid}/submit").json()
+        assert s["result"] == {"interview": graded} and s["interview_grade"] == "C" and s["has_report"] is True
+        r = c.get(f"/api/sessions/{sid}/files/out/report.html")
+        assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
+        assert c.get(f"/api/sessions/{sid}/files/student.mp4").status_code == 200
+        assert c.get(f"/api/sessions/{sid}/files/case.yaml").status_code == 404  # the case file holds every fact of the Case
+
+
+def test_a_part_being_graded_is_not_shown_as_a_result():
+    with TestClient(api.app) as c:
+        sid = _graded_session(c, "grading", {"interview": {"state": "running", "attempt": 1}, "record": {"grade": "B"}},
+                              submitted=True)
+        s = c.get(f"/api/sessions/{sid}").json()
+        assert s["result"] == {"record": {"grade": "B"}} and s["record_grade"] == "B"
+
+
+def test_regrade_grades_again_only_the_failed_part_or_both_when_none_failed():
+    ok, bad = {"grade": "B"}, {"error": "boom"}
+    with TestClient(api.app) as c:
+        sid = _graded_session(c, "done", {"interview": ok, "record": bad}, submitted=True)
+        s = c.post(f"/api/sessions/{sid}/regrade").json()
+        assert s["status"] == "submitted" and s["result"] == {"interview": ok} and s["error"] is None
+
+        sid = _graded_session(c, "done", {"interview": ok, "record": ok}, submitted=True)
+        assert c.post(f"/api/sessions/{sid}/regrade").json()["result"] == {}
+        assert c.post(f"/api/sessions/{sid}/regrade").status_code == 409  # already waiting
+
+
+def test_no_report_is_served_while_the_interview_is_graded_again():
+    with TestClient(api.app) as c:
+        sid = _graded_session(c, "grading", {"interview": {"state": "running", "attempt": 2}}, submitted=True)
+        assert c.get(f"/api/sessions/{sid}").json()["has_report"] is False
+        assert c.get(f"/api/sessions/{sid}/files/out/report.html").status_code == 404
