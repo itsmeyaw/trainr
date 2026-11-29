@@ -205,7 +205,7 @@ A **Status** meaning the **Interview** gave no opportunity for the **Check**, or
 _Avoid_: N/A, missing
 
 **Unverified**:
-A **Status** meaning no answer can be trusted: the **Evidence** failed **Verification**, or the **Judge**'s **Runs** flatly disagreed.
+A **Status** meaning no answer can be trusted: the **Evidence** failed **Verification**, or the **Judge**'s **Runs** flatly disagreed. It also marks a topic when the text of the **Turns** cannot settle whether the **Student** asked about it.
 _Avoid_: uncertain, low confidence
 
 **Run**:

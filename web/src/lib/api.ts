@@ -105,7 +105,8 @@ export type RecordResult = {
     checks: { id: string; text: string; status: CheckStatus; votes: string[]; quotes: string[]; note: string }[];
   }[];
   icd10: {
-    rows: { symptom: string; label: string; present: boolean; ticked: boolean; asked: boolean; status: "correct" | "missed" | "wrong" }[];
+    // asked: null when the turns cannot settle it ("Unverified")
+    rows: { symptom: string; label: string; present: boolean; ticked: boolean; asked: boolean | null; status: "correct" | "missed" | "wrong" }[];
     duration_ok: boolean;
     code: string | null;
     implied_code: string | null;
@@ -116,9 +117,16 @@ export type RecordResult = {
     why: string;
   };
   risk: { items: { text: string; met: boolean }[]; overall: string | null; accepted_overall: string[] };
-  facts: { id: string; text: string; status: "documented" | "contradicted" | "absent" | "unverified"; quote: string; asked: boolean }[];
+  facts: {
+    id: string;
+    text: string;
+    status: "documented" | "contradicted" | "absent" | "unverified";
+    quote: string;
+    asked: boolean | null;
+    asked_quote?: string; // the student's words that asked about it, as the patient heard them
+  }[];
   errors: { quote: string; problem: string }[];
-  feedback: { kind: "not_asked" | "not_recorded" | "icd10" | "risk"; text: string }[];
+  feedback: { kind: "not_asked" | "not_recorded" | "not_told" | "icd10" | "risk"; text: string; quote?: string }[];
   next_steps: NextStep[];
 };
 
