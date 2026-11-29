@@ -36,9 +36,9 @@ from aiobotocore.config import AioConfig
 from aiobotocore.session import AioSession
 from livekit import rtc
 from livekit.agents import (Agent, AgentServer, AgentSession, FlushSentinel, JobContext, JobProcess, LanguageCode,
-                            StopResponse, inference, llm, stt)
+                            StopResponse, inference, llm, room_io, stt)
 from livekit.agents.voice.generation import update_instructions
-from livekit.plugins import aws, elevenlabs, silero, simli
+from livekit.plugins import aws, elevenlabs, noise_cancellation, silero, simli
 from typesafe_sdk import AsyncTypeSafeClient
 
 from trainr_agent import controller, fillers, pregen, voice
@@ -452,7 +452,8 @@ async def entrypoint(ctx: JobContext) -> None:
         # final now comes ~0.55 s after speech, so a shorter floor ended turns mid-way at the first full stop
         turn_handling={"turn_detection": inference.TurnDetector(version="v1", local_fallback=False),
                        # interruption needs 3 transcribed words over 1.5 s: with echo cancellation off, room noise and
-                       # breathing cut the patient mid-reply, and adaptive detection falls back to plain VAD on error
+                       # breathing cut the patient mid-reply, and adaptive detection falls back to plain VAD on error;
+                       # BVC on the agent's input (session.start) filters most of that noise first
                        "endpointing": {"min_delay": 0.7, "max_delay": 3.0},
                        "interruption": {"mode": "adaptive", "min_duration": 1.5, "min_words": 3},
                        "preemptive_generation": {"enabled": True, "max_retries": 5, "max_speech_duration": 30.0}},
@@ -561,7 +562,10 @@ async def entrypoint(ctx: JobContext) -> None:
             await avatar.start(session, room=ctx.room)
         except Exception as e:  # the page shows a portrait when no video arrives
             log.warning("avatar failed, continuing with voice only: %r", e)
-    await session.start(agent=patient, room=ctx.room)
+    # the student's mic arrives raw (docs/adr/0007): BVC cleans only what the agent hears, so the local recording
+    # stays raw, and also removes voices other than the nearest one (a TV, people in the corridor)
+    await session.start(agent=patient, room=ctx.room, room_options=room_io.RoomOptions(
+        audio_input=room_io.AudioInputOptions(noise_cancellation=noise_cancellation.BVC())))
     if resume:
         async def _drill() -> None:
             with contextlib.suppress(asyncio.TimeoutError):
