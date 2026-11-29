@@ -62,8 +62,25 @@ export const BEHAVIOURS = {
   holds_back_tears: { label: 'Fights tears: lips pressed, looks down', seg: [{ in: 0.5, hold: 3, out: 1, press: 1, brow: 0.6, tears: 0.6, gaze: [0.1, 0.75] }] },
   eye_roll: { label: 'Rolls the eyes', seg: [{ in: 0.12, hold: 0.3, out: 0.2, gaze: [0.45, -0.9], brow: 0.15, shut: 0.15 },
     { at: 0.55, in: 0.1, hold: 0.35, out: 0.25, gaze: [-0.6, 0.15] }] },
+  // With an irritated line (MOMENTS): the brows drop and the eyes fix on the Student as the words start, the lips
+  // tighten for a moment, then the face softens and the gaze drops, as if sorry for it.
+  flare_then_drop: { label: 'Brows drop, fixed look, then softens and looks down', seg: [
+    { in: 0.12, hold: 1.6, out: 0.7, brow: -1.3, lids: -0.2, lean: 0.3, pitch: -0.12, mouth: -0.2, gaze: [0, 0], still: true },
+    { in: 0.1, hold: 0.3, out: 0.25, press: 0.9 },
+    { at: 1.7, in: 0.6, hold: 1.9, out: 1.2, brow: 0.35, slump: 0.3, gaze: [0.1, 0.65] }] },
+  // With an angry line (MOMENTS): stronger and longer, leaning in with the chin up, then an exhale with the head and
+  // gaze going down, still frowning a little. Not a look to the side: the photo cannot turn the head, so the eyes alone
+  // swing sideways and read as a side-eye. The look down starts before the glare lets go, so no glance away comes between.
+  glare_then_down: { label: 'Leans in glaring, then exhales and looks down', seg: [
+    { in: 0.1, hold: 2.6, out: 0.9, brow: -1.6, lids: -0.28, lean: 0.55, pitch: -0.18, mouth: -0.45, gaze: [0, 0], still: true },
+    { in: 0.1, hold: 0.35, out: 0.2, press: 1 },
+    { at: 2.4, in: 0.9, hold: 2.1, out: 1.4, slump: 0.35, brow: -0.25, pitch: 0.25, gaze: [0.2, 0.7] }] },
   hard_stare: { label: 'Holds a hard stare', seg: [{ in: 0.2, hold: 2.5, out: 0.6, gaze: [0, 0], brow: -0.6, lids: -0.12, press: 0.5, still: true }] },
 };
+
+// Cue emotions the figure acts out with the line that carries them: the agent sends {type: 'avatar_moment', emotion}
+// on topic trainr.avatar as the reply's words start (agent/trainr_agent/main.py, AVATAR_MOMENTS).
+export const MOMENTS = { irritability: 'flare_then_drop', anger: 'glare_then_down' };
 
 // Turn-taking movements the engine makes by itself (`turn` below), not cues: smaller than anything in BEHAVIOURS and
 // not in that vocabulary, so the patient engine cannot send them and they never read as a Cue. They make the wait
