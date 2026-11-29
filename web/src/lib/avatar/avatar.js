@@ -11,6 +11,7 @@
 //
 //   const av = createAvatar(element, { onEvent: (e) => ev('avatar_' + e.type, e) });
 //   av.set({ gaze_contact: 0.35, gaze_down: 0.85 });   // continuous signals, any subset
+//   av.set({ gaze_contact: 0.5 }, { glide: 6 });      // the same, moving there over 6 s
 //   av.play('look_down');                              // a momentary behaviour
 //   av.turn('speaking');                               // 'listening' | 'waiting' | 'speaking'
 //   av.run(() => loudness);                            // animation loop; loudness 0..1 opens the mouth
@@ -46,6 +47,13 @@ export const BEHAVIOURS = {
   look_away: { label: 'Looks away to the side', either: true, seg: [{ hold: 2.2, gaze: [0.85, 0.05] }] },
   look_up_hold: { label: 'Looks up and holds eye contact', seg: [{ hold: 3, gaze: [0, 0], pitch: -0.12 }] },
   half_smile: { label: 'Brief half-smile', seg: [{ in: 0.2, hold: 0.7, out: 0.5, mouth: 0.55, lids: -0.08 }] },
+  // A smile held back, as in depression (Reed, Sayette & Cohn 2007): the corners rise, the lips press together while
+  // the smile is still there, the smile is cut short and the gaze drops. Both sides alike: a one-sided tightening
+  // reads as contempt. mouth is large because face_range shrinks it on a low-mood face.
+  held_smile: { label: 'Smile starts, lips press, smile cut short', seg: [{ in: 0.2, hold: 0.4, out: 0.3, mouth: 1.5 },
+    { at: 0.3, in: 0.2, hold: 0.8, out: 0.45, press: 1.4 }, { at: 0.75, in: 0.4, hold: 1.2, out: 0.6, gaze: [0.05, 0.6] }] },
+  // One small, slow nod (about 3 degrees), the eyes staying where they are.
+  nod: { label: 'Nods slightly', seg: [{ in: 0.4, hold: 0.05, out: 0.5, pitch: 0.25 }] },
   shoulders_drop: { label: 'Shoulders rise, then drop', seg: [{ in: 0.5, hold: 0.3, out: 0.3, slump: -0.25 }, { at: 0.9, in: 0.5, hold: 2.2, out: 1.5, slump: 0.7 }] },
   tears_well: { label: 'Tears well up', seg: [{ in: 2, hold: 7, out: 6, tears: 1, brow: 0.5 }] },
   brow_flash: { label: 'Brows drop for a moment', seg: [{ in: 0.15, hold: 0.9, out: 0.5, brow: -0.9, lids: -0.12, lean: 0.15, gaze: [0, 0] }] },
@@ -154,10 +162,16 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
   let tear = -1;                                                          // seconds since a tear began to fall
   let habits = {};                                                        // behaviour id -> times a minute
   let seen = { time: 0, contact: 0 };                                     // what was drawn since the last change
+  let glides = {};                                                        // signal -> { from, to, t0, dur }: set(…, { glide })
   const emit = (e) => onEvent?.({ t: f(now ? now() : t), ...e });
 
   function step(dt) {
     t += dt;
+    for (const [k, g] of Object.entries(glides)) {
+      const x = smooth((t - g.t0) / g.dur);
+      sig[k] = g.from + (g.to - g.from) * x;
+      if (x >= 1) delete glides[k];
+    }
     const speed = sig.move_speed, range = sig.face_range;
 
     // Momentary behaviours: what they add on top of the continuous signals.
@@ -245,13 +259,17 @@ export function createAvatar(container, { seed = Date.now(), onEvent, now, figur
   const changed = () => { fix.until = Math.min(fix.until, t + 0.2); seen = { time: 0, contact: 0 }; };
   draw();
   const api = {
-    /** Set continuous signals (any subset of SIGNALS); values are clamped to their range. */
-    set(values) {
+    /** Set continuous signals (any subset of SIGNALS); values are clamped to their range. With `glide` (s) each
+     * signal moves there gradually over that time instead of at once; the event carries the values it moves to. */
+    set(values, { glide = 0 } = {}) {
       const out = {};
       for (const [k, v] of Object.entries(values)) {
         if (!(k in SIGNALS) || !Number.isFinite(v)) continue;
         const x = clamp(v, SIGNALS[k][0], SIGNALS[k][1]);
-        if (x !== sig[k]) out[k] = sig[k] = x;
+        if (x === (glides[k]?.to ?? sig[k])) continue;
+        out[k] = x;
+        if (glide > 0) glides[k] = { from: sig[k], to: x, t0: t, dur: glide };
+        else { delete glides[k]; sig[k] = x; }
       }
       if (Object.keys(out).length) { changed(); emit({ type: 'signals', signals: out }); }
     },

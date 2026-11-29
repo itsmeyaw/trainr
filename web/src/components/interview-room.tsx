@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Countdown, useCountdown } from "@/components/countdown";
-import { PatientFigure } from "@/components/patient-figure";
+import { PatientFigure, type FigureUpdate, type Moment } from "@/components/patient-figure";
 import { Setup } from "@/components/setup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -63,6 +63,8 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const [phase, setPhase] = useState<Phase>("setup");
   const [error, setError] = useState<string | null>(null);
   const [patientVideo, setPatientVideo] = useState<Track | null>(null);
+  const [figureUpdate, setFigureUpdate] = useState<FigureUpdate | null>(null); // the agent's latest, on trainr.avatar
+  const [moment, setMoment] = useState<Moment | null>(null); // and its latest one-off behaviour
   const [selfVideo, setSelfVideo] = useState<Track | null>(null);
   const [speaking, setSpeaking] = useState(false);
   const [agent, setAgent] = useState("listening"); // lk.agent.state of the Patient
@@ -253,6 +255,20 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     };
     room.on(RoomEvent.ParticipantAttributesChanged, agentState);
     room.on(RoomEvent.ParticipantDisconnected, agentState);
+    room.on(RoomEvent.DataReceived, (payload, _from, _kind, topic) => {
+      if (topic !== "trainr.avatar") return; // the agent's messages to the figure (agent/trainr_agent/avatar.py)
+      try {
+        const m = JSON.parse(new TextDecoder().decode(payload));
+        if (m.type === "avatar" && m.signals && typeof m.signals === "object") {
+          setFigureUpdate({ signals: m.signals, habits: m.habits ?? null, glide: Number(m.glide) || 0 });
+        } else if (m.type === "avatar_moment" && typeof m.name === "string") {
+          const at = ["voice_start", "voice_end"].includes(m.at) ? m.at : "now";
+          setMoment({ name: m.name, at, sent: Date.now() });
+        }
+      } catch {
+        // not a message for the figure
+      }
+    });
     room.registerTextStreamHandler("lk.transcription", async (reader, { identity }) => {
       const who = identity === room.localParticipant.identity ? "student" : "patient";
       let text = "";
@@ -401,7 +417,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
             <TrackVideo track={patientVideo} className="size-full object-contain" />
           ) : c.avatar ? (
             <>
-              <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} mic={studentAudio} />
+              <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} mic={studentAudio} update={figureUpdate} moment={moment} />
               <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-sm text-white">
                 {c.identity.name}
               </span>

@@ -23,6 +23,7 @@ import logging
 import os
 import re
 import time
+from collections.abc import AsyncIterable, AsyncIterator, Callable
 from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
@@ -40,6 +41,7 @@ from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, noise_cancellation, silero, simli
 from typesafe_sdk import AsyncTypeSafeClient
 
+from trainr_agent import avatar as figure  # `avatar` in entrypoint is the Simli session
 from trainr_agent import controller, fillers, pregen, voice
 from trainr_agent.timing import Preflight, first_sound, words
 
@@ -56,6 +58,7 @@ assert DIFFICULTY in controller.DIFFICULTY, f"PATIENT_DIFFICULTY must be one of 
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
 CUT_IN = 1.0  # a reply talked over within its first second: the patient cut in, so the student is not held to it
 TAG = re.compile(r"\[[^\]]*\]\s*")
+LEAD_TAG = re.compile(r"\s*(\[[a-z ]+\])")  # a voice tag opening a reply
 ONSETS = {"inhale": "[inhales]", "sigh": "[sighs]"}  # controller onset → the tag the transcript shows for the clip
 KEYTERMS = ["anhedonia", "antidepressant", "sertraline", "citalopram", "fluoxetine", "suicidal", "self-harm",
             "Samaritans", "redundancy", "insomnia", "CBT", "GP"]
@@ -163,21 +166,27 @@ class Patient(Agent):
         self._lang = LanguageCode("en")
         self.cue_tags = voice.cue_tags(case)  # Cue id -> the tag opening the reply that carries it (trainr_agent/voice.py)
         self.reply_tag: str | None = None  # the Cue tag of the reply llm_node is generating
+        self.reply_cue: str | None = None  # and that Cue's id
+        self.send: Callable[[dict], object] | None = None  # a message to the page's figure, set by entrypoint
+        self.moments: figure.Moments | None = None  # one-off behaviours on the figure, set with `send` (avatar.py)
+        self.faces = bool(case.get("patient_agent", {}).get("avatar_frames"))  # the photo figure: Jev picks reactions
         super().__init__(instructions=controller.instructions(case, self.state))
 
     async def _decide(self, key: str, text: str) -> dict:
         t0 = time.perf_counter()
         try:
+            questions = controller.questions() | ({"reaction": figure.REACTION} if self.faces else {})
             d = await asyncio.wait_for(self._decisions.system_one(
-                model=controller.MODEL, questions=controller.questions(), state=controller.situation(self.last_patient, text)),
+                model=controller.MODEL, questions=questions, state=controller.situation(self.last_patient, text)),
                 timeout=DECISIONS_TIMEOUT)
             labels = {k: round(a.noul, 3) for k, a in d.nouls.items()}
+            reaction = figure.probs(d.choices.get("reaction")) if self.faces else None
             if key in self._labels and (self._latest is None or t0 > self._latest[0]):  # this turn's, and newer
                 self._latest = (t0, labels)
         except Exception as e:  # a slow or failed call must not stall the conversation, nor hide a direct risk question
             log.warning("jev failed: %r", e)
-            labels = controller.fallback_labels(text)
-        return {"labels": labels, "decisions_ms": round((time.perf_counter() - t0) * 1000)}
+            labels, reaction = controller.fallback_labels(text), None
+        return {"labels": labels, "reaction": reaction, "decisions_ms": round((time.perf_counter() - t0) * 1000)}
 
     def labels(self, text: str) -> asyncio.Task:
         """Jev labels per wording: a partial transcript with the same words as the final one shares its call."""
@@ -231,9 +240,15 @@ class Patient(Agent):
 
     async def _commit(self, text: str, plan: asyncio.Task, m: dict, at: float) -> None:
         st, guidance, got = await plan
-        self.state, self.committed = st, (text, guidance, got)
+        before, self.state, self.committed = self.state.openness, st, (text, guidance, got)
+        if self.send and (msg := figure.on_step(self.case, before, st)):
+            self.send(msg)  # the face changes with the patient's openness, before the reply's words (avatar.py)
+        if self.moments and not self._speaking():  # how the turn landed, before he answers; once he speaks, too late
+            self.moments(figure.reaction(got.get("reaction"), got["labels"], st.openness), st.turn, "reaction")
         metrics = {"decisions_ms": got["decisions_ms"], "labels_wait_s": round(time.time() - at, 3), **self.eot,
                    **{k: v for k, v in m.items() if k.endswith("delay")}}
+        if self.moments and (shown := self.moments.take(st.turn)):
+            metrics["avatar"] = shown  # what the face showed in answer to this turn, for graders
         if self.stopped_at and m.get("stopped_speaking_at"):
             metrics["vad_end_delay"] = round(self.stopped_at - m["stopped_speaking_at"], 3)
         self.post("turns", {"speaker": "student", "text": text, "t_start": m.get("started_speaking_at"),
@@ -289,6 +304,7 @@ class Patient(Agent):
             st, guidance, got = await final
             trace["plan"] = time.time()
             self.reply_tag = self.cue_tags.get(guidance.cue)  # read by tts_node at the reply's words (voice.py)
+            self.reply_cue = guidance.cue
             prompt = controller.instructions(self.case, st)
             made = (p := getattr(self, "_pregen", None)) and p.match(prompt, guidance.text, chat_ctx, got["labels"], text)
             if made and early:  # made in advance for exactly this plan and history: no need for the one started now
@@ -321,9 +337,35 @@ class Patient(Agent):
 
     def _take_reply_tag(self) -> str | None:
         tag, self.reply_tag = self.reply_tag, None  # taken once, so no later reply reuses it
+        cue, self.reply_cue = self.reply_cue, None
         if tag:
             log.info("cue tag %s opens reply %d", tag, self.replies)
+        if self.moments:  # he looks down once he has said something hard (avatar.py: AFTER_LINE)
+            self.moments(figure.after_line(self.case, cue), self.state.turn, f"after {cue}", "voice_end", gated=False)
         return tag
+
+    def _speaking(self) -> bool:
+        with suppress(Exception):  # no session yet
+            return self.session.agent_state == "speaking"
+        return False
+
+    def _sound(self, sound: str) -> None:
+        """The face that goes with a sound the patient makes, as its voice starts (avatar.py: SOUNDS)."""
+        if self.moments:
+            self.moments(figure.for_sound(sound), self.state.turn, sound, "voice_start", gated=False)
+
+    async def _tags_to_face(self, text: AsyncIterable[str]) -> AsyncIterator[str]:
+        """The words for the TTS, unchanged; a voice tag that opens them shows on the face as the voice starts.
+        A tag later in the reply would need word timings to land on time, so it shows nothing yet."""
+        head = ""
+        async for chunk in text:
+            if head is not None:
+                head += chunk
+                if (m := LEAD_TAG.match(head)) or len(head.strip()) > 24 or "]" in head:
+                    head = None
+                    if m:
+                        self._sound(m.group(1))
+            yield chunk
 
     async def tts_node(self, text, model_settings):
         """An onset clip plays as its own segment; the words that follow get only the voice tags the case's findings
@@ -331,6 +373,7 @@ class Patient(Agent):
         chunks = aiter(text)
         first = await anext(chunks, None)
         if (clip := self.clips.get((first or "").strip())) is not None:  # the onset segment llm_node opened
+            self._sound(first.strip())
             for frame in clip:
                 yield frame
             first = await anext(chunks, None)
@@ -346,6 +389,8 @@ class Patient(Agent):
 
         if first is not None:
             shaped = voice.shape_stream(rest(), self.voice_plan, self.replies, cue=self._take_reply_tag)
+            if self.moments:
+                shaped = self._tags_to_face(shaped)
             if self.sounds:  # after a filler clip, no second sigh and no second "well"
                 shaped = self.sounds.after_clip(shaped)
             self.replies += 1
@@ -521,6 +566,8 @@ async def entrypoint(ctx: JobContext) -> None:
                                                        for k in ("at", "plan", "token") if k in tr}}
         patient.last_patient = text
         m["pregen"] = (pg.outcome or "miss") if pg else "off"
+        if patient.moments and (shown := patient.moments.take(patient.state.turn)):
+            m["avatar"] = shown  # what the face showed with this reply, for graders
         # a reply cut off during its onset clip said nothing: kept for the record, but not as an Utterance
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": start if said else None,
                        "t_end": stop, "interrupted": bool(item.interrupted),
@@ -536,6 +583,8 @@ async def entrypoint(ctx: JobContext) -> None:
             return
         if pkt.data.decode() == "begin" and not patient.begun.is_set():
             patient.begun.set()
+            if msg := figure.at_start(case, patient.state):
+                _to_figure(msg)  # an easy or hard start shows from the first moment
             post("agent", {"begin_received": time.time()}, method="PUT")
 
     async def _close() -> None:
@@ -548,6 +597,15 @@ async def entrypoint(ctx: JobContext) -> None:
 
     ctx.add_shutdown_callback(_close)
     await ctx.connect()
+
+    def _to_figure(msg: dict) -> None:  # topic trainr.avatar: read by the page's photo figure, nothing else
+        task = asyncio.create_task(ctx.room.local_participant.publish_data(json.dumps(msg), reliable=True, topic=figure.TOPIC))
+        patient._tasks.add(task)
+        task.add_done_callback(patient._tasks.discard)
+
+    patient.send = _to_figure
+    if patient.faces:
+        patient.moments = figure.Moments(_to_figure, time.monotonic)
     if sounds:
         await sounds.start(ctx.room)
     tts.prewarm()
