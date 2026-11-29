@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { toast } from "sonner";
 import { Countdown, useCountdown } from "@/components/countdown";
-import { PatientFigure, type FigureUpdate, type Moment } from "@/components/patient-figure";
+import { PatientFigure, momentFrom, type AvatarLog, type FigureHandle, type FigureUpdate, type Moment } from "@/components/patient-figure";
 import { Setup } from "@/components/setup";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -79,6 +79,9 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
   const tile = useRef<HTMLDivElement>(null);
   const notes = useRef<HTMLTextAreaElement>(null);
   const call = useRef<{ end: () => Promise<void>; teardown: () => void } | null>(null);
+  const logEvent = useRef<AvatarLog | null>(null); // the call's ev(), once it runs
+  const figure = useRef<FigureHandle | null>(null);
+  const avatarLog = useCallback<AvatarLog>((type, data) => logEvent.current?.(type, data), []);
 
   const saveScratchpad = useCallback(
     (text: string) => api.putNote(id, { ...session.note, scratchpad: text }),
@@ -124,6 +127,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
     let t0: number | null = null; // recorder start, performance clock (ms)
     const now = () => (performance.now() - (t0 ?? 0)) / 1000; // seconds on the Recording's clock
     const ev = (type: string, data = {}) => log.events.push({ t: t0 === null ? null : now(), type, ...data });
+    logEvent.current = ev; // the photo figure writes its avatar_* events here
     // The Patient's room behind their voice, from the click on "Join" (it needs that gesture, like `ac`) to the end.
     const tone = ROOM_TONE.on ? playRoomTone(ac) : null;
     tone?.ready.then(
@@ -188,6 +192,7 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
       setPhase("ending");
       if (tone?.stop()) ev("room_tone_stop");
       try {
+        figure.current?.summary(); // what the photo figure drew, before the log is uploaded
         if (rec && rec.state !== "inactive") {
           ev("finish");
           const r = rec;
@@ -261,9 +266,9 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
         const m = JSON.parse(new TextDecoder().decode(payload));
         if (m.type === "avatar" && m.signals && typeof m.signals === "object") {
           setFigureUpdate({ signals: m.signals, habits: m.habits ?? null, glide: Number(m.glide) || 0 });
-        } else if (m.type === "avatar_moment" && typeof m.name === "string") {
-          const at = ["voice_start", "voice_end"].includes(m.at) ? m.at : "now";
-          setMoment({ name: m.name, at, sent: Date.now() });
+        } else {
+          const mo = momentFrom(m);
+          if (mo) setMoment(mo);
         }
       } catch {
         // not a message for the figure
@@ -417,7 +422,17 @@ export function InterviewRoom({ session, onEnded }: { session: SessionDetail; on
             <TrackVideo track={patientVideo} className="size-full object-contain" />
           ) : c.avatar ? (
             <>
-              <PatientFigure avatar={c.avatar} state={agent} audio={patientAudio} mic={studentAudio} update={figureUpdate} moment={moment} />
+              <PatientFigure
+                avatar={c.avatar}
+                state={agent}
+                audio={patientAudio}
+                mic={studentAudio}
+                live={phase === "live"}
+                log={avatarLog}
+                update={figureUpdate}
+                moment={moment}
+                handleRef={figure}
+              />
               <span className="absolute top-3 left-3 rounded-md bg-black/60 px-2 py-1 text-sm text-white">
                 {c.identity.name}
               </span>

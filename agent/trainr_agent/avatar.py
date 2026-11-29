@@ -88,6 +88,8 @@ SOUNDS = {
     "[pause]": "blank_stare",
     "[crying]": "tears_well",
 }
+# Cue emotions the figure acts out with the line that carries them, as its words start (MOMENTS in avatar.js).
+CUE_MOMENTS = {"irritability": "flare_then_drop", "anger": "glare_then_down"}
 # After a line that told something hard (a feelings, risk or concern Cue), he looks down when he has said it.
 AFTER_LINE = "look_down"
 # After his saddest line he fights tears (lips pressed, looking down): the only tears in an interview, as that Cue is

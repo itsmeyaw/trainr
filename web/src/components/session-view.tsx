@@ -6,8 +6,11 @@ import { useEffect, useLayoutEffect, useState } from "react";
 import { toast } from "sonner";
 import { AppHeader, Page, SessionHeader } from "@/components/app-header";
 import { DoorNote } from "@/components/door-note";
+import { DrillView } from "@/components/drill-result";
 import { InterviewRoom } from "@/components/interview-room";
+import { MomentsCard } from "@/components/moments";
 import { NoteForm } from "@/components/note-form";
+import { PatientDebrief } from "@/components/patient-debrief";
 import { Report } from "@/components/report";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -188,6 +191,8 @@ export function SessionView({ id }: { id: string }) {
       </>
     );
 
+  if (session.drill) return <DrillView session={session} onUpdate={setSession} />;
+
   switch (session.status) {
     case "created":
       return joining ? (
@@ -229,6 +234,11 @@ export function SessionView({ id }: { id: string }) {
           <Holding>
             <Grading session={session} />
           </Holding>
+          <Page className="pt-0">
+            <MomentsCard sessionId={id} />
+            {/* ready at once: no model is called (GLOSSARY: Debrief) */}
+            <PatientDebrief id={id} />
+          </Page>
         </>
       );
     case "done":
@@ -242,6 +252,9 @@ export function SessionView({ id }: { id: string }) {
           <Holding>
             <GradingFailed session={session} busy={busy} onRetry={() => act(() => api.regrade(id))} />
           </Holding>
+          <Page className="pt-0">
+            <PatientDebrief id={id} />
+          </Page>
         </>
       );
   }

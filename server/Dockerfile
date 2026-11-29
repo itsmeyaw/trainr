@@ -20,6 +20,8 @@ WORKDIR /app
 COPY --from=build /app /app
 COPY scenarios ./scenarios
 COPY server/trainr_server ./server/trainr_server
+# the patient's controller, so the server can replay an Interview's turns (trainr_server/replay.py)
+COPY agent/trainr_agent/__init__.py agent/trainr_agent/controller.py ./agent/trainr_agent/
 ENV PATH=/app/server/.venv/bin:$PATH PYTHONUNBUFFERED=1 DATA_DIR=/data TRAINR_ASR=elevenlabs
 WORKDIR /app/server
 EXPOSE 8000

@@ -9,18 +9,19 @@ from typing import Literal
 
 from typing import Annotated
 
-from fastapi import Body, Depends, FastAPI, Header, HTTPException, Request
+from fastapi import BackgroundTasks, Body, Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, StringConstraints
 from sqlalchemy import select
 
-from . import cases, config, db as store, record
+from . import cases, config, db as store, debrief, drills, observed, record
 from .db import Session, Turn, now
 
 MAX_CHUNK = 64 << 20  # one MediaRecorder slice is a few MB
 MAX_LOG = 5 << 20
-REPORT_FILES = ("out/report.html", "student.mp4")
+# what the Report page reads: its data, the evidence times for the Recording, the printable page and the video
+REPORT_FILES = ("out/report.json", "out/timeline.json", "out/report.html", "student.mp4")
 
 
 @asynccontextmanager
@@ -68,16 +69,35 @@ def _summary(s: Session) -> dict:
 
 
 def _detail(s: Session) -> dict:
-    return {**_summary(s), "case": cases.public(cases.load(s.case_id)), "note": s.note or {}, "result": _shown(s),
+    case = cases.load(s.case_id)
+    d = drills.drill_of(s)
+    return {**_summary(s), "case": cases.public(case), "note": s.note or {}, "result": _shown(s),
             "error": s.error, "interview_started_at": s.interview_started_at, "interview_ended_at": s.interview_ended_at,
             "submitted_at": s.submitted_at, "graded_at": s.graded_at,
-            "has_report": _report_ready(s) and (config.DATA / "sessions" / s.id / "out" / "report.html").is_file()}
+            "has_report": _report_ready(s) and (config.DATA / "sessions" / s.id / "out" / "report.html").is_file(),
+            "observed": _observed(s), "drill": drills.info(d, case) if d else None}
 
 
 def _report_ready(s: Session) -> bool:
     """The Interview Report on disk belongs to the shown result: a run still going or thrown away may have left one."""
     r = _shown(s).get("interview")
     return r is not None and not store.failed(r)
+
+
+def _not_drill(s: Session) -> None:
+    if drills.drill_of(s) is not None:
+        raise HTTPException(409, "this is a Drill: it has no note and is never graded")
+
+
+def _observed(s: Session) -> list[str]:
+    """What the Patient's figure showed, once the note is submitted: before that it would tell the Student what to write."""
+    if s.submitted_at is None:
+        return []
+    try:
+        log = json.loads((raw_dir(s.id) / "client_log.json").read_text())
+    except (OSError, ValueError):
+        return []
+    return observed.observed(log)
 
 
 @app.get("/api/health")
@@ -152,7 +172,14 @@ async def connect(sid: str, db=Depends(get_db)):
     s = _get(db, sid)
     _need(s, "created")
     room = f"trainr-{sid}"
-    await dispatch_agent(room, {"session_id": sid, "case_id": s.case_id, "difficulty": s.difficulty})
+    meta = {"session_id": sid, "case_id": s.case_id, "difficulty": s.difficulty}
+    if (d := drills.drill_of(s)) is not None:
+        try:
+            drills.check_start(db, d)
+        except drills.Refused as e:
+            raise HTTPException(e.status, e.detail)
+        meta["resume"] = d.resume  # the patient starts at the Moment (drills.py)
+    await dispatch_agent(room, meta)
     s.status, s.interview_started_at = "interview", now()
     db.commit()
     return {"url": config.LIVEKIT_URL, "token": student_token(room), "room": room}
@@ -204,6 +231,7 @@ def client_log(sid: str, request: Request, log: dict = Body(...), db=Depends(get
 @app.post("/api/sessions/{sid}/end-interview")
 def end_interview(sid: str, db=Depends(get_db)):
     s = _get(db, sid)
+    _not_drill(s)
     _need(s, "interview")
     s.status, s.interview_ended_at = "note", now()
     db.commit()
@@ -230,6 +258,7 @@ class Note(BaseModel):
 @app.put("/api/sessions/{sid}/note")
 def save_note(sid: str, note: Note, db=Depends(get_db)):
     s = _get(db, sid)
+    _not_drill(s)
     _need(s, "interview", "note")
     s.note = note.model_dump()
     db.commit()
@@ -251,6 +280,7 @@ def regrade(sid: str):
     def requeue(s: Session | None) -> Session:
         if s is None:
             raise HTTPException(404, "no such session")
+        _not_drill(s)
         _need(s, "done", "failed")
         res = s.result or {}
         again = [p for p in store.PARTS if store.failed(res.get(p))] or list(store.PARTS)
@@ -258,6 +288,48 @@ def regrade(sid: str):
         s.status, s.error, s.graded_at = "submitted", None, None
         return s
     return _detail(store.patch(sid, requeue))
+
+
+@app.get("/api/sessions/{sid}/moments")
+def moments(sid: str, db=Depends(get_db)):
+    """The Moments of a graded Interview that a Drill can go back to (drills.py)."""
+    return drills.listing(db, _get(db, sid))
+
+
+class NewDrill(BaseModel):
+    turn_id: int
+
+
+@app.post("/api/sessions/{sid}/drills")
+def create_drill(sid: str, body: NewDrill, db=Depends(get_db)):
+    try:
+        return _detail(drills.create(db, _get(db, sid), body.turn_id))
+    except drills.Refused as e:
+        raise HTTPException(e.status, e.detail)
+
+
+@app.post("/api/sessions/{sid}/end-drill")
+def end_drill(sid: str, background: BackgroundTasks, db=Depends(get_db)):
+    """The page ends a Drill (its clock or the student); the result follows in two steps (drills.finish)."""
+    s = _get(db, sid)
+    if drills.drill_of(s) is None:
+        raise HTTPException(409, "not a Drill")
+    if s.status == "interview":
+        s.status, s.interview_ended_at = "done", now()
+        db.commit()
+        background.add_task(drills.finish, sid)
+    _need(s, "done")
+    return _detail(s)
+
+
+@app.get("/api/sessions/{sid}/debrief")
+def get_debrief(sid: str, db=Depends(get_db)):
+    """The Patient's side of the Interview (GLOSSARY: Debrief). Only after submitting: the Locked facts answer the Record."""
+    s = _get(db, sid)
+    _need(s, "submitted", "grading", "done", "failed")
+    turns = list(db.scalars(select(Turn).where(Turn.session_id == sid).order_by(Turn.id)))
+    return debrief.build(cases.load(s.case_id), turns, s.state or {}, debrief.clock_offset(sid, s.begin_received),
+                         s.difficulty)
 
 
 @app.get("/api/sessions/{sid}/files/{path:path}")

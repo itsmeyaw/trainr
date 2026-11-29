@@ -2,6 +2,7 @@ import asyncio
 from pathlib import Path
 
 import yaml
+
 from trainr_agent import avatar, controller
 
 CASE = yaml.safe_load((Path(__file__).parents[2] / "scenarios/cases/depression_risk.yaml").read_text())

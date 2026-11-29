@@ -32,6 +32,11 @@ SR = 24000
 REFERENCE = "I've just felt really low. Most days, all day really."  # levelled against this sentence
 SOUNDS = {  # id: (text sent to ElevenLabs, voiced: True when it is a word-like sound levelled to speech)
     "sigh": ("[sighs]...", False),  # ElevenLabs rejects a text that is only a tag; "..." is spoken as nothing
+    # Two weights of sigh (2026-11-29): a short, light "hah" for a heavy question, a long deep one for the hardest.
+    "sigh_light": ("[sighs softly]...", False),
+    "sigh_hah": ("[exhales] Hah...", False),
+    "sigh_deep": ("[sighs deeply]...", False),
+    "sigh_long": ("[long, heavy sigh]...", False),
     "breath_in": ("[inhales]...", False),
     "exhale": ("[exhales]...", False),
     "sigh_hmm": ("[sighs] Hmm.", True),
@@ -46,6 +51,18 @@ SOUNDS = {  # id: (text sent to ElevenLabs, voiced: True when it is a word-like 
     "i_mean": ("I mean...", True),
     "i_dunno": ("I dunno...", True),
     "lets_see": ("Let's see...", True),
+    # More words of the same sort (2026-11-29): the patient says a word before most answers, so there must be many.
+    # Left out on purpose: "Mm" and "yeah" (heard as agreement), "I guess" and "kind of" (they shape the answer).
+    "uh": ("Uh...", True),
+    "so": ("So...", True),
+    "you_know": ("You know...", True),
+    "honestly": ("Honestly...", True),
+    "thing_is": ("Thing is...", True),
+    "um_well": ("Um, well...", True),
+    "hard_to_say": ("Hard to say...", True),
+    "dunno": ("Dunno...", True),
+    "uh_lets_see": ("Uh, let's see...", True),
+    "hmm_well": ("Hmm, well...", True),
     # Short takes of the same words, for a turn confirmed late: with the reply 0.65 s away only a word that short still
     # plays. A comma instead of "..." and less silence kept around the sound (SHORT_PAD_S). Tried the same way and not
     # short enough in this voice, best take each: "Erm," 0.64 s (and heard as "um"), "Dunno," 0.65 s, "I dunno," 0.76 s,
@@ -53,6 +70,8 @@ SOUNDS = {  # id: (text sent to ElevenLabs, voiced: True when it is a word-like 
     "um_short": ("Um,", True),
     "well_short": ("Well,", True),
     "i_mean_short": ("I mean,", True),
+    "uh_short": ("Uh,", True),
+    "so_short": ("So,", True),
 }
 PAD_S, SHORT_PAD_S = 0.03, 0.01  # silence kept around a sound; around a *_short take, where every 10 ms counts
 LIVE_OFFSET_DB = 2.7  # measured 2026-11-28: the live patient reaches the student 2.7 dB louder than this script's

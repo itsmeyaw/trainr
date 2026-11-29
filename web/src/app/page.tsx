@@ -49,6 +49,9 @@ const SESSION_COLS = "grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)
 
 const graded = <T extends object>(r: T | Failed | undefined): T | null => (r && !("error" in r) ? r : null);
 
+// The patient, plus the label that tells apart two Cases with the same patient.
+const caseName = (c: Case) => (c.label ? `${c.identity.name} · ${c.label}` : c.identity.name);
+
 function Portrait({ c, className }: { c: Case; className?: string }) {
   return (
     <span className={cn("relative block shrink-0 overflow-hidden rounded-lg bg-muted", className)}>
@@ -76,7 +79,7 @@ function Resume({ s }: { s: SessionDetail }) {
     <div className="flex flex-wrap items-center gap-3 rounded-xl border border-primary/20 bg-accent px-4 py-3">
       <Portrait c={s.case} className="size-8" />
       <p className="min-w-0 flex-1">
-        <span className="font-medium">{s.case.identity.name}</span>
+        <span className="font-medium">{caseName(s.case)}</span>
         <span className="text-accent-foreground"> · {line}</span>
       </p>
       <Link href={`/sessions/${s.id}`} className={buttonVariants()}>
@@ -185,6 +188,7 @@ export default function Home() {
                     <Portrait c={c} className="size-10" />
                     <h3 className="min-w-0 flex-1 font-sans text-md font-medium">
                       {c.identity.name}, {c.identity.age}
+                      {c.label && <span className="font-normal text-muted-foreground"> · {c.label}</span>}
                     </h3>
                     <Button variant={unfinished ? "outline" : "default"} onClick={() => start(c.id)} disabled={starting}>
                       Start
@@ -221,7 +225,7 @@ export default function Home() {
                           >
                             <span className="min-w-0">
                               <span className="block tabular-nums">{formatDateTime(s.created_at)}</span>
-                              {manyCases && <span className="block truncate text-xs text-muted-foreground">{s.case.identity.name}</span>}
+                              {manyCases && <span className="block truncate text-xs text-muted-foreground">{caseName(s.case)}</span>}
                             </span>
                             {s.status === "done" ? (
                               <>

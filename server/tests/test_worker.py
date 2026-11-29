@@ -20,7 +20,7 @@ def empty_db(monkeypatch):
     monkeypatch.setattr(config, "EARLY_INTERVIEW", True)
     calls = []
     monkeypatch.setattr(worker, "interview", lambda s, turns: calls.append(("interview", s.id)) or {**GRADED, "part": "interview"})
-    monkeypatch.setattr(worker.record, "grade", lambda note, case, asked: calls.append(("record", note.get("id"))) or {**GRADED, "part": "record"})
+    monkeypatch.setattr(worker.record, "grade", lambda note, case, asked, **kw: calls.append(("record", note.get("id"))) or {**GRADED, "part": "record"})
     return calls
 
 
@@ -117,7 +117,7 @@ def test_a_failed_part_keeps_the_other_and_only_both_failing_fails_the_session(e
     assert s.status == "done" and s.result["record"]["part"] == "record"
     assert s.result["interview"]["error"] and s.error.startswith("interview: ")
 
-    monkeypatch.setattr(worker.record, "grade", lambda *a: 1 / 0)
+    monkeypatch.setattr(worker.record, "grade", lambda *a, **kw: 1 / 0)
     make("both", status="submitted", submitted_ago=1)
     drain()
     assert get("both").status == "failed"

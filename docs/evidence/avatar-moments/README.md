@@ -30,10 +30,11 @@ Sent as `{"type": "avatar_moment", "name", "turn", "reason", "at"}` on `trainr.a
 | Reply opens with `[pause]` / `[sheepishly]` or `[nervously]` / `[crying]` | blank stare / looks away / tears well | Voice start |
 | His saddest line ends (C1, "I just feel like I'm letting everyone down.") | fights tears: lips pressed, looks down | Voice end |
 | A risk or shame Cue line ends (C2, C3) | looks down | Voice end |
+| An irritated or angry Cue line (M1-M3) | brows drop and fixed look, then softens (`flare_then_drop`; `glare_then_down` for anger) | Voice start |
 | Filler clips (`sigh*`, `dunno`, `think`, `lets_see`) | sigh / looks down / looks away | Table in `avatar.SOUNDS`; the fillers code still has to call `avatar.for_sound` |
 
 Limits: one reaction per Student turn, none within 6 s of another moment; the held-back smile (Reed, Sayette & Cohn
-2007) only from openness 2. Irritated and angry lines are left to their Cues' own moments (`feat/avatar-anger-moments`).
+2007) only from openness 2. The irritated and angry moments came from `feat/avatar-anger-moments`; they now use the same message.
 A voice tag in the middle of a reply shows nothing yet: it needs word timings to land on time.
 
 **Being cut off shows no moment.** A low-mood patient reacts little and slowly to good and bad alike (Rottenberg

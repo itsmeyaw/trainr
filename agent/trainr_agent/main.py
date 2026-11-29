@@ -17,6 +17,7 @@ Run: python -m livekit.agents start trainr_agent/main.py
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import copy
 import json
 import logging
@@ -140,15 +141,21 @@ class Patient(Agent):
     voice_plan: voice.Plan | None = None  # the findings' voice tags (trainr_agent/voice.py); None keeps today's voice
     sounds: fillers.Fillers | None = None  # a breath or "well..." when a turn is confirmed (fillers.py), set by entrypoint
     replies = 0
+    drill: asyncio.Task | None = None  # a Drill's opening line and time limit (entrypoint)
 
-    def __init__(self, case: dict, post, difficulty: str = DIFFICULTY) -> None:
+    def __init__(self, case: dict, post, difficulty: str = DIFFICULTY, resume: dict | None = None) -> None:
         self.case, self.post = case, post
-        self.state = controller.State(difficulty=difficulty)
+        # a Drill starts from its Moment's state, which carries the Interview's difficulty
+        self.state = controller.State.from_dict(resume["state"]) if resume else controller.State(difficulty=difficulty)
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
         self.cut: str | None = None  # what they heard of it, when they cut it off
-        self.last_patient = ""
-        self.committed: tuple[str, controller.Guidance, dict] | None = None
+        self.last_patient = resume["opening"] if resume else ""  # the Decisions prompt quotes it
+        # a Drill's opening line is posted with the cue and the facts it carried the first time
+        self.committed: tuple[str | None, controller.Guidance, dict] | None = (
+            (None, controller.Guidance("", resume["cue"], resume["revealed"]), {}) if resume else None)
+        if resume:
+            self.replies = resume["replies"]  # keeps the rhythm of the voice tags
         self.words = Preflight()  # the student's words this turn
         self.clips: dict[str, list[rtc.AudioFrame]] = {}  # onset tag → cached frames in the case voice
         self.stopped_at: float | None = None  # when VAD last ended the student's speech
@@ -171,7 +178,13 @@ class Patient(Agent):
         self.send: Callable[[dict], object] | None = None  # a message to the page's figure, set by entrypoint
         self.moments: figure.Moments | None = None  # one-off behaviours on the figure, set with `send` (avatar.py)
         self.faces = bool(case.get("patient_agent", {}).get("avatar_frames"))  # the photo figure: Jev picks reactions
-        super().__init__(instructions=controller.instructions(case, self.state))
+        # Cues whose line the figure acts out as the words start (avatar.py: CUE_MOMENTS): an irritated or angry moment
+        self.cue_moments = {c["id"]: figure.CUE_MOMENTS[c["emotion"]] for c in case.get("cues", [])
+                            if c.get("emotion") in figure.CUE_MOMENTS}
+        history = llm.ChatContext.empty()
+        for role, text in (resume or {}).get("history", []):  # a Drill (server/trainr_server/drills.py): the patient
+            history.add_message(role=role, content=text)  # as it was at one Moment of an earlier Interview
+        super().__init__(instructions=controller.instructions(case, self.state), chat_ctx=history)
 
     async def _decide(self, key: str, text: str) -> dict:
         t0 = time.perf_counter()
@@ -348,8 +361,11 @@ class Patient(Agent):
         cue, self.reply_cue = self.reply_cue, None
         if tag:
             log.info("cue tag %s opens reply %d", tag, self.replies)
-        if self.moments:  # he looks down once he has said something hard (avatar.py: AFTER_LINE)
-            self.moments(figure.after_line(self.case, cue), self.state.turn, f"after {cue}", "voice_end", gated=False)
+        if self.moments and cue:
+            if name := self.cue_moments.get(cue):  # an irritated or angry line: the face flares as the words start
+                self.moments(name, self.state.turn, f"cue {cue}", "voice_start", gated=False)
+            else:  # he looks down, or fights tears, once he has said something hard (avatar.py: after_line)
+                self.moments(figure.after_line(self.case, cue), self.state.turn, f"after {cue}", "voice_end", gated=False)
         return tag
 
     def _speaking(self) -> bool:
@@ -406,7 +422,7 @@ class Patient(Agent):
             async for frame in Agent.default.tts_node(self, shaped, model_settings):
                 if self.sounds and not heard:
                     heard = True
-                    self.sounds.reply_audio()
+                    await self.sounds.reply_audio()  # a filler clip is heard to its end first
                 yield frame
 
 
@@ -485,9 +501,11 @@ async def entrypoint(ctx: JobContext) -> None:
         pending.add(t)
         t.add_done_callback(pending.discard)
 
-    patient = Patient(case, post, difficulty_of(meta))
+    resume = meta.get("resume")
+    patient = Patient(case, post, difficulty_of(meta), resume)
     log.info("session %s: case %s at %s", sid, meta["case_id"], patient.state.difficulty)
-    patient.sounds = sounds = fillers.load(meta["case_id"])  # None unless PATIENT_FILLERS=1 and the case has clips
+    # None unless PATIENT_FILLERS=1 and the case has clips; the picks share the labels' warm Jev connection
+    patient.sounds = sounds = fillers.load(meta["case_id"], client=patient._decisions)
     bedrock = _OneClient(REGION)
     pg = pregen.of(patient, lambda: _llm(bedrock))  # None unless PATIENT_PREGEN=1
     voice_id = case["patient_agent"]["voice_id"]
@@ -637,6 +655,19 @@ async def entrypoint(ctx: JobContext) -> None:
     # stays raw, and also removes voices other than the nearest one (a TV, people in the corridor)
     await session.start(agent=patient, room=ctx.room, room_options=room_io.RoomOptions(
         audio_input=room_io.AudioInputOptions(noise_cancellation=noise_cancellation.BVC())))
+    if resume:
+        async def _drill() -> None:
+            with contextlib.suppress(asyncio.TimeoutError):
+                await asyncio.wait_for(patient.begun.wait(), 60)  # "begin": the page can play the patient
+                # said in full: speech before its end would step the state, or count as talking over a known line;
+                # in the Cue's tone, as llm_node would have opened it
+                patient.reply_tag = patient.cue_tags.get(resume["cue"])
+                await session.say(resume["opening"], allow_interruptions=False)
+                await asyncio.sleep(resume["max_seconds"] + 30)  # the page ends a Drill; this ends a forgotten one
+            await ctx.delete_room()
+            ctx.shutdown(reason="drill over")
+
+        patient.drill = asyncio.create_task(_drill())  # a task: a running entrypoint would delay shutdown by 15 s
 
     def _played(e) -> None:
         starts.append(e.created_at)

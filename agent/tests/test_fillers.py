@@ -28,6 +28,9 @@ def kind(id, p=1.0, when=None, never_on=()):
     return fillers.Kind(id, f"when {id} fits", p, {} if when is None else when, frozenset(never_on))
 
 
+REPEATS = fillers.Kind("word", "a word said all the time", 1.0, {}, may_repeat=True)  # like "um"/"hmm"
+
+
 async def no_model(text):
     raise RuntimeError("the decision model is down")
 
@@ -42,6 +45,9 @@ class Source:
 
     def clear_queue(self):
         self.cleared += 1
+
+    async def wait_for_playout(self):
+        pass
 
 
 def made(*clips, kinds=None, seed=0, decide=no_model, usual=None):
@@ -96,7 +102,9 @@ def test_the_depression_case_clips_are_short_real_and_in_the_patients_voice():
     assert manifest["voice_id"] == CASE["patient_agent"]["voice_id"] and manifest["model"] == "eleven_v4_turbo"
     ids = [c.id for c in f.clips]
     assert len(ids) == len(set(ids)) >= 8
-    assert all(0.3 < c.seconds <= fillers.LONGEST_S and c.pcm.strip(b"\0") for c in f.clips)
+    assert all(0.3 < c.seconds and c.pcm.strip(b"\0") for c in f.clips)
+    assert all(c.seconds <= fillers.LONGEST_S for c in f.clips if c.says)  # a word ends before the reply
+    assert all(c.seconds <= 1.5 for c in f.clips)  # a sigh may run on: the reply waits for it
     used = set(f.never_on) | {x for k in f.kinds for x in k.never_on}
     used |= {x for k in f.kinds for r in k.rules for x in r.get("labels", [])}
     assert not used - set(controller.TOPICS | controller.MANNER) - set(fillers.GUESS)  # no label is misspelt
@@ -128,52 +136,72 @@ def test_a_manifest_with_a_mistake_is_refused():
 # ------------------------------------------------------------------ the decision model
 
 def test_the_question_offers_no_sound_and_every_kind_in_the_sdks_shape():
-    from openai.types.decision_create_params import (
-        QuestionQuestionParamChoice,
-        QuestionQuestionParamChoiceChoice,
-    )
-    from pydantic import TypeAdapter
+    from typesafe_sdk._core.question_types import Choice
 
     f = fillers.load("depression_risk", env=ON)
     q = f.question()
-    TypeAdapter(QuestionQuestionParamChoice).validate_python(q)
-    assert set(q) <= set(QuestionQuestionParamChoice.__annotations__)
-    assert all(set(c) <= set(QuestionQuestionParamChoiceChoice.__annotations__) for c in q["choices"])
-    assert [c["value"] for c in q["choices"]] == ["none", *(k.id for k in f.kinds)] and 2 <= len(q["choices"]) <= 255
+    Choice.model_validate(q)  # the SDK's own check of a choice question
+    assert list(q["criteria"]) == ["none", *(k.id for k in f.kinds)]
     assert len(q["instructions"]) > 40
-    assert all(len(c["description"]) > 40 and "\n" not in c["description"] for c in q["choices"])
+    assert all(len(d) > 40 and "\n" not in d for d in q["criteria"].values())
 
 
-async def test_the_models_answer_is_read_from_the_sdks_decision():
-    from openai.types import Decision
+async def test_the_models_answer_is_read_from_jevs_choice():
+    from typesafe_sdk._core.response_types import SystemOneResponse
 
-    def decision(answer):
-        return Decision.model_validate({"answers": [answer], "model": "gpt-6-luna", "usage": {
-            "input_tokens": 1, "input_tokens_details": {"cache_write_tokens": 0, "cached_tokens": 0},
-            "output_tokens": 1, "output_tokens_details": {"reasoning_tokens": 0}, "total_tokens": 2}})
+    def response(answers):
+        return SystemOneResponse.model_validate({"answers": answers, "model": "jev-1.14.0",
+                                               "usage": {"input_tokens": 1, "output_tokens": 1}})
 
     sent, answers = [], [
-        decision({"type": "choice", "name": "filler", "choice": "sigh", "confidence": 0.7,
-                  "probabilities": [{"value": "sigh", "probability": 0.7}, {"value": "none", "probability": 0.3}]}),
-        decision({"type": "refusal", "name": "filler"}),
-        decision({"type": "choice", "name": "filler", "choice": "sigh", "confidence": 0.7, "probabilities": []})]
+        response({"filler": {"type": "choice", "choice": "sigh", "confidence": 0.7,
+                             "probabilities": {"sigh": 0.7, "none": 0.3}}}),
+        response({}),
+        response({"filler": {"type": "choice", "choice": "sigh", "confidence": 0.7, "probabilities": {}}})]
 
-    class Decisions:
-        async def create(self, **kw):
+    class Jev:
+        async def system_one(self, **kw):
             sent.append(kw)
             return answers.pop(0)
 
     f = made(clip("sigh"))
-    f._client = types.SimpleNamespace(decisions=Decisions())
+    f._client = Jev()
     f._patient_said = "Not great."
-    assert await f._ask_openai("How have you been") == {"sigh": 0.7, "none": 0.3}
-    assert sent[0]["model"] == "gpt-6-luna" and sent[0]["questions"] == [f.question()]
-    assert 'last said: "Not great."' in sent[0]["input"] and 'now says: "How have you been"' in sent[0]["input"]
-    assert await f._ask_openai("How have you been") is None  # a refusal: the rules pick
-    assert await f._ask_openai("How have you been") == {"sigh": 1.0}  # only the pick itself came back
+    assert await f._ask_jev("How have you been") == {"sigh": 0.7, "none": 0.3}
+    assert sent[0]["model"] == "jev-1.14.0" and sent[0]["questions"] == {"filler": f.question()}
+    assert 'last said: "Not great."' in sent[0]["state"] and 'now says: "How have you been"' in sent[0]["state"]
+    assert await f._ask_jev("How have you been") is None  # no answer: the rules pick
+    assert await f._ask_jev("How have you been") == {"sigh": 1.0}  # only the pick itself came back
 
 
-async def test_the_decision_model_picks_the_kind_from_what_was_heard_when_the_student_stopped():
+def test_a_kinds_weight_multiplies_its_odds_whoever_picks():
+    f = made(clip("a"), clip("a2", "a"), clip("b"), clip("b2", "b"),
+             kinds=[kind("a"), fillers.Kind("b", "when b fits", 1.0, {}, frozenset(), 3.0)])
+    assert all(f.pick(moment(), {"a": 0.6, "b": 0.4}).kind == "b" for _ in range(100))  # 0.4 x 3 beats 0.6
+    by_rules = Counter(f.pick(moment()).kind for _ in range(4000))
+    assert 2.5 < by_rules["b"] / by_rules["a"] < 3.5
+
+
+def test_a_kind_waits_its_min_gap_and_the_next_most_likely_one_comes():
+    f = made(clip("a"), clip("a2", "a"), clip("b"), clip("b2", "b"),
+             kinds=[fillers.Kind("a", "", 1.0, {}, frozenset(), 1.0, 3), kind("b")])
+    got = [f.pick(moment(), {"a": 0.9, "b": 0.1}).kind for _ in range(6)]
+    assert got == ["a", "b", "b", "a", "b", "b"]
+
+
+def test_the_rules_pick_when_nothing_the_model_named_may_play():
+    f = made(clip("a"), clip("b"), kinds=[kind("a"), kind("b")])
+    for _ in range(50):
+        f.last = "a"  # a played on the previous turn, and a has no other clip
+        assert f.pick(moment(), {"a": 0.95, "b": 0.05}).kind == "b"
+
+
+def test_the_picks_reuse_the_client_they_are_given():
+    jev = object()
+    assert fillers.load("depression_risk", env=ON, client=jev)._client is jev
+
+
+async def test_the_decision_model_is_asked_when_the_student_stops_and_again_on_the_whole_turn():
     asked = []
 
     async def decide(text):
@@ -182,7 +210,54 @@ async def test_the_decision_model_picks_the_kind_from_what_was_heard_when_the_st
 
     f = made(clip("in", "breath"), clip("sigh"), decide=decide)
     assert await turn(f, HARD, heard="Have you had any thoughts of ending") == "sigh"
-    assert asked == ["Have you had any thoughts of ending"]
+    assert asked == ["Have you had any thoughts of ending", HARD]  # the last words came after it stopped
+    asked.clear()
+    await turn(f, HARD, heard=HARD)
+    assert asked == [HARD]  # nothing new at confirmation: not asked twice
+
+
+async def test_the_newest_pick_wins_the_words_that_come_in_after_the_stop_are_asked_about():
+    """Live 2026-11-29: "How have you been" got a sigh; "How have you been sleeping?" gets hmm/um."""
+    async def decide(text):
+        await asyncio.sleep(0.01)
+        return {"sigh": 0.9, "think": 0.1} if "sleeping" not in text else {"think": 0.9, "sigh": 0.1}
+
+    f = made(clip("in", "breath"), clip("sigh"), clip("hmm", "think", says="hmm"), decide=decide)
+    f._may_ask = True
+    f.user_speaking()
+    f.heard("And how have you been")
+    f.user_stopped()
+    f.heard(PLAIN)  # the final transcript, before the turn is confirmed
+    await asyncio.sleep(0.03)
+    assert [a for a, _ in f._asks] == ["And how have you been", PLAIN]
+    await f.turn_confirmed(CASE, controller.State(), None, None, PLAIN)
+    assert f.last == "hmm"
+
+
+async def test_with_no_whole_turn_pick_in_time_an_earlier_one_is_taken(monkeypatch):
+    monkeypatch.setattr(fillers, "REASK_S", 0.02)
+
+    async def decide(text):
+        if text == PLAIN:
+            await asyncio.sleep(0.5)
+        return {"sigh": 1.0}
+
+    f = made(clip("in", "breath"), clip("sigh"), kinds=[kind("breath"), kind("sigh", when=[])], decide=decide)
+    assert await turn(f, PLAIN, heard="And how have you been") == "sigh"  # the early pick, not the rules
+    f._unanswered.cancel()
+
+
+def test_a_first_only_kind_is_never_a_stand_in_for_the_model_s_choice():
+    sigh = fillers.Kind("sigh", first_only=True)
+    f = made(clip("well", says="well"), clip("sigh"), clip("hmm", "think", says="hmm"),
+             kinds=[kind("well"), sigh, kind("think")])
+    assert f.pick(moment(), {"well": 0.5, "sigh": 0.4, "think": 0.1}).kind == "well"
+    # "well" just came, so it may not: the next most likely is the sigh, which only plays as the first choice
+    assert f.pick(moment(), {"well": 0.5, "sigh": 0.4, "think": 0.1}).kind == "think"
+    assert f.pick(moment(), {"sigh": 0.6, "well": 0.3, "think": 0.1}).kind == "sigh"  # its own pick: it plays
+    f = made(clip("sigh"), clip("in", "breath"), kinds=[fillers.Kind("sigh", when={}, first_only=True), kind("breath")])
+    assert f.pick(moment(), {"so": 0.9, "breath": 0.01}).kind == "breath"  # nothing named may play: no sigh by the rules
+    assert {f.pick(moment()).kind for _ in range(50)} >= {"sigh"}  # the model did not answer: the rules may draw it
 
 
 def test_a_kind_the_model_barely_considers_is_never_drawn():
@@ -190,12 +265,11 @@ def test_a_kind_the_model_barely_considers_is_never_drawn():
     assert {f.pick(moment(), {"a": 0.92, "b": 0.08}).kind for _ in range(200)} == {"a"}
 
 
-def test_the_model_can_say_no_sound_and_kinds_are_drawn_with_its_odds():
+def test_the_model_can_say_no_sound_and_its_most_likely_kind_is_taken():
     f = made(clip("a"), clip("a2", "a"), clip("b"), clip("b2", "b"))
     assert f.pick(moment(), {"none": 1.0}) is None
-    picks = (f.pick(moment(), {"none": 0.5, "a": 0.3, "b": 0.2}) for _ in range(1000))
-    got = Counter(c.kind if c else "none" for c in picks)
-    assert 440 < got["none"] < 560 and 250 < got["a"] < 350 and 150 < got["b"] < 250
+    assert all(f.pick(moment(), {"none": 0.5, "a": 0.3, "b": 0.2}) is None for _ in range(100))
+    assert all(f.pick(moment(), {"none": 0.2, "a": 0.3, "b": 0.5}).kind == "b" for _ in range(100))  # not drawn
 
 
 def test_the_model_may_pick_a_sound_where_the_rules_stay_silent():
@@ -206,6 +280,7 @@ def test_the_model_may_pick_a_sound_where_the_rules_stay_silent():
 
 async def test_the_rules_pick_when_the_model_is_slow_and_the_wait_is_short(monkeypatch):
     monkeypatch.setattr(fillers, "WAIT_S", 0.03)
+    monkeypatch.setattr(fillers, "REASK_S", 0.03)
 
     async def slow(text):
         await asyncio.sleep(0.5)
@@ -232,7 +307,9 @@ async def test_a_model_that_is_down_is_not_waited_for(monkeypatch):
     t0 = time.monotonic()
     assert await turn(f, PLAIN, heard="And how") and time.monotonic() - t0 < 0.05  # the second answer is still out
     await f._unanswered
-    assert len(calls) == 2  # it is still asked, so it is used again once it is back
+    # the first turn was asked about twice (when it stopped, then whole); the second only when it stopped: it is still
+    # asked, so it is used again once it is back, but not again at confirmation while it is down
+    assert calls == ["And how", PLAIN, "And how"]
 
 
 # ------------------------------------------------------------------ turns that get no sound
@@ -327,7 +404,7 @@ async def test_no_early_breath_before_the_interview_or_for_a_name_check_or_noise
 
 async def test_a_word_plays_only_if_it_ends_before_the_reply():
     f = made(clip("well", "word", says="well", seconds=0.8), clip("hmm", "word", says="hmm", seconds=0.5),
-             clip("breath", seconds=0.8))
+             clip("breath", seconds=0.8), kinds=[REPEATS, kind("breath")])
     got = []
     for _ in range(30):
         f.user_speaking()
@@ -412,12 +489,25 @@ def test_a_silent_turn_lets_the_same_clip_come_again():
 
 def test_of_the_takes_of_a_word_the_longest_that_ends_in_time_plays():
     f = made(clip("um", "word", says="um", seconds=0.7), clip("um_short", "word", says="um", seconds=0.5),
-             clip("hmm", "word", says="hmm", seconds=0.5))
+             clip("hmm", "word", says="hmm", seconds=0.5), kinds=[REPEATS])
     assert [f.pick(moment()).id for _ in range(4)] in (["um", "hmm"] * 2, ["hmm", "um"] * 2)  # the short take is not needed
     f.last = None
     assert [f.pick(moment(), room=0.6).id for _ in range(4)] in (["um_short", "hmm"] * 2, ["hmm", "um_short"] * 2)
     f.last = "um"
     assert f.pick(moment(), room=0.6).id == "hmm"  # not "um" again in its other take
+
+
+def test_a_word_does_not_come_again_within_three_turns_and_the_next_best_comes():
+    f = made(clip("well", "well", says="well"), clip("so", "so", says="so"), clip("hmm", "word", says="hmm"),
+             clip("um", "word", says="um"), kinds=[kind("well"), kind("so"), REPEATS])
+    odds = {"well": 0.6, "so": 0.3, "word": 0.1}
+    got = [f.pick(moment(), odds).kind for _ in range(8)]
+    assert got == ["well", "so", "word", "word", "well", "so", "word", "word"]  # "well" again only after three turns
+
+
+def test_hmm_and_um_may_come_again_soon():
+    f = made(clip("hmm", "word", says="hmm"), clip("um", "word", says="um"), kinds=[REPEATS])
+    assert [f.pick(moment()).says for _ in range(6)] in (["hmm", "um"] * 3, ["um", "hmm"] * 3)
 
 
 def test_some_turns_get_no_sound():
@@ -433,12 +523,36 @@ def test_the_depression_case_varies_its_sounds_by_the_rules():
     got = [f.pick(f.moment(CASE, controller.State(), None, None, asks[i % len(asks)])) for i in range(700)]
     played = Counter(c.sound for c in got if c)
     assert sum(played.values()) == len(got)  # no reply follows dead silence
-    breaths = sum(n for c, n in Counter(c.kind for c in got).items() if c == "breath") / len(got)
-    assert 0.55 < breaths < 0.8  # mostly a breath, a sigh or a word before the others
-    assert set(played) == {c.sound for c in f.clips}  # every breath and every word gets its turn
+    kinds = Counter(c.kind for c in got)
+    breaths, words = kinds["breath"] / len(got), sum(n for k, n in kinds.items() if k not in ("breath", "sigh")) / len(got)
+    assert 0.2 < breaths < 0.45 and words > 0.55  # mostly a word, a breath or a sigh before the others
+    model_only = {"deep_sigh", "so", "you_know", "honestly", "i_mean"}  # only Jev, or after a disclosure
+    assert set(played) == {c.sound for c in f.clips if c.kind not in model_only}  # the rest each get their turn
+    assert not kinds["deep_sigh"] and kinds["sigh"] < 0.1 * len(got)  # a light sigh at work, never a deep one
     assert max(played.values()) < 0.2 * sum(played.values())  # and no recording is a habit
     assert all(a is None or b is None or a.sound != b.sound for a, b in itertools.pairwise(got))
     assert all(c.seconds == max(o.seconds for o in f.clips if o.sound == c.sound) for c in got if c)  # no short take
+
+
+def test_the_depression_case_sighs_where_it_fits_a_deep_sigh_may_follow_a_light_one_but_not_the_other_way():
+    light = ("Do you ever feel like you're a burden to people?", {"self_worth_guilt": 0.9}, "sigh")
+    deep = ("How do you feel about the future?", {"hopelessness_future": 0.9}, "deep_sigh")
+
+    def kinds(turns):
+        f = real(seed=3)
+        return [f.pick(f.moment(CASE, controller.State(), None, labels, text), {kind: 0.9, "breath": 0.1}).kind
+                for text, labels, kind in turns]
+
+    assert kinds([light] * 100) == ["sigh", "breath"] * 50  # the same sigh never on two turns in a row
+    assert kinds([deep] * 6) == ["deep_sigh", "breath"] * 3
+    assert kinds([light, deep]) == ["sigh", "deep_sigh"]  # the question got harder: a deeper sigh may follow
+    assert kinds([deep, light, light]) == ["deep_sigh", "breath", "sigh"]  # a light one right after a deep one sounds off
+    f = real(seed=3)
+    got = [f.pick(f.moment(CASE, controller.State(), None, labels, text), {kind: 0.9, "breath": 0.1})
+           for text, labels, kind in [light] * 100]
+    assert {c.id for c in got if c.kind == "sigh"} == {"sigh_3", "sigh_light"}  # the two light ones take turns
+    mood = [f.pick(f.moment(CASE, controller.State(), None, {"mood": 0.9}, "How has your mood been?")) for _ in range(200)]
+    assert not any(c.kind in ("sigh", "deep_sigh") for c in mood)  # the rules give a plain mood question none
 
 
 def test_the_depression_case_still_has_words_for_a_turn_confirmed_after_a_second():
@@ -446,8 +560,8 @@ def test_the_depression_case_still_has_words_for_a_turn_confirmed_after_a_second
     room = fillers.REPLY_S - 0.75  # endpointing min_delay 1.0: confirmed 0.75 s after the student stopped (VAD)
     asks = [PLAIN, "Tell me a bit more about that.", "How long has this been going on?", "Why do you think that is?"]
     got = [f.pick(f.moment(CASE, controller.State(), None, None, asks[i % len(asks)]), room=room) for i in range(400)]
-    assert {c.says for c in got if c} == {"", "hmm", "um", "well", "i mean"}  # "I dunno" and "let's see" are too long
-    assert all(c.seconds <= room - 0.04 for c in got if c and c.says)  # and each ends with time to spare
+    assert {c.says for c in got if c} == {"", "hmm", "um", "well", "dunno"}  # "I dunno", "let's see" too long
+    assert all(c.seconds <= room for c in got if c and c.says)  # and each ends before the reply
 
 
 # ------------------------------------------------------------------ playing
@@ -464,15 +578,11 @@ async def test_a_confirmed_turn_plays_a_clip_and_the_replys_first_audio_cuts_it(
     assert f._source.cleared == 1 and not f.playing and len(f._source.frames) < 100
 
 
-@pytest.mark.parametrize("ended_by", ["the reply's audio", "the student"])
-async def test_a_clip_fades_out_when_the_replys_audio_is_made_or_the_student_speaks(ended_by):
+async def test_a_clip_fades_out_when_the_student_speaks():
     f = made(clip("a", seconds=2.0))
     assert await turn(f, PLAIN) == "a"
     await asyncio.sleep(0.01)
-    if ended_by == "the student":
-        f.user_speaking()
-    else:
-        f.reply_audio()
+    f.user_speaking()
     sent = len(f._source.frames)
     await asyncio.sleep(0.05)
     tail = array("h", b"".join(bytes(fr.data) for fr in f._source.frames[sent:]))
@@ -481,11 +591,24 @@ async def test_a_clip_fades_out_when_the_replys_audio_is_made_or_the_student_spe
     assert f._source.cleared == 0  # nothing is dropped: what was sent plays out, then the fade
 
 
+async def test_the_reply_waits_for_the_clip_to_end_and_a_short_gap():
+    f = made(clip("a", seconds=0.2))
+    assert await turn(f, PLAIN) == "a"
+    t0 = time.monotonic()
+    await f.reply_audio()  # the reply's first audio is ready while the breath still plays
+    waited = time.monotonic() - t0
+    assert not f.playing and len(f._source.frames) == 10  # every frame of the clip was sent: it was not cut short
+    assert f._ended and time.monotonic() - f._ended >= fillers.GAP_S - 0.01 and waited >= fillers.GAP_S
+    t0 = time.monotonic()
+    await f.reply_audio()  # the clip ended more than GAP_S ago: no more waiting
+    assert time.monotonic() - t0 < 0.02
+
+
 async def test_no_clip_when_the_reply_is_already_sounding():
     f = made(clip("a"), clip("b", "a"))
     f.user_speaking()
     f.user_stopped()
-    f.reply_audio()  # a reply made in advance (pregen.py) sounded before the turn was confirmed
+    await f.reply_audio()  # a reply made in advance (pregen.py) sounded before the turn was confirmed
     assert f.turn_confirmed(CASE, controller.State(), None, None, PLAIN) is None and not f.played
     assert await turn(f, PLAIN)
 
@@ -500,7 +623,7 @@ async def test_no_clip_when_the_reply_sounds_while_the_model_is_awaited():
     f.heard("And how have you")
     f.user_stopped()
     task = f.turn_confirmed(CASE, controller.State(), None, None, PLAIN)
-    f.reply_audio()
+    await f.reply_audio()
     await task
     assert not f.played and not f._source.frames
 
@@ -542,7 +665,16 @@ async def test_after_a_clip_the_reply_does_not_open_with_a_sigh_or_a_pause(chunk
     ("hmm", ["Mm-hm. I do."], "Mm-hm. I do."),  # a yes, not a hesitation
     ("hmm", ["Mm."], "Mm."),  # a reply is never trimmed to nothing
     ("um", ["Um"], "Um"),
-    ("i mean", ["I mean, it's fine."], "I mean, it's fine."),  # a phrase is not matched, only a single word
+    ("i mean", ["I mean, it's fine."], "it's fine."),
+    ("i mean", ["I", " mean", "...", " it's fine."], "it's fine."),
+    ("i mean", ["I mean it."], "I mean it."),  # no pause after the words: they are the answer, not a filler
+    ("i dunno", ["I don't know.", " I just feel lost."], "I just feel lost."),  # the same in other words
+    ("i dunno", ["I don’t", " know... I", " just do."], "I just do."),
+    ("dunno", ["Dunno, really", "."], "really."),
+    ("i dunno", ["I don't know why", " it happened."], "I don't know why it happened."),  # the meaning stays
+    ("i dunno", ["I don't know."], "I don't know."),  # a reply is never trimmed to nothing
+    ("let's see", ["Let's see, about", " ten weeks."], "about ten weeks."),
+    ("you know", ["I know."], "I know."),
 ])
 async def test_after_a_spoken_clip_the_reply_does_not_repeat_it(said, chunks, heard):
     f = made(clip("a", says=said))
@@ -647,7 +779,7 @@ async def test_attached_to_a_session_it_asks_the_model_at_the_end_of_speech_once
     s.emit("conversation_item_added", item=types.SimpleNamespace(role="assistant", text_content="[sighs] Not great."))
     says("And how have you been")
     await f.turn_confirmed(CASE, controller.State(), None, None, PLAIN)
-    assert asked == [("And how have you been", "Not great.")] and f.playing
+    assert asked == [("And how have you been", "Not great."), (PLAIN, "Not great.")] and f.playing
     s.emit("agent_state_changed", old_state="thinking", new_state="speaking")  # the reply's first audio
     await asyncio.sleep(0.01)
     assert not f.playing and f._source.cleared == 1

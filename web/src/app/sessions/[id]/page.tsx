@@ -13,7 +13,7 @@ export default function Page({ params }: PageProps<"/sessions/[id]">) {
       }
     >
       {params.then(({ id }) => (
-        <SessionView id={id} />
+        <SessionView key={id} id={id} />
       ))}
     </Suspense>
   );

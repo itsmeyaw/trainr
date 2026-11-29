@@ -20,6 +20,11 @@ def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
         door = c.get(f"/api/sessions/{sid}").json()
         assert door["status"] == "created" and door["case"]["identity"]["name"] == "Jordan Hayes"
         assert "facts" not in door["case"]  # the door note never shows the case's facts
+        # A Case's title names what the Student should find ("... passive suicidal thoughts"): it never leaves the server.
+        assert "title" not in door["case"] and all("title" not in x for x in c.get("/api/cases").json())
+        labels = {x["id"]: x["label"] for x in c.get("/api/cases").json()}  # the two Jordan Hayes cards differ by it
+        assert labels["depression_risk"] is None and labels["depression_risk_irritable"] == "Irritable"
+        assert "suicid" not in c.get("/api/cases").text.lower() and "suicid" not in c.get(f"/api/sessions/{sid}").text.lower()
         assert c.get(door["case"]["portrait"]).headers["content-type"] == "image/jpeg"  # voice-only fallback picture
 
         assert c.post(f"/api/sessions/{sid}/connect").json()["token"]
@@ -30,20 +35,24 @@ def test_session_runs_from_door_note_to_submitted_note(monkeypatch):
         for i, part in enumerate([b"webm-head", b"webm-rest"]):
             assert c.post(f"/api/sessions/{sid}/recording?seq={i}", content=part).status_code == 200
         assert c.post(f"/api/sessions/{sid}/recording?seq=0", content=b"webm-head").json()["parts"] == 2  # a retry
-        assert c.put(f"/api/sessions/{sid}/client-log", json={"events": [{"t": 1.0, "type": "begin_sent"}]}).status_code == 200
+        events = [{"t": None, "type": "avatar_ready"}, {"t": 1.0, "type": "begin_sent"},
+                  {"t": 30.0, "type": "avatar_behaviour", "id": "sigh"}]
+        assert c.put(f"/api/sessions/{sid}/client-log", json={"events": events}).status_code == 200
 
         turn = {"speaker": "patient", "text": "Hello.", "t_start": 1.0, "t_end": 2.0, "cues": ["C3"]}
         assert c.post(f"/api/internal/sessions/{sid}/turns", json=turn).status_code == 403
         assert c.post(f"/api/internal/sessions/{sid}/turns", json=turn, headers={"X-Internal-Token": "test-token"}).status_code == 200
 
         assert c.post(f"/api/sessions/{sid}/submit").status_code == 409  # the note comes after the interview
-        assert c.post(f"/api/sessions/{sid}/end-interview").json()["status"] == "note"
+        noting = c.post(f"/api/sessions/{sid}/end-interview").json()
+        assert noting["status"] == "note" and noting["observed"] == []  # not shown before the note is submitted
         assert c.put(f"/api/sessions/{sid}/note", json={"sections": {"hpc": ["not", "text"]}}).status_code == 422
         assert c.put(f"/api/sessions/{sid}/note", json={"icd10": {"symptoms": {"sleep": "maybe"}}}).status_code == 422
         assert c.put(f"/api/sessions/{sid}/note", json={"icd10": {"symptoms": {"sleep": "absent", "guilt": True}}}).status_code == 200
         assert c.put(f"/api/sessions/{sid}/note", json={"sections": {"hpc": "Low mood."}}).status_code == 200
         done = c.post(f"/api/sessions/{sid}/submit").json()
         assert done["status"] == "submitted" and done["note"]["sections"]["hpc"] == "Low mood."
+        assert done["observed"] == ["1. Sighed at 00:30."]
 
         (data / "sessions" / sid / "out").mkdir(parents=True)
         (data / "sessions" / sid / "out" / "report.html").write_text("<html></html>")
@@ -64,7 +73,7 @@ def _graded_session(c, status, result, submitted=False, difficulty="normal") -> 
         s.submitted_at = now() if submitted else None
     out = Path(os.environ["DATA_DIR"]) / "sessions" / sid
     (out / "out").mkdir(parents=True)
-    for f in ("out/report.html", "student.mp4", "case.yaml"):
+    for f in ("out/report.html", "out/report.json", "out/timeline.json", "student.mp4", "case.yaml"):
         (out / f).write_text("x")
     return sid
 
@@ -82,6 +91,8 @@ def test_the_interview_result_is_withheld_until_the_record_is_submitted():
         r = c.get(f"/api/sessions/{sid}/files/out/report.html")
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
         assert c.get(f"/api/sessions/{sid}/files/student.mp4").status_code == 200
+        for f in ("out/report.json", "out/timeline.json"):  # the Report page reads its checks and evidence times
+            assert c.get(f"/api/sessions/{sid}/files/{f}").status_code == 200
         assert c.get(f"/api/sessions/{sid}/files/case.yaml").status_code == 404  # the case file holds every fact of the Case
 
 

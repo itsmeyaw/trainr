@@ -92,6 +92,14 @@ _Avoid_: encounter, call, station
 The record of one **Interview**: the **Recording**, the **Patient log**, the screen layout with **Calibration**, the **Case**, and for a **Scripted session** its **Labels**.
 _Avoid_: sample, run
 
+**Moment**:
+One reply of the **Patient** in an **Interview** whose note is submitted that carried a **Cue** and said its line; a **Drill** goes back to it.
+_Avoid_: checkpoint, timestamp
+
+**Drill**:
+A two-minute retry of one **Moment**, with the **Patient** in the same state; a **Session** of its own, child of the **Interview**'s, never graded (docs/adr/0010).
+_Avoid_: rewind, replay (the replay is how the state is rebuilt), retake
+
 **Recording**:
 The media of a **Session** captured on the **Student**'s side of the call: their camera and microphone, and the **Patient** as they heard it.
 _Avoid_: video (it includes audio), egress, capture
@@ -205,7 +213,7 @@ A **Status** meaning the **Interview** gave no opportunity for the **Check**, or
 _Avoid_: N/A, missing
 
 **Unverified**:
-A **Status** meaning no answer can be trusted: the **Evidence** failed **Verification**, or the **Judge**'s **Runs** flatly disagreed.
+A **Status** meaning no answer can be trusted: the **Evidence** failed **Verification**, or the **Judge**'s **Runs** flatly disagreed. It also marks a topic when the text of the **Turns** cannot settle whether the **Student** asked about it.
 _Avoid_: uncertain, low confidence
 
 **Run**:
@@ -249,8 +257,12 @@ The first unmet **Check** of a **Criterion** scored below 5, phrased as somethin
 _Avoid_: tip, recommendation
 
 **Report**:
-What the **Student** receives for a **Session**: the **Grade**, the **Domain** scores, each **Criterion**'s **Level** and **Anchor**, its **Findings** with **Evidence** linked to the moment in the **Recording**, and **Next steps**; in the web app, also the **Record grade** and what the **Record** missed.
+What the **Student** receives for a **Session**: the **Grade**, the **Domain** scores, each **Criterion**'s **Level** and **Anchor**, its **Findings** with **Evidence** linked to the moment in the **Recording**, and **Next steps**; in the web app, also the **Record grade**, what the **Record** missed and the **Debrief**.
 _Avoid_: scorecard, feedback form
+
+**Debrief**:
+What the **Student** sees of the **Patient**'s side of the **Interview** as soon as the **Record** is submitted: which **Locked facts** opened and at which turn, and how **Openness** moved and what moved it, replayed from the stored turns through the **Controller** without calling a model. It changes no **Grade**. It covers only the **Patient**'s side, not the **Student**'s own reactions.
+_Avoid_: patient feedback, trust meter
 
 **Record**:
 The psychiatric assessment the **Student** writes after the **Interview**: history, mental state examination, risk assessment, ICD-10 checklist, formulation, diagnosis and plan.

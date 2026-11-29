@@ -229,7 +229,21 @@ def find_facts(note: dict, case: dict, llm: Callable) -> tuple[dict[str, dict], 
     return found, unsupported
 
 
-def audit_icd10(note: dict, case: dict, asked: set[str]) -> dict:
+def _asked(asked: dict[str, dict], topics: list[str]) -> tuple[bool | None, str, str]:
+    """(asked, topic, quote) for a fact or symptom, from asked.judge: asked when any of its topics was, not asked only when
+    none was, otherwise unverified (None), naming the topic left open and the student's words the judge pointed to."""
+    got = {t: asked.get(t) or {} for t in topics}
+    for t, a in got.items():
+        if a.get("asked"):
+            return True, t, a.get("quote", "")
+    unsettled = [t for t in topics if got[t].get("asked") is not False]
+    if not unsettled:
+        return False, topics[0], ""
+    t = next((t for t in unsettled if got[t].get("quote")), unsettled[0])
+    return None, t, got[t].get("quote", "")
+
+
+def audit_icd10(note: dict, case: dict, asked: dict[str, dict]) -> dict:
     truth, icd = case["icd10"], note.get("icd10") or {}
     ticks = icd.get("symptoms") or {}
     rows = []
@@ -237,7 +251,7 @@ def audit_icd10(note: dict, case: dict, asked: set[str]) -> dict:
         present, m = k in truth["present"], mark(ticks.get(k))
         ticked = m == "present"
         rows.append({"symptom": k, "label": label, "present": present, "ticked": ticked, "ruled_out": m == "absent",
-                     "asked": SYMPTOM_TOPIC[k] in asked,
+                     "asked": _asked(asked, [SYMPTOM_TOPIC[k]])[0],
                      "status": "correct" if present == ticked else ("missed" if present else "wrong")})
     duration = bool(icd.get("duration_2_weeks"))
     code = _code(icd.get("code")) or _code((note.get("sections") or {}).get("diagnosis"))
@@ -265,7 +279,9 @@ def audit_risk(note: dict, case: dict, found: dict[str, dict]) -> dict:
 # ---------------------------------------------------------------- stage 2
 
 
-def _judge_run(llm: Callable, system: str, checks: dict[str, str], text: str) -> dict[str, dict]:
+def _judge_run(llm: Callable, system: str, checks: dict[str, str], verify: Callable[[str], bool],
+               source: str = "the note") -> dict[str, dict]:
+    """One Run over the checks; `verify` tells whether a quote is from `source`, the text being judged."""
     prompt = "Checks:\n" + "\n".join(f"- {cid}: {t}" for cid, t in checks.items()) + "\nReturn one result per check."
     feedback, out = "", {}
     for attempt in range(2):
@@ -275,13 +291,13 @@ def _judge_run(llm: Callable, system: str, checks: dict[str, str], text: str) ->
             cid = r.get("check")
             if cid not in checks or cid in out:
                 continue
-            quotes = [q for q in r.get("quotes", []) if quote_matches(q, text)]
+            quotes = [q for q in r.get("quotes", []) if verify(q)]
             status, note = r.get("status", "absent"), r.get("note", "")
             if status in ("present", "partial") and not quotes:
-                problems.append(f"{cid}: status {status} needs an exact quote from the note")
+                problems.append(f"{cid}: status {status} needs an exact quote from {source}")
                 status = "unverified"
             if emotion_claims(note):
-                problems.append(f"{cid}: describe the note, not the student")
+                problems.append(f"{cid}: describe {source}, not the student")
                 note = ""
             out[cid] = {"status": status, "quotes": quotes[:3], "note": note}
         problems += [f"missing result for {c}" for c in checks if c not in out]
@@ -296,7 +312,7 @@ def judge_checks(note: dict, case: dict, llm: Callable, runs: int = 3) -> dict[s
     checks = {c["id"]: c["text"] for crit in RUBRIC["criteria"] for c in crit.get("checks", [])}
     system = f"{CHECK_RULES}\n\n## Case facts\n{_facts_text(case)}\n\n## The student's note\n{render(note)}"
     with ThreadPoolExecutor(runs) as pool:
-        results = list(pool.map(lambda _: _judge_run(llm, system, checks, text), range(runs)))
+        results = list(pool.map(lambda _: _judge_run(llm, system, checks, lambda q: quote_matches(q, text)), range(runs)))
     merged = {}
     for cid in checks:
         votes = [r[cid] for r in results]
@@ -317,7 +333,10 @@ def _level(results: list[dict]) -> int | None:
     return score.level(sum(CREDIT[s] for s in judged) / len(judged))
 
 
-def grade(note: dict, case: dict, asked: set[str], llm: Callable = bedrock_llm, runs: int = 3) -> dict:
+def grade(note: dict, case: dict, asked: dict[str, dict], llm: Callable = bedrock_llm, runs: int = 3,
+          unlocked: list[str] | None = None) -> dict:
+    """`asked` comes from asked.judge; `unlocked` is the agent's last state, so a locked fact that never opened is known
+    to be one the patient could not tell. Neither changes a level or the grade."""
     found, unsupported = find_facts(note, case, llm)
     icd, risk = audit_icd10(note, case, asked), audit_risk(note, case, found)
     judged = judge_checks(note, case, llm, runs)
@@ -359,16 +378,21 @@ def grade(note: dict, case: dict, asked: set[str], llm: Callable = bedrock_llm, 
     cap = RUBRIC["cap"]["grade"]
     if capped and g is not None and g < cap:  # letters sort A < B < … : a better grade than the cap
         g = cap
+    listed = []
+    for i in must:
+        a, _, q = _asked(asked, facts[i]["topics"])
+        listed.append({"id": i, "text": facts[i]["text"], **found[i], "asked": a, "asked_quote": q})
+    untold = set() if unlocked is None else {f["id"] for f in case["facts"] if f.get("locked") and f["id"] not in unlocked}
     return {
         "rubric_version": RUBRIC["version"], "grade": g, "overall": overall, "capped": capped,
         "cap_reason": RUBRIC["cap"]["reason"] if capped else None, "domains": domains, "criteria": criteria,
         "icd10": icd, "risk": risk,
-        "facts": [{"id": i, "text": facts[i]["text"], **found[i],
-                   "asked": any(t in asked for t in facts[i]["topics"])} for i in must],
+        "facts": listed,
         "errors": [{"quote": found[i]["quote"], "problem": f"Contradicts the interview: {facts[i]['text']}."} for i in contradicted]
                   + [{"quote": u["quote"], "problem": u["problem"]} for u in unsupported],
-        "feedback": feedback(case, found, icd, risk, asked),
+        "feedback": feedback(case, found, icd, risk, asked, untold),
         "next_steps": next_steps(criteria),
+        "asked": asked,
     }
 
 
@@ -376,21 +400,30 @@ def _topic(t: str) -> str:
     return t.replace("_", " ")
 
 
-def feedback(case: dict, found: dict, icd: dict, risk: dict, asked: set[str]) -> list[dict]:
-    """What was missed, in the order a student can act on it: never asked, asked but not recorded, recorded wrongly."""
+def feedback(case: dict, found: dict, icd: dict, risk: dict, asked: dict[str, dict], untold: set[str] = frozenset()) -> list[dict]:
+    """What was missed, in the order a student can act on it: never asked, asked but not recorded, recorded wrongly.
+    "Not asked" only when asked.judge settled it; a fact in `untold` never reached the patient's prompt."""
     facts, out = {f["id"]: f for f in case["facts"]}, []
     for i in case["record"]["must_document"]:
         if found[i]["status"] != "absent":
             continue
         f = facts[i]
-        if any(t in asked for t in f["topics"]):
-            out.append({"kind": "not_recorded", "text": f"You asked about {_topic(f['topics'][0])} but the note does not record: {f['text']}."})
+        a, t, q = _asked(asked, f["topics"])
+        topic, quote = _topic(t), {"quote": q} if q else {}
+        if a and i in untold:
+            out.append({"kind": "not_told", "text": f"You asked about {topic}, but the patient did not tell you: {f['text']}.", **quote})
+        elif a:
+            out.append({"kind": "not_recorded", "text": f"You asked about {topic} but the note does not record: {f['text']}.", **quote})
+        elif a is False:
+            out.append({"kind": "not_asked", "text": f"Not asked in the interview ({topic}): {f['text']}."})
         else:
-            out.append({"kind": "not_asked", "text": f"Not asked in the interview ({_topic(f['topics'][0])}): {f['text']}."})
+            out.append({"kind": "not_recorded", "text": f"The note does not record: {f['text']}. "
+                                                        f"Whether you asked about {topic} could not be verified.", **quote})
     for r in icd["rows"]:
         if r["status"] == "missed":
-            how = ("You marked it absent" if r["ruled_out"] else
-                   "You asked about it but did not tick it" if r["asked"] else "Not asked in the interview")
+            how = "You marked it absent" if r["ruled_out"] else {
+                True: "You asked about it but did not tick it", False: "Not asked in the interview"}.get(
+                r["asked"], "It is not ticked, and whether you asked about it could not be verified")
             out.append({"kind": "icd10", "text": f"ICD-10 '{r['label']}' is present. {how}."})
         elif r["status"] == "wrong":
             out.append({"kind": "icd10", "text": f"ICD-10 '{r['label']}' was ticked, but the patient does not have it."})
