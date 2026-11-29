@@ -28,6 +28,8 @@
 - {patient: "Sorry, I'm not", student: "Yeah, I'm gonna do one on breakdown.", never: [psychiatric_history]}
 - {patient: "Sorry, I'm not", student: "Hmm? I'm gonna do one on breakdown, self-harm, Samaritans, redundancy, insomnia, CBT, GP.", never: [work_finances, sleep, stacked_questions, psychiatric_history]}
 - {patient: "Sorry, I'm not", student: "Ja, beide mache ich gerade auch, ja. Okay.", never: [closing, family_history]}
+- {patient: "Some days I wonder what the point of carrying on is.", student: "Okay. I'll ask about the plan next. Yeah.", never: [suicide_plan_intent_means]}
+- {patient: "My sister pushed me to see my GP about three weeks ago.", student: "Sorry, is it recording? Yeah, I think it's working.", never: [stacked_questions, closing]}
 
 # --- written turns: one label each, with near misses
 - {patient: "I've just been feeling really low.", student: "Do you have any physical health problems?", want: [medical_history]}

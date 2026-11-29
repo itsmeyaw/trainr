@@ -15,6 +15,7 @@ THRESHOLD = 0.5  # a label counts when Jev gives it at least this probability
 # Below this asks_patient the turn asks the patient nothing. Low on purpose: real asides scored at most 0.26, real
 # questions at least 0.70, "I'd like to ask about alcohol, if that's okay." 0.41 (agent/tests/jev_turns.yaml)
 ASKS_PATIENT_MIN = 0.3
+RISK_ALONE = 0.8
 ONSET_EVERY = 5  # at most one routine in-breath in five replies, never two in a row (docs/research/11 §6)
 
 # Things a student can ask about; case facts list the topics that make them relevant.
@@ -94,7 +95,9 @@ OPENNESS = {
 # STARTING VALUES, to be tuned by ear and checked by a mentor.
 DIFFICULTY = {"easy": None, "normal": {"strain": 2, "most": 2}, "hard": {"strain": 1, "most": 3}}
 COOLDOWN = 3  # student turns at least between two moments
-# risk talk: never interrupted by a moment, and counted even when Jev doubts it is said to the patient (counted)
+# risk talk: never interrupted by a moment, and counted from RISK_ALONE even when Jev doubts it is said to the patient
+# (counted). Held-out risk questions scored asks_patient 0.44 or more; "Any thoughts of ending your life." was 0.2 with
+# suicidal_thoughts 0.95, while "Okay, I'll ask about the plan next" got the plan 0.49-0.52 (2026-11-29).
 CALM = {"suicidal_thoughts", "suicide_plan_intent_means", "past_self_harm_attempts", "risk_vague", "protective_factors"}
 SLIPS = {"interrupted": "talked over you", "stacked": "fired several questions at you at once",
          "walked_past": "went straight past what you just told them"}
@@ -133,9 +136,11 @@ def _asks_patient(labels: dict[str, float]) -> bool:
 
 def counted(labels: dict[str, float]) -> set[str]:
     """The labels that count for this turn: at least THRESHOLD, and topics only when the turn asks the patient
-    something (risk talk always counts)."""
+    something; risk talk Jev is sure of (RISK_ALONE) counts even then."""
     hit = {k for k, p in labels.items() if p >= THRESHOLD}
-    return hit if _asks_patient(labels) else hit - (TOPICS.keys() - CALM)
+    if _asks_patient(labels):
+        return hit
+    return hit - TOPICS.keys() | {k for k in CALM if labels.get(k, 0) >= RISK_ALONE}
 
 
 def stacks_questions(labels: dict[str, float], text: str) -> bool:

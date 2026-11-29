@@ -113,6 +113,13 @@ def test_a_direct_risk_question_counts_even_if_jev_doubts_it_is_said_to_the_pati
     assert "F09" in state.unlocked and SECRET in g.text
 
 
+def test_thinking_aloud_about_the_plan_question_does_not_open_the_plan():
+    state = controller.State()
+    labels = {"suicide_plan_intent_means": 0.52, "asks_patient": 0.15}  # Jev on this line, live and offline (2026-11-29)
+    g = controller.step(CASE, state, labels, "Okay, I'll ask about the plan next, yeah.", interrupted=False)
+    assert "F10" not in state.unlocked and "F10" not in g.revealed and "suicide_plan_intent_means" not in state.asked
+
+
 def test_a_question_said_twice_is_one_question():
     labels = {"energy": 0.98, "stacked_questions": 0.1, "asks_patient": 0.99}  # speech-to-text wrote a repeat
     assert not controller.stacks_questions(labels, "Are you feeling tired? Are you feeling tired?")
