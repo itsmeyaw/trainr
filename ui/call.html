@@ -263,11 +263,6 @@
   .check h2 { margin: 0 0 12px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
   .cam { position: relative; aspect-ratio: 4 / 3; border-radius: 14px; overflow: hidden; background: var(--panel-2); }
   .cam video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
-  .cam .oval {
-    position: absolute; left: 50%; top: 46%; width: 42%; height: 66%; transform: translate(-50%, -50%);
-    border: 2px dashed color-mix(in srgb, var(--accent) 80%, #fff); border-radius: 50%;
-    box-shadow: 0 0 0 999px rgba(0,0,0,.28);
-  }
   .cam-tip { position: absolute; left: 10px; bottom: 10px; padding: 3px 9px; border-radius: 999px; font-size: 12px;
     background: rgba(0,0,0,.55); color: #fff; backdrop-filter: blur(6px); }
   .meter { display: flex; gap: 3px; height: 6px; margin: 12px 0 6px; }
@@ -434,7 +429,6 @@
       <h2 id="checkTitle">Camera and microphone</h2>
       <div class="cam">
         <video id="cam" autoplay muted playsinline aria-label="Your camera"></video>
-        <div class="oval" aria-hidden="true"></div>
         <span class="cam-tip" id="camTip">Starting your camera…</span>
       </div>
       <div class="meter" id="meter" aria-hidden="true"></div>
@@ -447,7 +441,7 @@
     </section>
   </div>
   <div class="go">
-    <p id="goText">Read the referral and check your camera. Vippy then shows you three spots to look at, and the interview starts.</p>
+    <p id="goText">Read the referral and check your camera. Vippy then asks you to look at your camera for a moment, and the interview starts.</p>
     <button class="start-call" id="startCall" disabled>Start the call
       <svg class="i" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
     <small id="goHint" aria-live="polite">Needs a working camera and microphone.</small>
@@ -679,7 +673,7 @@ $("slipFields").innerHTML = (REVIEW ? [
 if (REVIEW) {
   $("slipTitle").textContent = "Clinic letter";
   document.querySelector(".slip").classList.add("letter");
-  $("goText").textContent = "Read the clinic letter and check your camera. Vippy then shows you three spots to look at, and the review starts.";
+  $("goText").textContent = "Read the clinic letter and check your camera. Vippy then asks you to look at your camera for a moment, and the review starts.";
   showFirstNote();
 }
 }
@@ -728,7 +722,7 @@ function startCheck() {
     const v = $("cam"); v.srcObject = s;
     v.onloadeddata = () => {
       media.cam = true; setCheck("ckCam", "ok", "Working");
-      $("camTip").textContent = "Fit your face in the oval";
+      $("camTip").textContent = "Your camera";
       refreshGo();
     };
     media.ac = new AudioContext(); void media.ac.resume();
@@ -766,15 +760,12 @@ addEventListener("pagehide", stopMedia);
 startCheck();
 refreshGo();
 
-/* ---- gaze calibration: Vippy visits three spots, 4 s each, before the patient speaks (ADR 0008) ---- */
+/* ---- gaze calibration: one spot, the camera (eye contact), 4 s, before the patient speaks ---- */
 const HOLD_MS = 4000, MOVE_MS = 650;
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
-const centre = (el) => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
 const rect = (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y, width: r.width, height: r.height }; };
 const SPOTS = [
   { target: "camera", text: "Look at your camera", at: () => [innerWidth / 2, 48] },
-  { target: "patient", text: `Now look at ${CASE.patient.name.split(" ")[0]}'s face`, at: () => centre(document.querySelector(".tile.live-figure") || document.querySelector(".avatar")) },
-  { target: "notes", text: "Now look at your notes", at: () => centre(document.querySelector(".notes .paper")) },
 ];
 async function calibrate(clock) {
   const t0 = performance.now(), now = clock || (() => +((performance.now() - t0) / 1000).toFixed(3));
@@ -787,7 +778,7 @@ async function calibrate(clock) {
     const [x, y] = s.at();
     guide.style.left = `${x}px`; guide.style.top = `${y}px`;
     $("guideText").textContent = s.text;
-    $("guideStep").textContent = `${i + 1} of ${SPOTS.length} · keep looking until the ring fills`;
+    $("guideStep").textContent = SPOTS.length > 1 ? `${i + 1} of ${SPOTS.length} · keep looking until the ring fills` : "Keep looking until the ring fills";
     say.classList.remove("swap"); void say.offsetWidth; say.classList.add("swap");
     ring.classList.remove("run"); void ring.getBoundingClientRect();
     await wait(MOVE_MS);                       // let Vippy arrive and the eyes follow
