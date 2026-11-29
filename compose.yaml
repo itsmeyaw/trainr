@@ -52,6 +52,9 @@ services:
       INTERNAL_TOKEN: ${INTERNAL_TOKEN:?set INTERNAL_TOKEN in .env}
       AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?set AWS_ACCESS_KEY_ID in .env}
       AWS_DEFAULT_REGION: us-east-1
+      DATA_DIR: /data
+    volumes:
+      - ./data/app:/data  # published generated cases (/data/cases)
     depends_on: [api]
     restart: unless-stopped
 

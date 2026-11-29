@@ -49,6 +49,7 @@ from trainr_agent.timing import Preflight, first_sound, words
 
 log = logging.getLogger("trainr.agent")
 CASES = Path(__file__).resolve().parents[2] / "scenarios" / "cases"
+GENERATED = Path(os.environ.get("DATA_DIR", Path(__file__).resolve().parents[2] / "data" / "app")) / "cases"  # published by the case generator
 API = os.environ.get("API_URL", "http://localhost:8000")
 TOKEN = os.environ.get("INTERNAL_TOKEN", "")
 REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
@@ -481,10 +482,18 @@ def difficulty_of(meta: dict) -> str:
     return picked
 
 
+def case_file(case_id: str) -> Path:
+    """The repo's case, else a published generated one. The API checked the id when it created the session."""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", case_id):
+        raise ValueError(f"bad case id {case_id!r}")
+    p = CASES / f"{case_id}.yaml"
+    return p if p.is_file() else GENERATED / f"{case_id}.yaml"
+
+
 @server.rtc_session(agent_name=os.environ.get("AGENT_NAME", "trainr-patient"))
 async def entrypoint(ctx: JobContext) -> None:
     meta = json.loads(ctx.job.metadata or "{}")
-    sid, case = meta["session_id"], yaml.safe_load((CASES / f"{meta['case_id']}.yaml").read_text())
+    sid, case = meta["session_id"], yaml.safe_load(case_file(meta["case_id"]).read_text())
     http = aiohttp.ClientSession(headers={"X-Internal-Token": TOKEN})
     pending: set[asyncio.Task] = set()
 
