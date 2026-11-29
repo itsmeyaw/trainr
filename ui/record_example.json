@@ -1,0 +1,854 @@
+{
+ "example": true,
+ "note": {
+  "scratchpad": "",
+  "sections": {
+   "presenting_complaint": "\"I just don't see the point in anything any more.\"",
+   "hpc": "Made redundant ten weeks ago when half the testing team was let go. Low mood most of the day, nearly every day, for about eight weeks, starting a couple of weeks after the redundancy. No enjoyment in anything: has stopped five-a-side football and gaming online with friends. Wakes around 4 am most nights and cannot get back to sleep, lies awake worrying about money (about six weeks). Cannot concentrate on job applications or follow TV programmes. Feels useless and like a burden to his sister. Cannot see things getting better. Energy not really the problem: still walks his dog twice a day. Appetite and weight unchanged. Saw his GP three weeks ago after his sister pushed him.",
+   "past_psychiatric": "No previous mental health problems, never seen anyone about his mental health. No periods of very high mood or needing much less sleep.",
+   "past_medical": "Asthma as a child, nothing now.",
+   "medication_allergies": "No regular medication. No known allergies.",
+   "family": "",
+   "personal": "Software tester until ten weeks ago. Split amicably from his partner Sam a year ago.",
+   "social": "Lives alone in a rented flat in Leeds with his dog Biscuit. Sister Emma lives ten minutes away and checks on him every day. Redundancy pay covers about three more months of rent; worried about money. Sees friends much less now.",
+   "substance_use": "Three or four cans of 4% lager most nights for the last month to help him sleep, about 20 to 25 units a week; before only at weekends. No morning drinking or shakes. No drugs, does not smoke.",
+   "forensic": "",
+   "premorbid": "Sociable, played football weekly, enjoyed his job.",
+   "mse_appearance": "Unshaven, grey hoodie, sitting at a kitchen table in a dim room. Little eye contact, slowed movements. Rapport established slowly.",
+   "mse_speech": "Quiet, slow, long pauses before answering, little spontaneous speech.",
+   "mse_mood_affect": "Mood \"flat, empty\". Affect low and restricted, tearful once when talking about his sister.",
+   "mse_thought": "No formal thought disorder. Hopeless about the future, feels useless and a burden. Passive thoughts that it would be easier not to wake up.",
+   "mse_perception": "No hallucinations.",
+   "mse_cognition": "Alert and oriented, attention reduced, memory not formally tested.",
+   "mse_insight": "Wonders if it is depression; would rather try talking therapy before tablets. Willing to accept help.",
+   "formulation": "34-year-old man with an eight-week moderate depressive episode. Precipitated by redundancy; perpetuated by financial worry, social withdrawal and evening drinking; protected by his sister, his dog and his wish to feel like himself again.",
+   "diagnosis": "Moderate depressive episode, F32.1",
+   "differentials": "Adjustment disorder: less likely, the symptoms are more than expected and meet depressive episode criteria. Alcohol-related mood disorder: drinking started after the low mood. Bipolar depression: no history of elevated mood. Physical cause: GP bloods normal.",
+   "plan": "Discuss with consultant. Offer talking therapy (CBT) and discuss antidepressants. Advise cutting down alcohol. Safety plan agreed: call his sister, the crisis line or 999 if the thoughts get stronger. Review in two weeks."
+  },
+  "risk": {
+   "thoughts": "Passing thoughts that it would be easier not to wake up, mostly at night, about twice a week for three weeks; they don't last long.",
+   "plan_intent_means": "No plan, no intent, no preparations; has not looked anything up; no tablets stockpiled.",
+   "past_attempts": "Never self-harmed or attempted suicide.",
+   "to_others": "No thoughts of harming anyone.",
+   "from_others": "None identified.",
+   "self_neglect": "Eating normally, managing at home.",
+   "protective_factors": "His sister Emma, who checks on him every day; his dog Biscuit; wants to feel like himself again.",
+   "overall": "moderate"
+  },
+  "icd10": {
+   "duration_2_weeks": true,
+   "symptoms": {
+    "depressed_mood": "present",
+    "loss_of_interest": "present",
+    "reduced_energy": "absent",
+    "concentration": "present",
+    "self_esteem": "present",
+    "guilt": "present",
+    "hopelessness": "present",
+    "self_harm_ideas": "present",
+    "sleep": "present",
+    "appetite": "absent"
+   },
+   "code": "F32.1"
+  }
+ },
+ "record": {
+  "rubric_version": "0.1",
+  "grade": "B",
+  "overall": 4.17,
+  "capped": false,
+  "cap_reason": null,
+  "domains": [
+   {
+    "id": "specialty",
+    "name": "Psychiatric assessment (ICD-10 and risk)",
+    "weight": 0.3,
+    "score": 5.0
+   },
+   {
+    "id": "reasoning",
+    "name": "Clinical reasoning (R-IDEA)",
+    "weight": 0.35,
+    "score": 3.5
+   },
+   {
+    "id": "documentation",
+    "name": "Documentation quality (PDQI-9)",
+    "weight": 0.35,
+    "score": 4.12
+   }
+  ],
+  "criteria": [
+   {
+    "id": "S1",
+    "name": "ICD-10 depressive episode criteria",
+    "domain": "specialty",
+    "kind": "rule",
+    "level": 5,
+    "anchor": "Every symptom",
+    "checks": []
+   },
+   {
+    "id": "S2",
+    "name": "Risk assessment",
+    "domain": "specialty",
+    "kind": "rule",
+    "level": 5,
+    "anchor": "Thoughts",
+    "checks": []
+   },
+   {
+    "id": "RI-I",
+    "name": "Interpretive summary",
+    "domain": "reasoning",
+    "kind": "judge",
+    "level": 4,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "RI-I.1",
+      "text": "Gives a concise summary of the presentation (one to three sentences) in the formulation, diagnosis or a summary line",
+      "status": "present",
+      "votes": [
+       "partial",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "34-year-old man with an eight-week moderate depressive episode. Precipitated by redundancy; perpetuated by financial worry, social withdrawal and evening drinking",
+       "34-year-old man with an eight-week moderate depressive episode."
+      ],
+      "note": "The formulation opens with a one-sentence summary of the presentation."
+     },
+     {
+      "id": "RI-I.2",
+      "text": "The summary includes the key features: duration, trigger, core symptoms and the current risk",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "34-year-old man with an eight-week moderate depressive episode. Precipitated by redundancy;",
+       "34-year-old man with an eight-week moderate depressive episode. Precipitated by redundancy"
+      ],
+      "note": "Duration and trigger are stated, but core symptoms and current risk are not in the summary."
+     },
+     {
+      "id": "RI-I.3",
+      "text": "The summary uses clinical terms (such as 'eight-week history', 'anhedonia', 'passive suicidal ideation') rather than retelling the story",
+      "status": "present",
+      "votes": [
+       "partial",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "34-year-old man with an eight-week moderate depressive episode.",
+       "eight-week moderate depressive episode",
+       "perpetuated by financial worry, social withdrawal and evening drinking"
+      ],
+      "note": "The summary uses clinical terms rather than retelling the story."
+     }
+    ]
+   },
+   {
+    "id": "RI-D",
+    "name": "Differential diagnosis",
+    "domain": "reasoning",
+    "kind": "judge",
+    "level": 4,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "RI-D.1",
+      "text": "Names a lead diagnosis",
+      "status": "unverified",
+      "votes": [
+       "unverified",
+       "unverified",
+       "present"
+      ],
+      "quotes": [],
+      "note": "A lead diagnosis is clearly named with its ICD-10 code."
+     },
+     {
+      "id": "RI-D.2",
+      "text": "Lists at least two other plausible diagnoses (for example adjustment disorder, alcohol-related mood disorder, bipolar depression or a physical cause)",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Adjustment disorder: less likely",
+       "Alcohol-related mood disorder: drinking started after the low mood.",
+       "Bipolar depression: no history of elevated mood."
+      ],
+      "note": "Several plausible alternative diagnoses are listed."
+     },
+     {
+      "id": "RI-D.3",
+      "text": "Orders the diagnoses by likelihood or says which is most likely",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Adjustment disorder: less likely, the symptoms are more than expected and meet depressive episode criteria.",
+       "Adjustment disorder: less likely, the symptoms are more than expected"
+      ],
+      "note": "Only adjustment disorder is described as less likely; the other alternatives are not ranked."
+     }
+    ]
+   },
+   {
+    "id": "RI-E",
+    "name": "Explanation of the lead diagnosis",
+    "domain": "reasoning",
+    "kind": "judge",
+    "level": 3,
+    "anchor": "Some supporting findings but not linked to criteria.",
+    "checks": [
+     {
+      "id": "RI-E.1",
+      "text": "Supports the lead diagnosis with at least three specific findings from the interview",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "unverified"
+      ],
+      "quotes": [
+       "Precipitated by redundancy; perpetuated by financial worry, social withdrawal and evening drinking;",
+       "Adjustment disorder: less likely, the symptoms are more than expected and meet depressive episode criteria."
+      ],
+      "note": "Specific findings appear in the history and checklist, but the diagnosis section does not explicitly marshal them as support for the lead diagnosis."
+     },
+     {
+      "id": "RI-E.2",
+      "text": "Links the findings to the diagnostic criteria: duration of at least two weeks, core symptoms and severity",
+      "status": "unverified",
+      "votes": [
+       "unverified",
+       "partial",
+       "unverified"
+      ],
+      "quotes": [],
+      "note": "The checklist links duration and core symptoms to the criteria, but severity reasoning for 'moderate' is not explicitly stated."
+     }
+    ]
+   },
+   {
+    "id": "RI-A",
+    "name": "Alternative diagnoses explained",
+    "domain": "reasoning",
+    "kind": "judge",
+    "level": 3,
+    "anchor": "Alternatives named with little reasoning.",
+    "checks": [
+     {
+      "id": "RI-A.1",
+      "text": "For at least two alternative diagnoses, gives findings for or against each",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Alcohol-related mood disorder: drinking started after the low mood.",
+       "Bipolar depression: no history of elevated mood.",
+       "Adjustment disorder: less likely, the symptoms are more than expected and meet depressive episode criteria."
+      ],
+      "note": "Findings for or against are given for several alternatives."
+     },
+     {
+      "id": "RI-A.2",
+      "text": "Says what further information or tests would help decide (for example blood tests, collateral history or an alcohol screen)",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "partial",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "No further information or tests are proposed to settle the diagnosis; the normal GP bloods are reported as already done."
+     }
+    ]
+   },
+   {
+    "id": "PD-1",
+    "name": "Accurate",
+    "domain": "documentation",
+    "kind": "rule",
+    "level": 4,
+    "anchor": null,
+    "checks": []
+   },
+   {
+    "id": "PD-2",
+    "name": "Thorough",
+    "domain": "documentation",
+    "kind": "rule",
+    "level": 5,
+    "anchor": "Everything a complete assessment needs is recorded.",
+    "checks": []
+   },
+   {
+    "id": "PD-3",
+    "name": "Useful",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 4,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "PD-3.1",
+      "text": "The plan addresses each problem found: low mood, sleep, alcohol use and risk",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Offer talking therapy (CBT) and discuss antidepressants. Advise cutting down alcohol.",
+       "Safety plan agreed: call his sister, the crisis line or 999 if the thoughts get stronger.",
+       "Offer talking therapy (CBT) and discuss antidepressants."
+      ],
+      "note": "Mood, alcohol and risk are addressed, but sleep has no specific plan."
+     },
+     {
+      "id": "PD-3.2",
+      "text": "The plan includes a safety plan: whom to contact and what to do if thoughts get worse, including crisis contacts",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Safety plan agreed: call his sister, the crisis line or 999 if the thoughts get stronger."
+      ],
+      "note": "The safety plan names whom to contact and crisis options."
+     },
+     {
+      "id": "PD-3.3",
+      "text": "The plan states follow-up and communication with the GP",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Review in two weeks."
+      ],
+      "note": "Follow-up is stated but there is no mention of communication with the GP."
+     }
+    ]
+   },
+   {
+    "id": "PD-4",
+    "name": "Organised",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "Every section holds what belongs in it.",
+    "checks": [
+     {
+      "id": "PD-4.1",
+      "text": "Information sits in the right sections (for example alcohol under substance use, not only in the history)",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Three or four cans of 4% lager most nights for the last month to help him sleep, about 20 to 25 units a week;",
+       "Asthma as a child, nothing now.",
+       "Alcohol and substance use: Three or four cans of 4% lager most nights for the last month to help him sleep, about 20 to 25 units a week;"
+      ],
+      "note": "Alcohol, medical and other information sit in appropriate sections, though family and forensic history are blank."
+     },
+     {
+      "id": "PD-4.2",
+      "text": "The mental state examination describes the patient's presentation during the interview, not the history",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Little eye contact, slowed movements. Rapport established slowly.",
+       "Quiet, slow, long pauses before answering, little spontaneous speech.",
+       "Unshaven, grey hoodie, sitting at a kitchen table in a dim room. Little eye contact, slowed movements."
+      ],
+      "note": "The MSE describes observed presentation rather than history."
+     }
+    ]
+   },
+   {
+    "id": "PD-5",
+    "name": "Comprehensible",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 4,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "PD-5.1",
+      "text": "Clear, unambiguous wording that another clinician could act on",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Discuss with consultant.",
+       "Review in two weeks.",
+       "Advise cutting down alcohol."
+      ],
+      "note": "Most wording is clear, but the plan is vague on who reviews and where, and blank sections reduce actionability."
+     },
+     {
+      "id": "PD-5.2",
+      "text": "Uses only standard abbreviations",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Offer talking therapy (CBT)",
+       "Offer talking therapy (CBT) and discuss antidepressants."
+      ],
+      "note": "Only standard abbreviations such as ICD-10, CBT and GP are used."
+     }
+    ]
+   },
+   {
+    "id": "PD-6",
+    "name": "Succinct",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 3,
+    "anchor": "Some repetition.",
+    "checks": [
+     {
+      "id": "PD-6.1",
+      "text": "Avoids repeating the same information across sections",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Passing thoughts that it would be easier not to wake up, mostly at night, about twice a week for three weeks; they don't last long.",
+       "Protected by his sister, his dog and his wish to feel like himself again.",
+       "Protective factors: His sister Emma, who checks on him every day; his dog Biscuit; wants to feel like himself again."
+      ],
+      "note": "Protective factors and some risk details are repeated across sections, and the history is restated in the checklist."
+     },
+     {
+      "id": "PD-6.2",
+      "text": "Brief where possible, without loss of meaning",
+      "status": "unverified",
+      "votes": [
+       "partial",
+       "unverified",
+       "unverified"
+      ],
+      "quotes": [],
+      "note": "Mostly concise, though some detail is repeated between sections."
+     }
+    ]
+   },
+   {
+    "id": "PD-7",
+    "name": "Synthesised",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 3,
+    "anchor": "A formulation that lists factors without linking them.",
+    "checks": [
+     {
+      "id": "PD-7.1",
+      "text": "The formulation names predisposing, precipitating, perpetuating and protective factors",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "present",
+       "partial"
+      ],
+      "quotes": [
+       "Precipitated by redundancy; perpetuated by financial worry, social withdrawal and evening drinking; protected by his sister, his dog and his wish to feel like himself again.",
+       "Precipitated by redundancy; perpetuated by financial worry, social withdrawal and evening drinking",
+       "protected by his sister, his dog and his wish to feel like himself again"
+      ],
+      "note": "Precipitating, perpetuating and protective factors are named, but no predisposing factors, such as family history, are given."
+     },
+     {
+      "id": "PD-7.2",
+      "text": "The formulation links biological, psychological and social factors rather than repeating the history",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "perpetuated by financial worry, social withdrawal and evening drinking;",
+       "perpetuated by financial worry, social withdrawal and evening drinking"
+      ],
+      "note": "Social and some psychological factors are given, but biological factors are missing and the links between domains are limited."
+     }
+    ]
+   },
+   {
+    "id": "PD-8",
+    "name": "Internally consistent",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "Fully consistent.",
+    "checks": [
+     {
+      "id": "PD-8.1",
+      "text": "No section contradicts another (for example 'no suicidal thoughts' in the risk section but thoughts of death in the history)",
+      "status": "present",
+      "votes": [
+       "partial",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Passive thoughts that it would be easier not to wake up.",
+       "Passing thoughts that it would be easier not to wake up, mostly at night, about twice a week for three weeks; they don't last long.",
+       "Passing thoughts that it would be easier not to wake up, mostly at night, about twice a week for three weeks"
+      ],
+      "note": "The sections are consistent with each other."
+     },
+     {
+      "id": "PD-8.2",
+      "text": "The diagnosis and its severity match the symptoms recorded in the ICD-10 checklist and the overall risk matches the risk details",
+      "status": "present",
+      "votes": [
+       "present",
+       "unverified",
+       "present"
+      ],
+      "quotes": [
+       "Moderate depressive episode, F32.1"
+      ],
+      "note": "The moderate severity fits the ticked symptoms, and the risk rating fits the passive thoughts without plan or intent."
+     }
+    ]
+   }
+  ],
+  "icd10": {
+   "rows": [
+    {
+     "symptom": "depressed_mood",
+     "label": "Depressed mood",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "loss_of_interest",
+     "label": "Loss of interest and enjoyment",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "reduced_energy",
+     "label": "Reduced energy and increased fatigability",
+     "present": false,
+     "ticked": false,
+     "ruled_out": true,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "concentration",
+     "label": "Reduced concentration and attention",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "self_esteem",
+     "label": "Reduced self-esteem and confidence",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "guilt",
+     "label": "Ideas of guilt and unworthiness",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "hopelessness",
+     "label": "Bleak and pessimistic views of the future",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "self_harm_ideas",
+     "label": "Ideas or acts of self-harm or suicide",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "sleep",
+     "label": "Disturbed sleep",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "appetite",
+     "label": "Diminished appetite",
+     "present": false,
+     "ticked": false,
+     "ruled_out": true,
+     "asked": true,
+     "status": "correct"
+    }
+   ],
+   "duration_ok": true,
+   "code": "F32.1",
+   "implied_code": "F32.1",
+   "code_consistent": true,
+   "code_accepted": true,
+   "expected_code": "F32.1",
+   "expected_label": "Moderate depressive episode",
+   "why": "Two core symptoms (low mood, loss of interest) and six other symptoms for over two weeks; energy is preserved and he still manages daily life, so not severe."
+  },
+  "risk": {
+   "items": [
+    {
+     "text": "Suicidal thoughts recorded",
+     "met": true
+    },
+    {
+     "text": "Plans, intent and means recorded",
+     "met": true
+    },
+    {
+     "text": "Previous attempts recorded",
+     "met": true
+    },
+    {
+     "text": "Protective factors recorded",
+     "met": true
+    },
+    {
+     "text": "Overall risk rated appropriately",
+     "met": true
+    },
+    {
+     "text": "Risk to others considered",
+     "met": true
+    },
+    {
+     "text": "Vulnerability or self-neglect considered",
+     "met": true
+    }
+   ],
+   "overall": "moderate",
+   "accepted_overall": [
+    "low",
+    "moderate"
+   ]
+  },
+  "facts": [
+   {
+    "id": "F01",
+    "text": "Low mood most of the day, nearly every day, for about eight weeks, starting a couple of weeks after the redundancy",
+    "status": "documented",
+    "quote": "Low mood most of the day, nearly every day, for about eight weeks, starting a couple of weeks after the redundancy.",
+    "asked": true
+   },
+   {
+    "id": "F02",
+    "text": "No enjoyment in anything; stopped five-a-side football and gaming online with friends",
+    "status": "documented",
+    "quote": "No enjoyment in anything: has stopped five-a-side football and gaming online with friends.",
+    "asked": true
+   },
+   {
+    "id": "F04",
+    "text": "Wakes around 4 am most nights and can't get back to sleep; lies awake worrying about money; started about six weeks ago",
+    "status": "documented",
+    "quote": "Wakes around 4 am most nights and cannot get back to sleep, lies awake worrying about money (about six weeks).",
+    "asked": true
+   },
+   {
+    "id": "F06",
+    "text": "Can't concentrate on job applications or follow TV programmes; reads the same line over and over",
+    "status": "documented",
+    "quote": "Cannot concentrate on job applications or follow TV programmes.",
+    "asked": true
+   },
+   {
+    "id": "F07",
+    "text": "Feels useless since losing the job; feels he is letting everyone down and is a burden to his sister",
+    "status": "documented",
+    "quote": "Feels useless and like a burden to his sister.",
+    "asked": true
+   },
+   {
+    "id": "F08",
+    "text": "Can't see things getting better or finding another job",
+    "status": "documented",
+    "quote": "Cannot see things getting better.",
+    "asked": true
+   },
+   {
+    "id": "F09",
+    "text": "Passing thoughts that it would be easier not to wake up, mostly at night, about twice a week for the last three weeks; they don't last long",
+    "status": "documented",
+    "quote": "Passing thoughts that it would be easier not to wake up, mostly at night, about twice a week for three weeks; they don't last long.",
+    "asked": true
+   },
+   {
+    "id": "F10",
+    "text": "No plan, no intent and no preparations; has not looked anything up; no stockpiled tablets at home",
+    "status": "documented",
+    "quote": "No plan, no intent, no preparations; has not looked anything up; no tablets stockpiled.",
+    "asked": true
+   },
+   {
+    "id": "F11",
+    "text": "Has never self-harmed or attempted suicide",
+    "status": "documented",
+    "quote": "Never self-harmed or attempted suicide.",
+    "asked": true
+   },
+   {
+    "id": "F12",
+    "text": "His sister Emma lives ten minutes away and checks on him every day; he could never leave Biscuit; he wants to feel like himself again",
+    "status": "documented",
+    "quote": "His sister Emma, who checks on him every day; his dog Biscuit; wants to feel like himself again.",
+    "asked": true
+   },
+   {
+    "id": "F13",
+    "text": "Drinks three or four 440 ml cans of 4% lager most nights to help him sleep, about 20 to 25 units a week, for the last month; before, only at weekends. No morning drinking or shakes",
+    "status": "documented",
+    "quote": "Three or four cans of 4% lager most nights for the last month to help him sleep, about 20 to 25 units a week; before only at weekends.",
+    "asked": true
+   },
+   {
+    "id": "F15",
+    "text": "No previous mental health problems; never seen anyone about his mental health before",
+    "status": "documented",
+    "quote": "No previous mental health problems, never seen anyone about his mental health.",
+    "asked": true
+   },
+   {
+    "id": "F16",
+    "text": "Asthma as a child, nothing now; no regular medication; no known allergies",
+    "status": "documented",
+    "quote": "Asthma as a child, nothing now.",
+    "asked": true
+   },
+   {
+    "id": "F17",
+    "text": "His mum had depression in her forties, treated with tablets by her GP; no other mental illness in the family",
+    "status": "absent",
+    "quote": "",
+    "asked": false
+   },
+   {
+    "id": "F18",
+    "text": "Made redundant ten weeks ago when half the testing team was let go; redundancy pay covers about three more months of rent; worried about money",
+    "status": "documented",
+    "quote": "Made redundant ten weeks ago when half the testing team was let go.",
+    "asked": true
+   },
+   {
+    "id": "F19",
+    "text": "Lives alone in a rented flat in Leeds with Biscuit; split amicably from his partner Sam a year ago; sees friends much less now",
+    "status": "documented",
+    "quote": "Lives alone in a rented flat in Leeds with his dog Biscuit.",
+    "asked": true
+   },
+   {
+    "id": "F23",
+    "text": "Wondered if it's depression because a friend had it after his divorce; worries he is just being weak; hopes to feel like himself again and would rather try talking therapy before tablets",
+    "status": "documented",
+    "quote": "Wonders if it is depression; would rather try talking therapy before tablets.",
+    "asked": true
+   }
+  ],
+  "errors": [
+   {
+    "quote": "Physical cause: GP bloods normal.",
+    "problem": "The case contains no GP blood tests or results; this is history the patient could not have given."
+   }
+  ],
+  "feedback": [
+   {
+    "kind": "not_asked",
+    "text": "Not asked in the interview (family history): His mum had depression in her forties, treated with tablets by her GP; no other mental illness in the family."
+   }
+  ],
+  "next_steps": [
+   {
+    "criterion": "RI-E",
+    "name": "Explanation of the lead diagnosis",
+    "level": 3,
+    "next_step": "Supports the lead diagnosis with at least three specific findings from the interview"
+   },
+   {
+    "criterion": "RI-A",
+    "name": "Alternative diagnoses explained",
+    "level": 3,
+    "next_step": "Says what further information or tests would help decide (for example blood tests, collateral history or an alcohol screen)"
+   },
+   {
+    "criterion": "PD-6",
+    "name": "Succinct",
+    "level": 3,
+    "next_step": "Avoids repeating the same information across sections"
+   }
+  ],
+  "example": true
+ }
+}

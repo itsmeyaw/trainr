@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="34 26 196 196" role="img" aria-label="Vippy, the trainr mascot">
+  <!-- Calm logo version of vippy-coat.svg: waves once on load, blinks now and then, no bobbing -->
+  <style>
+    @keyframes wave { 0%, 100% { transform: rotate(0) } 50% { transform: rotate(-22deg) } }
+    @keyframes blink { 0%, 95%, 100% { transform: scaleY(1) } 97% { transform: scaleY(.1) } }
+    .arm { animation: wave .6s ease-in-out .4s 2; transform-box: fill-box; transform-origin: 10% 90%; }
+    .eye { animation: blink 7s 2s infinite; transform-box: fill-box; transform-origin: center; }
+    @media (prefers-reduced-motion: reduce) { .arm, .eye { animation: none; } }
+  </style>
+  <defs>
+    <clipPath id="vippy-body-clip">
+      <path d="M40 110 Q40 40 120 40 Q200 40 200 110 Q200 175 125 178 L100 205 L104 176 Q40 170 40 110 Z"/>
+    </clipPath>
+  </defs>
+  <path d="M40 110 Q40 40 120 40 Q200 40 200 110 Q200 175 125 178 L100 205 L104 176 Q40 170 40 110 Z" fill="#AFA9EC"/>
+  <path d="M60 95 Q66 62 100 54" stroke="#EEEDFE" stroke-width="8" fill="none" stroke-linecap="round" opacity="0.7"/>
+  <g clip-path="url(#vippy-body-clip)">
+    <path d="M30 142 L100 142 L120 172 L140 142 L210 142 L210 178 L30 178 Z" fill="#FFFFFF"/>
+    <path d="M100 142 L112 160 L102 160 Z" fill="#E4E2EE"/>
+    <path d="M140 142 L128 160 L138 160 Z" fill="#E4E2EE"/>
+    <path d="M30 142 L100 142 L120 172 L140 142 L210 142" stroke="#C9C6DC" stroke-width="2" fill="none" stroke-linejoin="round"/>
+    <path d="M120 172 L120 180" stroke="#C9C6DC" stroke-width="2"/>
+    <rect x="62" y="154" width="24" height="16" rx="3" fill="none" stroke="#C9C6DC" stroke-width="2"/>
+    <rect x="67" y="146" width="4" height="12" rx="1.5" fill="#378ADD"/>
+    <rect x="74" y="148" width="4" height="10" rx="1.5" fill="#D85A30"/>
+  </g>
+  <ellipse class="eye" cx="95" cy="105" rx="11" ry="13" fill="#26215C"/>
+  <ellipse class="eye" cx="145" cy="105" rx="11" ry="13" fill="#26215C"/>
+  <circle cx="99" cy="100" r="4" fill="#fff"/>
+  <circle cx="149" cy="100" r="4" fill="#fff"/>
+  <ellipse cx="78" cy="128" rx="10" ry="6" fill="#ED93B1" opacity="0.7"/>
+  <ellipse cx="162" cy="128" rx="10" ry="6" fill="#ED93B1" opacity="0.7"/>
+  <path d="M108 128 Q120 140 132 128" stroke="#26215C" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <g class="arm"><path d="M198 120 Q222 104 214 84" stroke="#AFA9EC" stroke-width="14" fill="none" stroke-linecap="round"/></g>
+</svg>

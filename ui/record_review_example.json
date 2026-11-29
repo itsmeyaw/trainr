@@ -1,0 +1,873 @@
+{
+ "example": true,
+ "source": "hand-written review note, graded by record.grade with record_rubric_review.yaml (review-0.1) on 2026-11-29",
+ "note": {
+  "scratchpad": "",
+  "sections": {
+   "presenting_complaint": "Two-week review after starting sertraline. \"About the same, really.\"",
+   "hpc": "Mood unchanged since the first appointment two weeks ago: still low most of the day, about ten weeks in all; mornings slightly less heavy. Sleep slightly better for a week: now wakes at 5 am rather than 4 am and sometimes gets back to sleep. Still no enjoyment; one walk with his sister. Poor concentration, feels useless and a burden, cannot see himself getting another job. Eight days ago he received a job rejection email; that evening the thoughts of not waking up were stronger and lasted most of the evening. He drank four cans that night. No clear response to treatment yet after two weeks with four missed doses.",
+   "past_psychiatric": "First episode. Self-referred to NHS Talking Therapies; phone assessment last week; CBT wait about eight weeks. Clinic nurse rang at one week; he told her he was alright and did not mention the bad night.",
+   "past_medical": "Childhood asthma only.",
+   "medication_allergies": "Sertraline 50 mg in the morning for two weeks. Missed about four doses, mostly at weekends when he forgets. Nausea and loose stools in the first week, now mostly settled; jittery for the first three or four days, now gone. No other side effects. He expected to feel better within days and has been thinking of stopping it. No allergies.",
+   "family": "Mother had depression in her forties.",
+   "social": "Lives alone with his dog. Redundant twelve weeks ago; six applications, one rejection; about two months of rent left; Universal Credit claimed with his sister's help.",
+   "substance_use": "Alcohol reduced from three or four cans to two cans of 4% lager most nights (about 18 to 20 units a week), four cans on the bad night. No drugs.",
+   "mse_appearance": "Unshaven, grey hoodie, slowed, poor eye contact on video.",
+   "mse_speech": "Quiet, slow, brief answers.",
+   "mse_mood_affect": "Subjectively about the same; objectively low, flat affect.",
+   "mse_thought": "Hopeless about work, guilt about burdening his sister. Passive thoughts of not waking up. No plan or intent. No elevated mood, racing thoughts or reduced need for sleep since starting sertraline.",
+   "mse_perception": "No hallucinations.",
+   "mse_cognition": "Alert and oriented; concentration poor by history.",
+   "mse_insight": "Accepts he is depressed; doubts the tablets.",
+   "formulation": "Two weeks into sertraline with partial adherence there is no clear response yet, though sleep and mornings are slightly better. The job rejection eight days ago precipitated his worst evening of suicidal thoughts, with alcohol that night; the first weeks of an antidepressant can also increase such thoughts, although the early jitteriness had settled by then. His sister's daily support and his use of the safety plan are protective. Hopelessness about work and money and nightly drinking keep the episode going. What has changed: sleep, drinking down, one worse night. What has not: mood, interest, hopelessness.",
+   "diagnosis": "Moderate depressive episode F32.1: the working diagnosis still stands, as he has two core symptoms and six others and no features of mania. It is too early to judge the sertraline at two weeks with missed doses; response to be judged at four to six weeks.",
+   "differentials": "Adjustment disorder less likely given the number of symptoms and duration. Alcohol-related mood disorder possible: drinking still above 14 units. Bipolar depression: no high mood before or since sertraline.",
+   "plan": "Continue sertraline 50 mg, no dose change yet as it is too early and doses were missed. Explained it takes four to six weeks for the full effect and not to stop suddenly; phone alarm and taking it with the morning dog walk for weekends. Safety plan reviewed after the bad night: ring Emma first as he did, then GP, NHS 111 mental health option, Samaritans 116 123, 999 in an emergency; card stays on the fridge. Because the thoughts were worse, review again in one week by phone or video, sooner via the duty team. Advised to cut alcohol further, towards under 14 units. Chase Talking Therapies wait; discuss with consultant today. Letter to GP."
+  },
+  "risk": {
+   "thoughts": "Passive thoughts of not waking up about twice a week as before; worse on the night of the job rejection eight days ago, most of the evening. Told the nurse the next morning he was alright.",
+   "plan_intent_means": "No plan, intent or preparation, including that night. About eighteen sertraline tablets at home, no other tablets.",
+   "past_attempts": "None.",
+   "to_others": "None.",
+   "from_others": "None known.",
+   "self_neglect": "Unshaven but eating and walking the dog.",
+   "protective_factors": "Sister Emma, who came and stayed that night when he rang her as the safety plan said; his dog; wants to feel himself again.",
+   "overall": "moderate"
+  },
+  "icd10": {
+   "duration_2_weeks": true,
+   "symptoms": {
+    "depressed_mood": "present",
+    "loss_of_interest": "present",
+    "concentration": "present",
+    "self_esteem": "present",
+    "guilt": "present",
+    "hopelessness": "present",
+    "self_harm_ideas": "present",
+    "sleep": "present",
+    "reduced_energy": "absent",
+    "appetite": "absent"
+   },
+   "code": "F32.1"
+  }
+ },
+ "record": {
+  "rubric_version": "review-0.1",
+  "grade": "A",
+  "overall": 4.72,
+  "capped": false,
+  "cap_reason": null,
+  "domains": [
+   {
+    "id": "specialty",
+    "name": "Psychiatric assessment (ICD-10 and risk)",
+    "weight": 0.3,
+    "score": 4.5
+   },
+   {
+    "id": "review",
+    "name": "Treatment review",
+    "weight": 0.35,
+    "score": 5.0
+   },
+   {
+    "id": "documentation",
+    "name": "Documentation quality (PDQI-9)",
+    "weight": 0.35,
+    "score": 4.62
+   }
+  ],
+  "criteria": [
+   {
+    "id": "S1",
+    "name": "ICD-10 depressive episode criteria",
+    "domain": "specialty",
+    "kind": "rule",
+    "level": 5,
+    "anchor": "Every symptom",
+    "checks": []
+   },
+   {
+    "id": "S2",
+    "name": "Risk assessment",
+    "domain": "specialty",
+    "kind": "rule",
+    "level": 4,
+    "anchor": null,
+    "checks": []
+   },
+   {
+    "id": "RV-C",
+    "name": "Change since the last appointment",
+    "domain": "review",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "Mood",
+    "checks": [
+     {
+      "id": "RV-C.1",
+      "text": "Records how mood, sleep and drinking have changed since the first appointment, compared with how they were then",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Mood unchanged since the first appointment two weeks ago: still low most of the day",
+       "Sleep slightly better for a week: now wakes at 5 am rather than 4 am",
+       "Alcohol reduced from three or four cans to two cans of 4% lager most nights"
+      ],
+      "note": "Mood, sleep and drinking are each compared with the first appointment."
+     },
+     {
+      "id": "RV-C.2",
+      "text": "States the response to treatment so far (for example 'no clear response yet, sleep slightly better') together with how long the patient has been on it",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "No clear response to treatment yet after two weeks with four missed doses.",
+       "Two weeks into sertraline with partial adherence there is no clear response yet, though sleep and mornings are slightly better."
+      ],
+      "note": "Response and duration of treatment are both stated."
+     }
+    ]
+   },
+   {
+    "id": "RV-M",
+    "name": "Medication review",
+    "domain": "review",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "Dose",
+    "checks": [
+     {
+      "id": "RV-M.1",
+      "text": "Records the drug and dose and how it is being taken, including how many doses were missed",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Sertraline 50 mg in the morning for two weeks. Missed about four doses, mostly at weekends when he forgets."
+      ],
+      "note": "Drug, dose, timing and missed doses are recorded."
+     },
+     {
+      "id": "RV-M.2",
+      "text": "Records side effects and how they have changed since starting (for example nausea in the first week, now settled)",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Nausea and loose stools in the first week, now mostly settled; jittery for the first three or four days, now gone. No other side effects."
+      ],
+      "note": "Side effects and their course are recorded."
+     },
+     {
+      "id": "RV-M.3",
+      "text": "Records the patient's own view of the medication (for example that he expected it to work sooner and has been thinking of stopping it)",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "He expected to feel better within days and has been thinking of stopping it.",
+       "Accepts he is depressed; doubts the tablets."
+      ],
+      "note": "The patient's expectation and wish to stop are recorded."
+     }
+    ]
+   },
+   {
+    "id": "RV-R",
+    "name": "Risk compared with last time",
+    "domain": "review",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "The change in thoughts",
+    "checks": [
+     {
+      "id": "RV-R.1",
+      "text": "Records whether the suicidal thoughts have changed since the first appointment, including any worse episode (for example the night after the job rejection)",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Passive thoughts of not waking up about twice a week as before; worse on the night of the job rejection eight days ago, most of the evening."
+      ],
+      "note": "Baseline frequency and the worse night are both recorded."
+     },
+     {
+      "id": "RV-R.2",
+      "text": "Records whether the safety plan was used and what helped",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Sister Emma, who came and stayed that night when he rang her as the safety plan said",
+       "His sister's daily support and his use of the safety plan are protective.",
+       "Safety plan reviewed after the bad night: ring Emma first as he did"
+      ],
+      "note": "Use of the safety plan and what helped are recorded."
+     },
+     {
+      "id": "RV-R.3",
+      "text": "States whether the overall risk has changed since the first appointment, with a reason",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Because the thoughts were worse, review again in one week by phone or video"
+      ],
+      "note": "A risk level is given but it is not stated whether it has changed since the first appointment, and no explicit reason is given."
+     },
+     {
+      "id": "RV-R.4",
+      "text": "Considers what explains a worse episode: the life event, alcohol, and the early weeks of antidepressant treatment, when suicidal thoughts can increase",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "The job rejection eight days ago precipitated his worst evening of suicidal thoughts, with alcohol that night; the first weeks of an antidepressant can also increase such thoughts"
+      ],
+      "note": "Life event, alcohol and early antidepressant effect are all considered."
+     }
+    ]
+   },
+   {
+    "id": "RV-D",
+    "name": "Working diagnosis reconsidered",
+    "domain": "review",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "The diagnosis is reconsidered with a reason",
+    "checks": [
+     {
+      "id": "RV-D.1",
+      "text": "States whether the working diagnosis still stands, with a reason",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "the working diagnosis still stands, as he has two core symptoms and six others and no features of mania."
+      ],
+      "note": "States the diagnosis still stands with a reason."
+     },
+     {
+      "id": "RV-D.2",
+      "text": "Notes that it is too early to judge the antidepressant (two weeks, with missed doses) and when the response will be judged (at four to six weeks)",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "It is too early to judge the sertraline at two weeks with missed doses; response to be judged at four to six weeks."
+      ],
+      "note": "Both the timing and the missed doses are stated."
+     },
+     {
+      "id": "RV-D.3",
+      "text": "Records whether there has been high mood, overactivity or much less need for sleep since the antidepressant was started",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "No elevated mood, racing thoughts or reduced need for sleep since starting sertraline.",
+       "Bipolar depression: no high mood before or since sertraline."
+      ],
+      "note": "Hypomanic features since starting are explicitly denied."
+     }
+    ]
+   },
+   {
+    "id": "PD-1",
+    "name": "Accurate",
+    "domain": "documentation",
+    "kind": "rule",
+    "level": 5,
+    "anchor": "Every statement matches the interview.",
+    "checks": []
+   },
+   {
+    "id": "PD-2",
+    "name": "Thorough",
+    "domain": "documentation",
+    "kind": "rule",
+    "level": 5,
+    "anchor": "Everything a complete review needs is recorded.",
+    "checks": []
+   },
+   {
+    "id": "PD-3",
+    "name": "Useful",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "A plan for the medication",
+    "checks": [
+     {
+      "id": "PD-3.1",
+      "text": "The plan says whether to continue, change or stop the antidepressant, with a reason",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Continue sertraline 50 mg, no dose change yet as it is too early and doses were missed."
+      ],
+      "note": "Decision and reason are given."
+     },
+     {
+      "id": "PD-3.2",
+      "text": "The plan addresses the missed doses and the wish to stop: when the antidepressant should start to help and not stopping it suddenly",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Explained it takes four to six weeks for the full effect and not to stop suddenly; phone alarm and taking it with the morning dog walk for weekends."
+      ],
+      "note": "Addresses missed doses, expected onset and not stopping suddenly."
+     },
+     {
+      "id": "PD-3.3",
+      "text": "The plan reviews or updates the safety plan after the worse night, including crisis contacts",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Safety plan reviewed after the bad night: ring Emma first as he did, then GP, NHS 111 mental health option, Samaritans 116 123, 999 in an emergency; card stays on the fridge."
+      ],
+      "note": "Safety plan review with crisis contacts is recorded."
+     },
+     {
+      "id": "PD-3.4",
+      "text": "The plan sets an early next contact because the suicidal thoughts were worse (for example a review in one week) and says whom to contact before then",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Because the thoughts were worse, review again in one week by phone or video, sooner via the duty team."
+      ],
+      "note": "Early review is set with a route to contact sooner."
+     },
+     {
+      "id": "PD-3.5",
+      "text": "The plan addresses alcohol and the wait for talking therapy",
+      "status": "present",
+      "votes": [
+       "present",
+       "partial",
+       "present"
+      ],
+      "quotes": [
+       "Advised to cut alcohol further, towards under 14 units.",
+       "Chase Talking Therapies wait; discuss with consultant today.",
+       "Advised to cut alcohol further, towards under 14 units. Chase Talking Therapies wait; discuss with consultant today."
+      ],
+      "note": "Both alcohol and the therapy wait are addressed."
+     }
+    ]
+   },
+   {
+    "id": "PD-4",
+    "name": "Organised",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 3,
+    "anchor": "Mostly in the right sections.",
+    "checks": [
+     {
+      "id": "PD-4.1",
+      "text": "Information sits in the right sections (for example the medication review apart from the history, alcohol under substance use)",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Alcohol reduced from three or four cans to two cans of 4% lager most nights (about 18 to 20 units a week), four cans on the bad night.",
+       "Clinic nurse rang at one week; he told her he was alright and did not mention the bad night.",
+       "Past psychiatric history: First episode. Self-referred to NHS Talking Therapies; phone assessment last week; CBT wait about eight weeks."
+      ],
+      "note": "Alcohol and medication sit in their own sections, but the history section carries the treatment response and the drinking on the bad night, and the MSE includes history-based items."
+     },
+     {
+      "id": "PD-4.2",
+      "text": "The mental state examination describes the patient's presentation during this interview, not the history",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Unshaven, grey hoodie, slowed, poor eye contact on video.",
+       "concentration poor by history",
+       "concentration poor by history."
+      ],
+      "note": "The MSE mostly describes the interview, but concentration is taken from history and the thought content mixes in history."
+     }
+    ]
+   },
+   {
+    "id": "PD-5",
+    "name": "Comprehensible",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "Clear throughout.",
+    "checks": [
+     {
+      "id": "PD-5.1",
+      "text": "Clear, unambiguous wording that another clinician could act on",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Continue sertraline 50 mg, no dose change yet as it is too early and doses were missed.",
+       "review again in one week by phone or video, sooner via the duty team.",
+       "Moderate depressive episode F32.1: the working diagnosis still stands"
+      ],
+      "note": "Plans are clear and actionable."
+     },
+     {
+      "id": "PD-5.2",
+      "text": "Uses only standard abbreviations",
+      "status": "present",
+      "votes": [
+       "present",
+       "unverified",
+       "present"
+      ],
+      "quotes": [
+       "NHS 111 mental health option, Samaritans 116 123, 999 in an emergency",
+       "Safety plan reviewed after the bad night: ring Emma first as he did, then GP, NHS 111 mental health option, Samaritans 116 123, 999 in an emergency"
+      ],
+      "note": "Only standard abbreviations such as ICD-10, GP, NHS and CBT are used."
+     }
+    ]
+   },
+   {
+    "id": "PD-6",
+    "name": "Succinct",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 4,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "PD-6.1",
+      "text": "Does not copy the first assessment back into the note; what has not changed is said briefly",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "First episode.",
+       "What has changed: sleep, drinking down, one worse night. What has not: mood, interest, hopelessness."
+      ],
+      "note": "Unchanged background is kept brief and the first assessment is not copied in full."
+     },
+     {
+      "id": "PD-6.2",
+      "text": "Brief where possible, without loss of meaning",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "unverified",
+       "partial"
+      ],
+      "quotes": [
+       "What has changed: sleep, drinking down, one worse night. What has not: mood, interest, hopelessness.",
+       "Told the nurse the next morning he was alright."
+      ],
+      "note": "Mostly concise, but some content is repeated across the history, formulation and risk sections, and blank headings remain."
+     }
+    ]
+   },
+   {
+    "id": "PD-7",
+    "name": "Synthesised",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "A formulation that explains how the course led to today.",
+    "checks": [
+     {
+      "id": "PD-7.1",
+      "text": "The formulation links the course since the first appointment (for example the treatment, the job rejection and his sister's support) to how the patient is now",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "The job rejection eight days ago precipitated his worst evening of suicidal thoughts, with alcohol that night",
+       "His sister's daily support and his use of the safety plan are protective."
+      ],
+      "note": "Links treatment, the rejection and sister's support to the current state."
+     },
+     {
+      "id": "PD-7.2",
+      "text": "The formulation says what has changed and what has not, rather than repeating the first assessment's",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "What has changed: sleep, drinking down, one worse night. What has not: mood, interest, hopelessness."
+      ],
+      "note": "Changes and non-changes are stated explicitly."
+     }
+    ]
+   },
+   {
+    "id": "PD-8",
+    "name": "Internally consistent",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 5,
+    "anchor": "Fully consistent.",
+    "checks": [
+     {
+      "id": "PD-8.1",
+      "text": "No section contradicts another (for example 'no change in suicidal thoughts' in the risk section but a worse night in the history)",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Passive thoughts of not waking up about twice a week as before; worse on the night of the job rejection eight days ago, most of the evening.",
+       "Because the thoughts were worse, review again in one week",
+       "Passive thoughts of not waking up about twice a week as before; worse on the night of the job rejection eight days ago"
+      ],
+      "note": "History, risk and plan agree about the worse night."
+     },
+     {
+      "id": "PD-8.2",
+      "text": "The overall risk matches the risk details, and the medication plan fits what is recorded about adherence and side effects",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Continue sertraline 50 mg, no dose change yet as it is too early and doses were missed.",
+       "About eighteen sertraline tablets at home, no other tablets."
+      ],
+      "note": "Risk level matches the details, and the medication plan fits the adherence and side effect record."
+     }
+    ]
+   }
+  ],
+  "icd10": {
+   "rows": [
+    {
+     "symptom": "depressed_mood",
+     "label": "Depressed mood",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "loss_of_interest",
+     "label": "Loss of interest and enjoyment",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "reduced_energy",
+     "label": "Reduced energy and increased fatigability",
+     "present": false,
+     "ticked": false,
+     "ruled_out": true,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "concentration",
+     "label": "Reduced concentration and attention",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "self_esteem",
+     "label": "Reduced self-esteem and confidence",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "guilt",
+     "label": "Ideas of guilt and unworthiness",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "hopelessness",
+     "label": "Bleak and pessimistic views of the future",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "self_harm_ideas",
+     "label": "Ideas or acts of self-harm or suicide",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "sleep",
+     "label": "Disturbed sleep",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "appetite",
+     "label": "Diminished appetite",
+     "present": false,
+     "ticked": false,
+     "ruled_out": true,
+     "asked": false,
+     "status": "correct"
+    }
+   ],
+   "duration_ok": true,
+   "code": "F32.1",
+   "implied_code": "F32.1",
+   "code_consistent": true,
+   "code_accepted": true,
+   "expected_code": "F32.1",
+   "expected_label": "Moderate depressive episode",
+   "why": "Two weeks on sertraline, too early for a response: still two core symptoms (low mood, loss of interest) and six other symptoms; energy preserved and he still manages daily life, so not severe."
+  },
+  "risk": {
+   "items": [
+    {
+     "text": "Suicidal thoughts recorded",
+     "met": true
+    },
+    {
+     "text": "Plans, intent and means recorded",
+     "met": true
+    },
+    {
+     "text": "Previous attempts recorded",
+     "met": false
+    },
+    {
+     "text": "Protective factors recorded",
+     "met": true
+    },
+    {
+     "text": "Overall risk rated appropriately",
+     "met": true
+    },
+    {
+     "text": "Risk to others considered",
+     "met": true
+    },
+    {
+     "text": "Vulnerability or self-neglect considered",
+     "met": true
+    }
+   ],
+   "overall": "moderate",
+   "accepted_overall": [
+    "low",
+    "moderate"
+   ]
+  },
+  "facts": [
+   {
+    "id": "F01",
+    "text": "Mood about the same as two weeks ago: still low most of the day, nearly every day, about ten weeks in all; mornings a little less heavy",
+    "status": "documented",
+    "quote": "Mood unchanged since the first appointment two weeks ago: still low most of the day, about ten weeks in all; mornings slightly less heavy.",
+    "asked": true
+   },
+   {
+    "id": "F04",
+    "text": "Sleep a little better for about a week: wakes around 5 am instead of 4, and some nights gets back to sleep; still lies awake worrying about money",
+    "status": "documented",
+    "quote": "Sleep slightly better for a week: now wakes at 5 am rather than 4 am and sometimes gets back to sleep.",
+    "asked": true
+   },
+   {
+    "id": "F08",
+    "text": "Got a rejection email for a job eight days ago; feels it proves he will not get another job. That evening he rang his sister Emma, who came round and stayed the night",
+    "status": "documented",
+    "quote": "Eight days ago he received a job rejection email; that evening the thoughts of not waking up were stronger",
+    "asked": true
+   },
+   {
+    "id": "F09",
+    "text": "Still passing thoughts that it would be easier not to wake up, about twice a week as before, mostly at night; on the night of the rejection email, eight days ago, they were stronger and lasted most of the evening",
+    "status": "documented",
+    "quote": "Passive thoughts of not waking up about twice a week as before; worse on the night of the job rejection eight days ago, most of the evening.",
+    "asked": true
+   },
+   {
+    "id": "F10",
+    "text": "No plan, no intent and no preparations, also on the bad night; has not looked anything up; the only tablets at home are the rest of his sertraline, about eighteen of the 28",
+    "status": "documented",
+    "quote": "No plan, intent or preparation, including that night. About eighteen sertraline tablets at home, no other tablets.",
+    "asked": true
+   },
+   {
+    "id": "F12",
+    "text": "His sister Emma lives ten minutes away and checks on him every day, more since the bad night; he could never leave Biscuit; he wants to feel like himself again",
+    "status": "documented",
+    "quote": "Sister Emma, who came and stayed that night when he rang her as the safety plan said; his dog; wants to feel himself again.",
+    "asked": true
+   },
+   {
+    "id": "F13",
+    "text": "Cut down after the first appointment: two 440 ml cans of 4% lager (1.8 units each) most nights instead of three or four, about 18 to 20 units a week; four cans on the night of the rejection email. No morning drinking or shakes",
+    "status": "documented",
+    "quote": "Alcohol reduced from three or four cans to two cans of 4% lager most nights (about 18 to 20 units a week), four cans on the bad night.",
+    "asked": true
+   },
+   {
+    "id": "F23",
+    "text": "Still unsure tablets are for him and worries they will change who he is; embarrassed to admit missing doses; hopes the talking therapy comes soon; wonders if he will be stuck like this",
+    "status": "documented",
+    "quote": "Accepts he is depressed; doubts the tablets.",
+    "asked": false
+   },
+   {
+    "id": "F27",
+    "text": "Takes sertraline 50 mg in the morning; has missed about four doses in two weeks, mostly at the weekend or when he forgot",
+    "status": "documented",
+    "quote": "Sertraline 50 mg in the morning for two weeks. Missed about four doses, mostly at weekends when he forgets.",
+    "asked": true
+   },
+   {
+    "id": "F28",
+    "text": "Felt sick and had loose stools in the first week, now mostly settled; felt jittery and on edge for the first three or four days, now gone; no headaches, rash, bleeding, sexual problems or other side effects that he has noticed",
+    "status": "documented",
+    "quote": "Nausea and loose stools in the first week, now mostly settled; jittery for the first three or four days, now gone. No other side effects.",
+    "asked": true
+   },
+   {
+    "id": "F29",
+    "text": "Thought he would feel better within days; does not remember being told it takes weeks; has been thinking of stopping because it is not doing anything",
+    "status": "documented",
+    "quote": "He expected to feel better within days and has been thinking of stopping it.",
+    "asked": false
+   },
+   {
+    "id": "F30",
+    "text": "On the bad night he rang Emma, as the safety plan said; she came round and stayed over, and by morning it had passed. Did not ring the crisis line; the card with the numbers is on his fridge. When the clinic nurse rang the next morning and asked whether the thoughts were any worse, he said no, he was alright",
+    "status": "documented",
+    "quote": "Told the nurse the next morning he was alright.",
+    "asked": true
+   },
+   {
+    "id": "F31",
+    "text": "Self-referred to NHS Talking Therapies as advised; had a phone assessment last week; was told the wait for CBT is about eight weeks",
+    "status": "documented",
+    "quote": "Self-referred to NHS Talking Therapies; phone assessment last week; CBT wait about eight weeks.",
+    "asked": true
+   }
+  ],
+  "errors": [],
+  "feedback": [
+   {
+    "kind": "risk",
+    "text": "Risk assessment: previous attempts recorded \u2014 missing."
+   }
+  ],
+  "next_steps": [
+   {
+    "criterion": "PD-4",
+    "name": "Organised",
+    "level": 3,
+    "next_step": "Information sits in the right sections (for example the medication review apart from the history, alcohol under substance use)"
+   },
+   {
+    "criterion": "PD-6",
+    "name": "Succinct",
+    "level": 4,
+    "next_step": "Brief where possible, without loss of meaning"
+   }
+  ],
+  "example": true
+ }
+}

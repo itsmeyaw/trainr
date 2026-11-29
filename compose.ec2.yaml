@@ -10,7 +10,7 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
-    depends_on: [api, web]
+    depends_on: [api, web, ui]
     restart: unless-stopped
 
   api:
@@ -21,6 +21,9 @@ services:
   worker:
     environment:
       WEB_ORIGIN: https://${SITE_ADDRESS}
+
+  ui:
+    ports: !reset []
 
   web:
     ports: !reset []

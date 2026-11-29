@@ -1,0 +1,96 @@
+/* Hanken Grotesk, self-hosted variable font (impeccable font-fetch) */
+@font-face { font-family: "Hanken Grotesk"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("fonts/hanken-grotesk-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Hanken Grotesk"; font-style: normal; font-weight: 400 700; font-display: swap;
+  src: url("fonts/hanken-grotesk-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* Shared browser surfaces for all trainr pages (each page keeps its own tokens) */
+::selection { background: color-mix(in srgb, var(--accent) 35%, transparent); color: var(--text); }
+textarea, input, [contenteditable] { caret-color: var(--accent); }
+
+/* keyboard focus: visible ring in the accent colour, nothing for mouse clicks */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 8px; }
+textarea:focus-visible, input:focus-visible, select:focus-visible, [contenteditable]:focus-visible { outline: none; }
+.switch input:focus-visible + label { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* thin themed scrollbars */
+* { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-thumb { background: var(--line); border-radius: 999px; border: 3px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
+::-webkit-scrollbar-track { background: transparent; }
+
+a { text-underline-offset: 3px; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+}
+
+/* ---------- Vippy state overlay (vippy-state.js): plain page background, Vippy, one message ---------- */
+.vs { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 24px;
+  background: var(--bg); color: var(--text); opacity: 0; visibility: hidden; transition: opacity .3s, visibility .3s; }
+.vs.on { opacity: 1; visibility: visible; }
+.vs-card { width: min(440px, 100%); display: grid; justify-items: center; text-align: center; gap: 6px; }
+.vs-vippy { width: 132px; height: 132px; display: block; }
+.vs[data-mood="busy"] .vs-vippy { animation: vs-bob 1.6s ease-in-out infinite; }
+.vs[data-mood="oops"] .vs-vippy { transform: rotate(-8deg); }
+.vs[data-mood="ok"] .vs-arm { animation: vs-wave .6s ease-in-out 2; transform-box: fill-box; transform-origin: 10% 90%; }
+.vs .vs-frown, .vs[data-mood="oops"] .vs-smile { display: none; }
+.vs[data-mood="oops"] .vs-frown { display: inline; }
+.vs-eyes { animation: vs-blink 6s 1.5s infinite; transform-box: fill-box; transform-origin: center; }
+@keyframes vs-bob { 50% { transform: translateY(-8px); } }
+@keyframes vs-wave { 50% { transform: rotate(-22deg); } }
+@keyframes vs-blink { 0%, 95%, 100% { transform: scaleY(1); } 97% { transform: scaleY(.1); } }
+.vs-dots { display: flex; gap: 6px; height: 10px; margin: 2px 0 6px; }
+.vs-dots i { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); opacity: .3; animation: vs-dot 1.2s infinite; }
+.vs-dots i:nth-child(2) { animation-delay: .2s; } .vs-dots i:nth-child(3) { animation-delay: .4s; }
+.vs:not([data-mood="busy"]) .vs-dots { visibility: hidden; }
+@keyframes vs-dot { 30% { opacity: 1; transform: translateY(-3px); } }
+.vs h2 { margin: 0; font-size: 22px; letter-spacing: -.01em; }
+.vs-text { margin: 0; color: var(--muted); text-wrap: pretty; }
+.vs-bar { width: 100%; height: 8px; margin-top: 12px; border-radius: 999px; background: var(--line); overflow: hidden; }
+.vs-bar span { display: block; height: 100%; width: 0; border-radius: inherit; transition: width .4s ease;
+  background: linear-gradient(90deg, #4f46e5, #6d28d9); }
+.vs-note { margin: 4px 0 0; min-height: 1.2em; font-size: 13px; color: var(--muted); }
+.vs[data-mood="oops"] .vs-note { color: var(--danger, var(--bad, #d0383d)); }
+.vs-actions { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 10px; }
+.vs-btn { border-radius: 999px; padding: 10px 20px; font: inherit; font-weight: 600; cursor: pointer; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+.vs-btn:hover { border-color: var(--muted); }
+.vs-btn.primary { border: 0; color: #fff; background: linear-gradient(120deg, #3730a3 0%, #4f46e5 55%, #6d28d9 100%); box-shadow: 0 8px 22px rgba(0,0,0,.25); }
+.vs-btn.danger { border: 0; color: #fff; background: var(--danger, var(--bad, #d0383d)); }
+
+/* ---------- violet header band with a wave edge (same look as the home page) ---------- */
+/* index.html has its own full-height band; this styles the top bar of every other page */
+body > header.topbar {
+  position: relative; min-height: 76px; padding-bottom: 16px; margin-bottom: 6px; color: #fff;
+  background: linear-gradient(120deg, #3730a3 0%, #4f46e5 55%, #6d28d9 100%);
+}
+body > header.topbar::before, body > header.topbar::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 22px; pointer-events: none;
+  background: var(--bg); transition: background .4s;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 40' preserveAspectRatio='none'><path d='M0 22 C240 40 480 4 720 18 C960 32 1200 8 1440 20 L1440 40 L0 40 Z'/></svg>") 0 0 / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 40' preserveAspectRatio='none'><path d='M0 22 C240 40 480 4 720 18 C960 32 1200 8 1440 20 L1440 40 L0 40 Z'/></svg>") 0 0 / 100% 100% no-repeat;
+}
+body > header.topbar::before {
+  opacity: .35; height: 30px;
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 40' preserveAspectRatio='none'><path d='M0 14 C300 2 520 36 800 18 C1080 0 1260 30 1440 12 L1440 40 L0 40 Z'/></svg>") 0 0 / 100% 100% no-repeat;
+          mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1440 40' preserveAspectRatio='none'><path d='M0 14 C300 2 520 36 800 18 C1080 0 1260 30 1440 12 L1440 40 L0 40 Z'/></svg>") 0 0 / 100% 100% no-repeat;
+}
+body > header.topbar > * { position: relative; z-index: 1; }
+body > header.topbar .brand, body > header.topbar .brand b, body > header.topbar .page-title, body > header.topbar .title { color: #fff; }
+body > header.topbar .brand span, body > header.topbar .crumb, body > header.topbar .saved { color: rgba(255,255,255,.75); }
+/* controls on the band: translucent white, the main action a white pill */
+body > header.topbar .ghost { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.28); color: #fff; }
+body > header.topbar .ghost:hover { background: rgba(255,255,255,.2); border-color: rgba(255,255,255,.5); }
+body > header.topbar .ghost.on { background: rgba(20,12,70,.28); border-color: #fff; }
+body > header.topbar .primary { background: #fff; color: #2e2a7a; box-shadow: 0 6px 16px rgba(0,0,0,.2); transition: transform .3s ease-in-out; }
+body > header.topbar .primary:hover { filter: none; transform: scale(1.05); }
+body > header.topbar .switch label { background: rgba(255,255,255,.16); }
+body > header.topbar .switch label span { color: rgba(255,255,255,.78); }
+body > header.topbar .switch input:not(:checked) + label .d { color: #fff; }
+body > header.topbar .clock { background: rgba(255,255,255,.12); border-color: rgba(255,255,255,.28); color: #fff; box-shadow: none; }
+body > header.topbar :focus-visible { outline-color: #fff; }

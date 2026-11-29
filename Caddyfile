@@ -2,6 +2,11 @@
 	handle /api/* {
 		reverse_proxy api:8000
 	}
+	# Xiao's pages (ui/) beside web/: https://<site>/ui/
+	redir /ui /ui/
+	handle_path /ui/* {
+		reverse_proxy ui:80
+	}
 	handle {
 		reverse_proxy web:3000
 	}

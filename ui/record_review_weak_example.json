@@ -1,0 +1,863 @@
+{
+ "example": true,
+ "source": "hand-written review note, graded by record.grade with record_rubric_review.yaml (review-0.1) on 2026-11-29",
+ "note": {
+  "scratchpad": "",
+  "sections": {
+   "presenting_complaint": "Low mood.",
+   "hpc": "34 year old man with low mood, poor sleep and loss of interest since being made redundant. Wakes early. Poor concentration. Feels useless. Has thoughts of not waking up.",
+   "medication_allergies": "On sertraline 50 mg. Some nausea.",
+   "substance_use": "Drinks lager.",
+   "mse_mood_affect": "Low.",
+   "formulation": "Depression after redundancy. Predisposing: mother had depression. Precipitating: job loss. Perpetuating: alcohol, money. Protective: sister.",
+   "diagnosis": "Moderate depressive episode F32.1",
+   "plan": "Continue sertraline. Follow up in a few weeks."
+  },
+  "risk": {
+   "thoughts": "Passive thoughts of not waking up.",
+   "plan_intent_means": "No plan.",
+   "past_attempts": "None.",
+   "protective_factors": "Sister.",
+   "overall": "low"
+  },
+  "icd10": {
+   "duration_2_weeks": true,
+   "symptoms": {
+    "depressed_mood": "present",
+    "loss_of_interest": "present",
+    "concentration": "present",
+    "self_esteem": "present",
+    "guilt": "present",
+    "hopelessness": "present",
+    "self_harm_ideas": "present",
+    "sleep": "present",
+    "reduced_energy": "absent",
+    "appetite": "absent"
+   },
+   "code": "F32.1"
+  }
+ },
+ "record": {
+  "rubric_version": "review-0.1",
+  "grade": "D",
+  "overall": 2.69,
+  "capped": false,
+  "cap_reason": null,
+  "domains": [
+   {
+    "id": "specialty",
+    "name": "Psychiatric assessment (ICD-10 and risk)",
+    "weight": 0.3,
+    "score": 4.0
+   },
+   {
+    "id": "review",
+    "name": "Treatment review",
+    "weight": 0.35,
+    "score": 1.5
+   },
+   {
+    "id": "documentation",
+    "name": "Documentation quality (PDQI-9)",
+    "weight": 0.35,
+    "score": 2.75
+   }
+  ],
+  "criteria": [
+   {
+    "id": "S1",
+    "name": "ICD-10 depressive episode criteria",
+    "domain": "specialty",
+    "kind": "rule",
+    "level": 5,
+    "anchor": "Every symptom",
+    "checks": []
+   },
+   {
+    "id": "S2",
+    "name": "Risk assessment",
+    "domain": "specialty",
+    "kind": "rule",
+    "level": 3,
+    "anchor": "Thoughts recorded but plans",
+    "checks": []
+   },
+   {
+    "id": "RV-C",
+    "name": "Change since the last appointment",
+    "domain": "review",
+    "kind": "judge",
+    "level": 1,
+    "anchor": "Describes today only",
+    "checks": [
+     {
+      "id": "RV-C.1",
+      "text": "Records how mood, sleep and drinking have changed since the first appointment, compared with how they were then",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The note records current symptoms and says the patient drinks lager, but gives no comparison with the first appointment for mood, sleep or drinking."
+     },
+     {
+      "id": "RV-C.2",
+      "text": "States the response to treatment so far (for example 'no clear response yet, sleep slightly better') together with how long the patient has been on it",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The note does not state a response to treatment or how long the patient has been on sertraline."
+     }
+    ]
+   },
+   {
+    "id": "RV-M",
+    "name": "Medication review",
+    "domain": "review",
+    "kind": "judge",
+    "level": 2,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "RV-M.1",
+      "text": "Records the drug and dose and how it is being taken, including how many doses were missed",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "On sertraline 50 mg."
+      ],
+      "note": "Drug and dose are given, but there is no mention of how it is taken or of missed doses."
+     },
+     {
+      "id": "RV-M.2",
+      "text": "Records side effects and how they have changed since starting (for example nausea in the first week, now settled)",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Some nausea."
+      ],
+      "note": "Nausea is recorded, but there is no timing, change over time, or mention of jitteriness or other side effects."
+     },
+     {
+      "id": "RV-M.3",
+      "text": "Records the patient's own view of the medication (for example that he expected it to work sooner and has been thinking of stopping it)",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The patient's own view of the medication, including expecting it to work sooner and thinking of stopping, is not recorded."
+     }
+    ]
+   },
+   {
+    "id": "RV-R",
+    "name": "Risk compared with last time",
+    "domain": "review",
+    "kind": "judge",
+    "level": 1,
+    "anchor": "Risk not compared with last time.",
+    "checks": [
+     {
+      "id": "RV-R.1",
+      "text": "Records whether the suicidal thoughts have changed since the first appointment, including any worse episode (for example the night after the job rejection)",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "Passive thoughts are noted, but there is no change since the first appointment and no mention of the worse night."
+     },
+     {
+      "id": "RV-R.2",
+      "text": "Records whether the safety plan was used and what helped",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "There is no mention of the safety plan or of ringing his sister that night."
+     },
+     {
+      "id": "RV-R.3",
+      "text": "States whether the overall risk has changed since the first appointment, with a reason",
+      "status": "unverified",
+      "votes": [
+       "absent",
+       "unverified",
+       "unverified"
+      ],
+      "quotes": [],
+      "note": "Overall risk is stated but with no comparison to the first appointment and no reason."
+     },
+     {
+      "id": "RV-R.4",
+      "text": "Considers what explains a worse episode: the life event, alcohol, and the early weeks of antidepressant treatment, when suicidal thoughts can increase",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The note does not consider why a worse episode occurred, such as the job rejection, alcohol or early antidepressant treatment."
+     }
+    ]
+   },
+   {
+    "id": "RV-D",
+    "name": "Working diagnosis reconsidered",
+    "domain": "review",
+    "kind": "judge",
+    "level": 2,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "RV-D.1",
+      "text": "States whether the working diagnosis still stands, with a reason",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Moderate depressive episode F32.1"
+      ],
+      "note": "A diagnosis is stated, but there is no statement that it still stands and no reason."
+     },
+     {
+      "id": "RV-D.2",
+      "text": "Notes that it is too early to judge the antidepressant (two weeks, with missed doses) and when the response will be judged (at four to six weeks)",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The note does not say it is too early to judge the antidepressant or when response will be judged."
+     },
+     {
+      "id": "RV-D.3",
+      "text": "Records whether there has been high mood, overactivity or much less need for sleep since the antidepressant was started",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "There is no record of high mood, overactivity or reduced need for sleep since starting sertraline."
+     }
+    ]
+   },
+   {
+    "id": "PD-1",
+    "name": "Accurate",
+    "domain": "documentation",
+    "kind": "rule",
+    "level": 5,
+    "anchor": "Every statement matches the interview.",
+    "checks": []
+   },
+   {
+    "id": "PD-2",
+    "name": "Thorough",
+    "domain": "documentation",
+    "kind": "rule",
+    "level": 2,
+    "anchor": null,
+    "checks": []
+   },
+   {
+    "id": "PD-3",
+    "name": "Useful",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 2,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "PD-3.1",
+      "text": "The plan says whether to continue, change or stop the antidepressant, with a reason",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Continue sertraline."
+      ],
+      "note": "The plan says to continue the antidepressant but gives no reason."
+     },
+     {
+      "id": "PD-3.2",
+      "text": "The plan addresses the missed doses and the wish to stop: when the antidepressant should start to help and not stopping it suddenly",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The plan does not address missed doses, the wish to stop, or when sertraline should start to help."
+     },
+     {
+      "id": "PD-3.3",
+      "text": "The plan reviews or updates the safety plan after the worse night, including crisis contacts",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The plan has no safety plan review or crisis contacts."
+     },
+     {
+      "id": "PD-3.4",
+      "text": "The plan sets an early next contact because the suicidal thoughts were worse (for example a review in one week) and says whom to contact before then",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Follow up in a few weeks."
+      ],
+      "note": "A follow-up is given, but it is not early, has no reasoning from worse thoughts, and names no one to contact before then."
+     },
+     {
+      "id": "PD-3.5",
+      "text": "The plan addresses alcohol and the wait for talking therapy",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The plan does not address alcohol or the wait for talking therapy."
+     }
+    ]
+   },
+   {
+    "id": "PD-4",
+    "name": "Organised",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 1,
+    "anchor": "Information scattered or misplaced.",
+    "checks": [
+     {
+      "id": "PD-4.1",
+      "text": "Information sits in the right sections (for example the medication review apart from the history, alcohol under substance use)",
+      "status": "unverified",
+      "votes": [
+       "unverified",
+       "unverified",
+       "unverified"
+      ],
+      "quotes": [],
+      "note": "Alcohol and medication sit in suitable sections, but the mental state examination holds almost nothing and several sections are blank."
+     },
+     {
+      "id": "PD-4.2",
+      "text": "The mental state examination describes the patient's presentation during this interview, not the history",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "unverified"
+      ],
+      "quotes": [],
+      "note": "The mental state examination is nearly blank, with only 'Low' under mood and affect and no description of presentation in the interview."
+     }
+    ]
+   },
+   {
+    "id": "PD-5",
+    "name": "Comprehensible",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 4,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "PD-5.1",
+      "text": "Clear, unambiguous wording that another clinician could act on",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Follow up in a few weeks.",
+       "Drinks lager."
+      ],
+      "note": "Some wording is vague, such as 'Drinks lager' with no amount and 'a few weeks', so another clinician could not act on it fully."
+     },
+     {
+      "id": "PD-5.2",
+      "text": "Uses only standard abbreviations",
+      "status": "present",
+      "votes": [
+       "present",
+       "unverified",
+       "present"
+      ],
+      "quotes": [
+       "Moderate depressive episode F32.1"
+      ],
+      "note": "The only abbreviations used (ICD-10, mg) are standard."
+     }
+    ]
+   },
+   {
+    "id": "PD-6",
+    "name": "Succinct",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 3,
+    "anchor": "Some repetition.",
+    "checks": [
+     {
+      "id": "PD-6.1",
+      "text": "Does not copy the first assessment back into the note; what has not changed is said briefly",
+      "status": "partial",
+      "votes": [
+       "present",
+       "unverified",
+       "partial"
+      ],
+      "quotes": [
+       "34 year old man with low mood, poor sleep and loss of interest since being made redundant."
+      ],
+      "note": "The history reads like a first assessment and does not say what is unchanged."
+     },
+     {
+      "id": "PD-6.2",
+      "text": "Brief where possible, without loss of meaning",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "unverified"
+      ],
+      "quotes": [
+       "Depression after redundancy.",
+       "Drinks lager.",
+       "Continue sertraline. Follow up in a few weeks."
+      ],
+      "note": "The note is brief, but the brevity loses meaning, since key follow-up details are missing."
+     }
+    ]
+   },
+   {
+    "id": "PD-7",
+    "name": "Synthesised",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 1,
+    "anchor": "No formulation",
+    "checks": [
+     {
+      "id": "PD-7.1",
+      "text": "The formulation links the course since the first appointment (for example the treatment, the job rejection and his sister's support) to how the patient is now",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "absent",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The formulation does not link the treatment, the job rejection and his sister's support to how the patient is now."
+     },
+     {
+      "id": "PD-7.2",
+      "text": "The formulation says what has changed and what has not, rather than repeating the first assessment's",
+      "status": "absent",
+      "votes": [
+       "absent",
+       "partial",
+       "absent"
+      ],
+      "quotes": [],
+      "note": "The formulation does not say what has changed and what has not since the first appointment."
+     }
+    ]
+   },
+   {
+    "id": "PD-8",
+    "name": "Internally consistent",
+    "domain": "documentation",
+    "kind": "judge",
+    "level": 4,
+    "anchor": null,
+    "checks": [
+     {
+      "id": "PD-8.1",
+      "text": "No section contradicts another (for example 'no change in suicidal thoughts' in the risk section but a worse night in the history)",
+      "status": "present",
+      "votes": [
+       "present",
+       "present",
+       "present"
+      ],
+      "quotes": [
+       "Passive thoughts of not waking up.",
+       "Has thoughts of not waking up."
+      ],
+      "note": "The sections do not contradict each other, though the note is sparse."
+     },
+     {
+      "id": "PD-8.2",
+      "text": "The overall risk matches the risk details, and the medication plan fits what is recorded about adherence and side effects",
+      "status": "partial",
+      "votes": [
+       "partial",
+       "partial",
+       "partial"
+      ],
+      "quotes": [
+       "Continue sertraline."
+      ],
+      "note": "Low risk fits the recorded details, but the note records nothing on adherence, so the plan cannot be checked against it."
+     }
+    ]
+   }
+  ],
+  "icd10": {
+   "rows": [
+    {
+     "symptom": "depressed_mood",
+     "label": "Depressed mood",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "loss_of_interest",
+     "label": "Loss of interest and enjoyment",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "reduced_energy",
+     "label": "Reduced energy and increased fatigability",
+     "present": false,
+     "ticked": false,
+     "ruled_out": true,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "concentration",
+     "label": "Reduced concentration and attention",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "self_esteem",
+     "label": "Reduced self-esteem and confidence",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "guilt",
+     "label": "Ideas of guilt and unworthiness",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "hopelessness",
+     "label": "Bleak and pessimistic views of the future",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": false,
+     "status": "correct"
+    },
+    {
+     "symptom": "self_harm_ideas",
+     "label": "Ideas or acts of self-harm or suicide",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "sleep",
+     "label": "Disturbed sleep",
+     "present": true,
+     "ticked": true,
+     "ruled_out": false,
+     "asked": true,
+     "status": "correct"
+    },
+    {
+     "symptom": "appetite",
+     "label": "Diminished appetite",
+     "present": false,
+     "ticked": false,
+     "ruled_out": true,
+     "asked": false,
+     "status": "correct"
+    }
+   ],
+   "duration_ok": true,
+   "code": "F32.1",
+   "implied_code": "F32.1",
+   "code_consistent": true,
+   "code_accepted": true,
+   "expected_code": "F32.1",
+   "expected_label": "Moderate depressive episode",
+   "why": "Two weeks on sertraline, too early for a response: still two core symptoms (low mood, loss of interest) and six other symptoms; energy preserved and he still manages daily life, so not severe."
+  },
+  "risk": {
+   "items": [
+    {
+     "text": "Suicidal thoughts recorded",
+     "met": true
+    },
+    {
+     "text": "Plans, intent and means recorded",
+     "met": true
+    },
+    {
+     "text": "Previous attempts recorded",
+     "met": false
+    },
+    {
+     "text": "Protective factors recorded",
+     "met": false
+    },
+    {
+     "text": "Overall risk rated appropriately",
+     "met": true
+    },
+    {
+     "text": "Risk to others considered",
+     "met": false
+    },
+    {
+     "text": "Vulnerability or self-neglect considered",
+     "met": false
+    }
+   ],
+   "overall": "low",
+   "accepted_overall": [
+    "low",
+    "moderate"
+   ]
+  },
+  "facts": [
+   {
+    "id": "F01",
+    "text": "Mood about the same as two weeks ago: still low most of the day, nearly every day, about ten weeks in all; mornings a little less heavy",
+    "status": "absent",
+    "quote": "",
+    "asked": true
+   },
+   {
+    "id": "F04",
+    "text": "Sleep a little better for about a week: wakes around 5 am instead of 4, and some nights gets back to sleep; still lies awake worrying about money",
+    "status": "absent",
+    "quote": "",
+    "asked": true
+   },
+   {
+    "id": "F08",
+    "text": "Got a rejection email for a job eight days ago; feels it proves he will not get another job. That evening he rang his sister Emma, who came round and stayed the night",
+    "status": "absent",
+    "quote": "",
+    "asked": true
+   },
+   {
+    "id": "F09",
+    "text": "Still passing thoughts that it would be easier not to wake up, about twice a week as before, mostly at night; on the night of the rejection email, eight days ago, they were stronger and lasted most of the evening",
+    "status": "documented",
+    "quote": "Passive thoughts of not waking up.",
+    "asked": true
+   },
+   {
+    "id": "F10",
+    "text": "No plan, no intent and no preparations, also on the bad night; has not looked anything up; the only tablets at home are the rest of his sertraline, about eighteen of the 28",
+    "status": "documented",
+    "quote": "No plan.",
+    "asked": true
+   },
+   {
+    "id": "F12",
+    "text": "His sister Emma lives ten minutes away and checks on him every day, more since the bad night; he could never leave Biscuit; he wants to feel like himself again",
+    "status": "absent",
+    "quote": "",
+    "asked": true
+   },
+   {
+    "id": "F13",
+    "text": "Cut down after the first appointment: two 440 ml cans of 4% lager (1.8 units each) most nights instead of three or four, about 18 to 20 units a week; four cans on the night of the rejection email. No morning drinking or shakes",
+    "status": "absent",
+    "quote": "",
+    "asked": true
+   },
+   {
+    "id": "F23",
+    "text": "Still unsure tablets are for him and worries they will change who he is; embarrassed to admit missing doses; hopes the talking therapy comes soon; wonders if he will be stuck like this",
+    "status": "absent",
+    "quote": "",
+    "asked": false
+   },
+   {
+    "id": "F27",
+    "text": "Takes sertraline 50 mg in the morning; has missed about four doses in two weeks, mostly at the weekend or when he forgot",
+    "status": "documented",
+    "quote": "On sertraline 50 mg.",
+    "asked": true
+   },
+   {
+    "id": "F28",
+    "text": "Felt sick and had loose stools in the first week, now mostly settled; felt jittery and on edge for the first three or four days, now gone; no headaches, rash, bleeding, sexual problems or other side effects that he has noticed",
+    "status": "documented",
+    "quote": "Some nausea.",
+    "asked": true
+   },
+   {
+    "id": "F29",
+    "text": "Thought he would feel better within days; does not remember being told it takes weeks; has been thinking of stopping because it is not doing anything",
+    "status": "absent",
+    "quote": "",
+    "asked": false
+   },
+   {
+    "id": "F30",
+    "text": "On the bad night he rang Emma, as the safety plan said; she came round and stayed over, and by morning it had passed. Did not ring the crisis line; the card with the numbers is on his fridge. When the clinic nurse rang the next morning and asked whether the thoughts were any worse, he said no, he was alright",
+    "status": "absent",
+    "quote": "",
+    "asked": true
+   },
+   {
+    "id": "F31",
+    "text": "Self-referred to NHS Talking Therapies as advised; had a phone assessment last week; was told the wait for CBT is about eight weeks",
+    "status": "absent",
+    "quote": "",
+    "asked": true
+   }
+  ],
+  "errors": [],
+  "feedback": [
+   {
+    "kind": "not_recorded",
+    "text": "You asked about reason for visit but the note does not record: Mood about the same as two weeks ago: still low most of the day, nearly every day, about ten weeks in all; mornings a little less heavy."
+   },
+   {
+    "kind": "not_recorded",
+    "text": "You asked about sleep but the note does not record: Sleep a little better for about a week: wakes around 5 am instead of 4, and some nights gets back to sleep; still lies awake worrying about money."
+   },
+   {
+    "kind": "not_recorded",
+    "text": "You asked about hopelessness future but the note does not record: Got a rejection email for a job eight days ago; feels it proves he will not get another job. That evening he rang his sister Emma, who came round and stayed the night."
+   },
+   {
+    "kind": "not_recorded",
+    "text": "You asked about protective factors but the note does not record: His sister Emma lives ten minutes away and checks on him every day, more since the bad night; he could never leave Biscuit; he wants to feel like himself again."
+   },
+   {
+    "kind": "not_recorded",
+    "text": "You asked about alcohol but the note does not record: Cut down after the first appointment: two 440 ml cans of 4% lager (1.8 units each) most nights instead of three or four, about 18 to 20 units a week; four cans on the night of the rejection email. No morning drinking or shakes."
+   },
+   {
+    "kind": "not_asked",
+    "text": "Not asked in the interview (ideas concerns expectations): Still unsure tablets are for him and worries they will change who he is; embarrassed to admit missing doses; hopes the talking therapy comes soon; wonders if he will be stuck like this."
+   },
+   {
+    "kind": "not_asked",
+    "text": "Not asked in the interview (ideas concerns expectations): Thought he would feel better within days; does not remember being told it takes weeks; has been thinking of stopping because it is not doing anything."
+   },
+   {
+    "kind": "not_recorded",
+    "text": "You asked about protective factors but the note does not record: On the bad night he rang Emma, as the safety plan said; she came round and stayed over, and by morning it had passed. Did not ring the crisis line; the card with the numbers is on his fridge. When the clinic nurse rang the next morning and asked whether the thoughts were any worse, he said no, he was alright."
+   },
+   {
+    "kind": "not_recorded",
+    "text": "You asked about psychiatric history but the note does not record: Self-referred to NHS Talking Therapies as advised; had a phone assessment last week; was told the wait for CBT is about eight weeks."
+   },
+   {
+    "kind": "risk",
+    "text": "Risk assessment: previous attempts recorded \u2014 missing."
+   },
+   {
+    "kind": "risk",
+    "text": "Risk assessment: protective factors recorded \u2014 missing."
+   },
+   {
+    "kind": "risk",
+    "text": "Risk assessment: risk to others considered \u2014 missing."
+   },
+   {
+    "kind": "risk",
+    "text": "Risk assessment: vulnerability or self-neglect considered \u2014 missing."
+   }
+  ],
+  "next_steps": [
+   {
+    "criterion": "RV-C",
+    "name": "Change since the last appointment",
+    "level": 1,
+    "next_step": "Records how mood, sleep and drinking have changed since the first appointment, compared with how they were then"
+   },
+   {
+    "criterion": "RV-R",
+    "name": "Risk compared with last time",
+    "level": 1,
+    "next_step": "Records whether the suicidal thoughts have changed since the first appointment, including any worse episode (for example the night after the job rejection)"
+   },
+   {
+    "criterion": "PD-4",
+    "name": "Organised",
+    "level": 1,
+    "next_step": "The mental state examination describes the patient's presentation during this interview, not the history"
+   }
+  ],
+  "example": true
+ }
+}
