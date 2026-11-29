@@ -218,6 +218,7 @@ export type DebriefTurn = {
   turn: number;
   at: number | null; // seconds on the Recording's clock
   student: string;
+  then: { turn: number; student: string }[]; // the Student's next turns before the reply came
   patient: string | null;
   cut_off: boolean;
   reply_note: string | null;
