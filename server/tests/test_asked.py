@@ -126,3 +126,10 @@ def test_the_topics_are_the_agents():
         topics = {t for f in yaml.safe_load(p.read_text()).get("facts") or [] for t in f["topics"]}
         assert topics <= set(asked.TOPICS), p.name
     assert set(record.SYMPTOM_TOPIC.values()) <= set(asked.TOPICS)
+
+
+def test_the_judge_is_told_a_reflection_counts_as_the_patient_agent_counts_it():
+    # agent/trainr_agent/controller.py GATE["asks_patient"] passes reflections and summaries; the two must agree,
+    # or a Student who reflects well sees "Unverified" next to what the Patient told them
+    assert "reflect" in _controller().GATE["asks_patient"]
+    assert "Reflecting back or summing up" in asked.RULES and "Giving information or advice" in asked.RULES

@@ -36,7 +36,10 @@ RULES = """You read the transcript of a simulated psychiatric interview between 
 whether the student asked the patient about one topic.
 1. Judge only the student's turns (S1, S2, ...). The patient's turns (P) are context for what a short question refers to.
 2. present: the student's own words ask the patient about the topic, in any wording, including a follow-up that only
-   makes sense as a question about it. Words that only mention a topic without asking the patient about it do not count.
+   makes sense as a question about it. Reflecting back or summing up to the patient what the patient has said about a
+   topic ("so you've felt low most days, and you've stopped enjoying football") also counts for the topics it names:
+   it invites the patient to say more, and the patient agent counts it the same way. Giving information or advice,
+   thinking aloud, and words that only mention a topic without putting it to the patient do not count.
    Never answer partial.
 3. not_observable: the transcript comes from live speech recognition and can contain mis-heard words. When a student
    turn is garbled, or the patient could not follow it, but it may well have been a question about the topic, answer
