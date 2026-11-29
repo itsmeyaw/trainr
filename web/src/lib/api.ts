@@ -31,13 +31,18 @@ export type Case = {
   referral: Referral;
   door_note: DoorNote;
   portrait: string | null; // image path relative to the API base, e.g. /api/cases/<id>/portrait
+  avatar: CaseAvatar | null; // the photo figure, shown instead of the portrait when there is no avatar video
 };
+// frames: a folder of web/public (manifest.json, base photos, atlases); signals: keys of SIGNALS in lib/avatar/avatar.js;
+// habits: behaviour id -> times a minute it comes by itself.
+export type CaseAvatar = { frames: string; signals: Record<string, number>; habits?: Record<string, number> };
 
+export type Mark = "present" | "absent"; // a missing key is "not assessed"; `true` is a tick saved before marks existed
 export type Note = {
   scratchpad?: string;
   sections?: Record<string, string>;
   risk?: Record<string, string>; // plus overall: "low" | "moderate" | "high" | ""
-  icd10?: { duration_2_weeks?: boolean; symptoms?: Record<string, boolean>; code?: string };
+  icd10?: { duration_2_weeks?: boolean; symptoms?: Record<string, boolean | Mark>; code?: string };
 };
 
 export type Field = { key: string; label: string };

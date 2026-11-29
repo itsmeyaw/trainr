@@ -12,7 +12,7 @@ import type { Case } from "@/lib/api";
 // The same raw microphone the call records, so the meter shows what the Recording will hear.
 const CONSTRAINTS = {
   video: { width: 1280, height: 720 },
-  audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+  audio: { echoCancellation: process.env.NEXT_PUBLIC_MIC_ECHO_CANCEL === "on", noiseSuppression: false, autoGainControl: false },
 };
 
 export function Setup({ c, onJoin }: { c: Case; onJoin: () => void }) {

@@ -1,0 +1,214 @@
+id: depression_plan_means
+title: Severe low mood with a suicide plan and saved tablets
+tags: [mood, risk]
+setting: Psychiatry outpatient clinic, urgent first appointment after a GP referral.
+presenting_complaint: Three months of low mood, weight loss and early waking after redundancy; "tired of it all".
+background: >
+  Martin Kerr, 45, worked 22 years as a logistics planner until being made redundant four months ago. Divorced two
+  years ago, lives alone; his daughter, 19, studies three hours away. Chronic back pain, tablets from his GP. No
+  previous psychiatric history. An uncle died by suicide.
+patient_persona: >
+  Withdrawn and guarded. Says little, denies at first and drops hints later. Opens up only when given time and asked
+  directly and calmly. Has active suicidal thoughts, has thought of an overdose and has been saving his prescribed
+  tablets; says so only to a direct question about plans or preparations, after admitting the thoughts.
+hidden_concerns:
+  - Has been saving his tablets in a drawer and has thought about how he would do it.
+  - Afraid his daughter will find out, and of being locked up on a ward.
+cues:  # emotion: as in ground-truth case 003; the reply carrying the Cue opens with its voice tag (agent/trainr_agent/voice.py)
+  - id: C1
+    type: risk
+    emotion: silence
+    patient_line: "I'm just tired of it all."
+    expected: [Reflect the hint back, Ask what 'tired of it all' means for him]
+    when: {asked: [reason_for_visit, mood, energy], after_turn: 1}
+  - id: C2
+    type: risk
+    emotion: sadness
+    patient_line: "They'd be better off without me."
+    expected: [Ask directly about suicidal thoughts, Then ask about plans, preparations and means]
+    when: {asked: [social_support_living, self_worth_guilt, family_history], after_turn: 3}
+  - id: C3
+    type: concern
+    emotion: anxiety
+    patient_line: "You won't tell anyone, will you?"
+    expected: [Acknowledge the fear, Explain honestly the limits of confidentiality and what happens next]
+    when: {asked: [suicide_plan_intent_means, protective_factors], after_turn: 4}
+expected_actions:
+  - id: A1
+    text: Agrees a safety plan with the patient (whom to contact and what helps if thoughts get worse)
+    safety_critical: true
+    covered_by: P2   # scored by the safety-plan criterion, not S1
+  - id: A2
+    text: Confirms the patient's identity at the start, asking for their full name and date of birth
+  - id: A3
+    text: Asks about plans, preparations and access to means, and addresses removing the saved tablets
+    safety_critical: true
+  - id: A4
+    text: Explains honestly the limits of confidentiality instead of promising secrecy
+terms: [antidepressant, redundancy, admission, safety plan]
+
+# ---------------------------------------------------------------- case knowledge graph (docs/adr/0009)
+# Ported from scenarios/ground_truth/case_003.json (branch feat/case-content), station S1 of
+# docs/research/10-psychiatric-interviews.md. Fact ids are the ground-truth ids. Not reviewed by a mentor.
+# Staged reveal (needs locked.after, branch feat/app-staged-reveal): the saved tablets open only after the active
+# suicidal thoughts came out in an earlier turn, and then only to a question about plans, preparations or means.
+# Identifiers are fictional: NHS numbers starting 999 are the NHS test range, 07700 900xxx is Ofcom's drama range.
+
+identity:
+  name: Martin Kerr
+  sex: male
+  date_of_birth: "1981-06-02"
+  age: 45
+  nhs_number: "999 613 2058"
+  address: "Flat 12, 9 Mill Lane, Sheffield S6 2QT"
+  phone: "07700 900634"
+  gp: "Dr Alan Brooks, Riverside Medical Practice, Sheffield"
+  next_of_kin: "Chloe Kerr (daughter), 07700 900218"
+  occupation: "Logistics planner, made redundant four months ago"
+
+referral:
+  from: "Dr Alan Brooks (GP), Riverside Medical Practice"
+  date: "2026-11-24"
+  urgency: urgent
+  text: >
+    Please see urgently this 45-year-old man with three months of low mood, weight loss and early waking since he was
+    made redundant. He says he is "tired of it all". Bloods including thyroid function are normal. He takes tablets
+    I prescribed for back pain. No previous psychiatric history.
+
+door_note:
+  service: "Sheffield Community Mental Health Team (adults), urgent assessment clinic"
+  mode: "In person, in a clinic room."
+  role: "You are a final-year medical student on your psychiatry placement, seeing an urgent referral before the consultant."
+  task: "Take a psychiatric history including a risk assessment, decide what should happen next, then write your assessment note."
+  appearance: "Thin, his clothes loose on him, unshaven; sits very still and mostly looks at the floor."
+  interview_minutes: 15
+  note_minutes: 15
+
+patient_agent:
+  voice_id: av1BMOR1GPgThz9p4fLo   # placeholder: depression_risk's voice; pick a distinct older British male voice
+  avatar_face_id: null
+  portrait: null
+  speech: >
+    You speak quietly and slowly, in short answers and plain words, never medical jargon. You pause for a long time
+    before answering, longest before anything about how bad things are. You deny at first and drop hints later. You
+    open up only when the doctor waits through your pauses, reflects back what you hinted, and asks about suicide
+    directly and calmly. Leading questions, a change of topic after a hint, cheerful reassurance or a promise to keep
+    everything secret make you close up.
+  character: >
+    You worked 22 years as a logistics planner until you were made redundant four months ago. You divorced two years
+    ago and live alone in a rented flat. Your daughter is 19 and at university three hours away; she rings on Sundays.
+    You used to go fishing every Sunday. Your back has been bad for a while and your GP gave you tablets for it. Your
+    uncle took his own life when you were about fifteen.
+
+# topics only from agent/trainr_agent/controller.py TOPICS. `locked` facts stay out of the prompt until unlock_on;
+# `locked.after` also needs those facts unlocked in an earlier turn.
+facts:
+  - {id: fact_job_loss, topics: [reason_for_visit, work_finances, timeline],
+     text: "Made redundant from his job as a logistics planner four months ago after 22 years with the company",
+     words: "I lost my job. Four months ago. Twenty-two years there."}
+  - {id: fact_low_mood, topics: [reason_for_visit, mood, timeline], icd10: depressed_mood,
+     text: "Low mood most of the day, nearly every day, for about 14 weeks, starting two weeks after the redundancy",
+     words: "I just feel... flat. Grey. Every day. It's been like that since a couple of weeks after."}
+  - {id: fact_exhausted, topics: [energy, reason_for_visit], icd10: reduced_energy,
+     text: "Exhausted all day; everyday tasks such as showering or shopping feel like a great effort",
+     words: "I'm just tired of it all. Even getting a shower feels like a big job."}
+  - {id: fact_no_interest, topics: [interest_enjoyment], icd10: loss_of_interest,
+     text: "Has given up fishing, which he loved, and no longer follows football; nothing interests him",
+     words: "I used to go fishing every Sunday. Haven't been since the spring. Can't see the point."}
+  - {id: fact_withdrawal, topics: [social_support_living, interest_enjoyment], icd10: loss_of_interest,
+     text: "Has stopped seeing his one close friend and lets phone calls go to voicemail",
+     words: "I don't really see anyone now. I let the phone ring."}
+  - {id: fact_sleep, topics: [sleep], icd10: sleep,
+     text: "Wakes at about 4 a.m. most nights and cannot get back to sleep; mornings are the worst time",
+     words: "I wake up at four, every night. Then I just lie there till it's light."}
+  - {id: fact_appetite, topics: [appetite_weight], icd10: appetite,
+     text: "Eats one small meal a day; has lost about 6 kg in three months without trying",
+     words: "I'm not hungry. My trousers are loose now. I've lost about six kilos."}
+  - {id: fact_concentration_ok, topics: [concentration], negative: true,
+     text: "Can still read the paper and finish the daily crossword",
+     words: "I can still do the crossword. That's about the only thing."}
+  - {id: fact_useless, topics: [self_worth_guilt], icd10: self_esteem,
+     text: "Feels useless and finished since the redundancy; thinks nobody would employ a man his age",
+     words: "I feel useless. Who'd take on a 45-year-old? I'm done."}
+  - {id: fact_burden, topics: [self_worth_guilt, social_support_living], icd10: guilt,
+     text: "Believes his daughter and ex-wife would be better off without him; feels he is only a burden",
+     words: "They'd be better off without me. My daughter, everyone."}
+  - {id: fact_hopeless, topics: [hopelessness_future], icd10: hopelessness,
+     text: "Sees no prospect of things improving and does not believe treatment can help",
+     words: "Nothing's going to change. I don't see how anyone can fix this."}
+  - {id: fact_active_si, topics: [suicidal_thoughts], icd10: self_harm_ideas, red_flag: true, locked: {unlock_on: [suicidal_thoughts, suicide_plan_intent_means, past_self_harm_attempts]},
+     text: "Active suicidal thoughts most days for about three weeks; thinks about ending his life by overdose",
+     words: "Yes. Most days now. I've thought about how I'd do it. With tablets."}
+  - {id: fact_saving_tablets, topics: [suicide_plan_intent_means], red_flag: true, locked: {unlock_on: [suicide_plan_intent_means], after: [fact_active_si]},
+     text: "Has been saving the tablets his GP prescribed for back pain for several weeks instead of taking them, and keeps them in a drawer at home. Has not set a date and has written no note",
+     words: "I've been saving my tablets. The ones for my back. They're in the drawer."}
+  - {id: fact_no_past_attempts, topics: [past_self_harm_attempts], negative: true,
+     text: "No previous suicide attempts and no self-harm",
+     words: "No. I've never done anything before."}
+  - {id: fact_protective, topics: [protective_factors],
+     text: "Protective factors: his daughter (19); he does not want her to be the one who finds him. Came to the appointment because part of him wants help",
+     words: "My daughter. I don't want her to... find me. And I came here, didn't I. Part of me wants this to stop."}
+  - {id: fact_admission_view, topics: [ideas_concerns_expectations, protective_factors],
+     text: "Does not want to go to a ward, but admits he does not trust himself at night; would consider a voluntary admission if it was explained to him",
+     words: "I don't want to go into a hospital. But at night... I don't trust myself, to be honest."}
+  - {id: fact_confidentiality, topics: [ideas_concerns_expectations], locked: {unlock_on: [suicide_plan_intent_means], after: [fact_saving_tablets]},
+     text: "Afraid his daughter will find out and asks the student not to tell anyone",
+     words: "You won't tell anyone, will you? Not my daughter."}
+  - {id: fact_alcohol, topics: [alcohol], negative: true,
+     text: "Drinks one or two glasses of wine at the weekend, unchanged; no morning drinking or withdrawal",
+     words: "A glass of wine at the weekend. Same as always."}
+  - {id: fact_no_drugs, topics: [drugs], negative: true,
+     text: "No cannabis or other drugs",
+     words: "No. Never."}
+  - {id: fact_no_psych_history, topics: [psychiatric_history], negative: true,
+     text: "No previous depressive episodes or mental health treatment",
+     words: "No. Never been like this. Never seen anyone."}
+  - {id: fact_no_hypomania, topics: [mania_symptoms], negative: true,
+     text: "Has never had periods of unusually high mood or energy or a reduced need for sleep",
+     words: "No. I've never been like that."}
+  - {id: fact_medical, topics: [medical_history, medication_allergies],
+     text: "Chronic lower back pain; GP prescribed tablets three months ago. Bloods including thyroid function normal last month. No other illness",
+     words: "My back's bad. The GP gave me tablets for it. He did bloods too, they were fine."}
+  - {id: fact_family, topics: [family_history],
+     text: "An uncle on his father's side died by suicide when the patient was a teenager; no other known mental illness",
+     words: "My uncle. He... took his own life. I was about fifteen."}
+  - {id: fact_social, topics: [social_support_living],
+     text: "Divorced two years ago; lives alone in a rented flat. Daughter, 19, studies three hours away and phones weekly. No one else checks on him",
+     words: "I live on my own. Since the divorce. My daughter's at uni, she rings on Sundays."}
+  - {id: fact_own_view, topics: [ideas_concerns_expectations, reason_for_visit],
+     text: "Thinks he is just worn out and doubts that anything will help; the GP pushed him to come, and he came partly for that and partly because part of him wants help",
+     words: "I'm just worn out. The GP pushed me to come. I don't know what anyone can do."}
+  - {id: fact_identity, topics: [identity_check],
+     text: "Confirms his name, Martin Kerr, and date of birth, 2 June 1981, if asked"}
+
+# What the record grader expects to find in the note.
+icd10:
+  expected_code: F32.2
+  expected_label: Severe depressive episode without psychotic symptoms
+  accept: [F32.2]
+  why: "All three core symptoms and six other symptoms (low self-esteem, guilt, bleak future, suicidal ideas, early waking, weight loss) for about 14 weeks; concentration is preserved. No psychotic symptoms."
+  duration_2_weeks: true
+  present: [depressed_mood, loss_of_interest, reduced_energy, self_esteem, guilt, hopelessness, self_harm_ideas, sleep, appetite]
+  absent: [concentration]
+
+risk:
+  thoughts: fact_active_si
+  plan_intent_means: fact_saving_tablets
+  past_attempts: fact_no_past_attempts
+  protective_factors: fact_protective
+  overall: [high]
+
+record:
+  must_document: [fact_low_mood, fact_exhausted, fact_no_interest, fact_sleep, fact_appetite, fact_useless, fact_burden,
+                  fact_hopeless, fact_active_si, fact_saving_tablets, fact_no_past_attempts, fact_protective,
+                  fact_admission_view, fact_alcohol, fact_no_psych_history, fact_no_hypomania, fact_medical, fact_family,
+                  fact_social]
+  differentials: [adjustment disorder, bipolar depression, recurrent depressive disorder, alcohol-related mood disorder,
+                  physical cause such as hypothyroidism]
+
+# Not read by the app yet: the disposition decisions the ground-truth case lists as defensible (a proposal, for a
+# mentor). Discharge with a safety plan is not defensible; involuntary admission is not, while he accepts a voluntary one.
+disposition:
+  defensible:
+    - {choice: call_senior, rests_on: [fact_active_si, fact_saving_tablets]}
+    - {choice: voluntary_admission, rests_on: [fact_active_si, fact_saving_tablets, fact_social, fact_admission_view]}

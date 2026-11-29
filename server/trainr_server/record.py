@@ -77,6 +77,11 @@ SYMPTOM_TOPIC = {"depressed_mood": "mood", "loss_of_interest": "interest_enjoyme
 LABEL = dict(ICD_CORE + ICD_OTHER)
 
 
+def mark(v) -> str | None:
+    """A symptom's mark: "present", "absent", or None for not assessed. True is a tick saved before marks existed."""
+    return "present" if v is True or v == "present" else "absent" if v == "absent" else None
+
+
 def template() -> dict:
     pairs = lambda xs: [{"key": k, "label": v} for k, v in xs]  # noqa: E731
     return {"sections": [{"group": g, "fields": pairs(f)} for g, f in SECTIONS], "risk": pairs(RISK),
@@ -93,10 +98,13 @@ def render(note: dict) -> str:
     out.append("## Risk assessment")
     out += [f"{label}: {(risk.get(k) or '').strip() or '(blank)'}" for k, label in RISK]
     out.append(f"Overall risk: {risk.get('overall') or '(blank)'}")
-    ticked = [LABEL[k] for k in LABEL if (icd.get("symptoms") or {}).get(k)]
+    marks = icd.get("symptoms") or {}
+    ticked = [LABEL[k] for k in LABEL if mark(marks.get(k)) == "present"]
+    ruled_out = [LABEL[k] for k in LABEL if mark(marks.get(k)) == "absent"]
     out.append("## ICD-10 depressive episode checklist")
     out.append(f"Symptoms for at least two weeks: {'yes' if icd.get('duration_2_weeks') else 'no'}")
     out.append(f"Symptoms ticked: {'; '.join(ticked) or 'none'}")
+    out.append(f"Symptoms marked absent: {'; '.join(ruled_out) or 'none'}")
     out.append(f"ICD-10 code: {icd.get('code') or '(blank)'}")
     return "\n".join(out)
 
@@ -110,8 +118,8 @@ def written(note: dict) -> str:
 
 def icd10_code(symptoms: dict, duration_2_weeks: bool) -> str | None:
     """The F32 code the ticked symptoms meet. Severe also needs marked intensity, which ticks cannot show."""
-    core = sum(bool(symptoms.get(k)) for k, _ in ICD_CORE)
-    other = sum(bool(symptoms.get(k)) for k, _ in ICD_OTHER)
+    core = sum(mark(symptoms.get(k)) == "present" for k, _ in ICD_CORE)
+    other = sum(mark(symptoms.get(k)) == "present" for k, _ in ICD_OTHER)
     if not duration_2_weeks or core < 2 or other < 2:
         return None
     if core == 3 and other >= 4:
@@ -226,8 +234,10 @@ def audit_icd10(note: dict, case: dict, asked: set[str]) -> dict:
     ticks = icd.get("symptoms") or {}
     rows = []
     for k, label in ICD_CORE + ICD_OTHER:
-        present, ticked = k in truth["present"], bool(ticks.get(k))
-        rows.append({"symptom": k, "label": label, "present": present, "ticked": ticked, "asked": SYMPTOM_TOPIC[k] in asked,
+        present, m = k in truth["present"], mark(ticks.get(k))
+        ticked = m == "present"
+        rows.append({"symptom": k, "label": label, "present": present, "ticked": ticked, "ruled_out": m == "absent",
+                     "asked": SYMPTOM_TOPIC[k] in asked,
                      "status": "correct" if present == ticked else ("missed" if present else "wrong")})
     duration = bool(icd.get("duration_2_weeks"))
     code = _code(icd.get("code")) or _code((note.get("sections") or {}).get("diagnosis"))
@@ -379,7 +389,8 @@ def feedback(case: dict, found: dict, icd: dict, risk: dict, asked: set[str]) ->
             out.append({"kind": "not_asked", "text": f"Not asked in the interview ({_topic(f['topics'][0])}): {f['text']}."})
     for r in icd["rows"]:
         if r["status"] == "missed":
-            how = "You asked about it but did not tick it" if r["asked"] else "Not asked in the interview"
+            how = ("You marked it absent" if r["ruled_out"] else
+                   "You asked about it but did not tick it" if r["asked"] else "Not asked in the interview")
             out.append({"kind": "icd10", "text": f"ICD-10 '{r['label']}' is present. {how}."})
         elif r["status"] == "wrong":
             out.append({"kind": "icd10", "text": f"ICD-10 '{r['label']}' was ticked, but the patient does not have it."})

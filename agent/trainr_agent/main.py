@@ -1,12 +1,15 @@
 """The live patient: a LiveKit agent dispatched into each Session's room (docs/adr/0009).
 
-Per student turn: ElevenLabs realtime speech-to-text → LiveKit's end-of-turn model → controller (OpenAI Decisions
+Per student turn: ElevenLabs realtime speech-to-text → LiveKit's end-of-turn model → controller (TypeSafe Jev
 labels, then code decides what may be revealed) → Claude on Bedrock → ElevenLabs text-to-speech, lip-synced by a
 Simli avatar when the case names a face. Every turn is posted to the API so the grader knows what was asked and said.
 
 For speed (docs/research/11-voice-latency.md) the reply starts when the student stops speaking, on the words heard so
 far, and before the controller's labels for them arrive; it is released only if the final words and labels give the
 same plan, so a locked fact still never reaches the reply model early. Some replies open with a cached breath or sigh.
+With PATIENT_PREGEN=1 a reply made in advance for exactly the final plan is spoken instead (trainr_agent/pregen.py).
+With PATIENT_FILLERS=1 a case's own recorded breaths and words fill the wait instead of the onset clips
+(trainr_agent/fillers.py).
 
 Run: python -m livekit.agents start trainr_agent/main.py
 """
@@ -35,9 +38,9 @@ from livekit.agents import (Agent, AgentServer, AgentSession, FlushSentinel, Job
                             StopResponse, inference, llm, stt)
 from livekit.agents.voice.generation import update_instructions
 from livekit.plugins import aws, elevenlabs, silero, simli
-from openai import AsyncOpenAI, DefaultAsyncHttpx2Client
+from typesafe_sdk import AsyncTypeSafeClient
 
-from trainr_agent import controller
+from trainr_agent import controller, fillers, pregen, voice
 from trainr_agent.tics import Tics
 from trainr_agent.timing import Preflight, first_sound, words
 
@@ -49,6 +52,8 @@ REPLY_MODEL = os.environ.get("PATIENT_MODEL", "us.anthropic.claude-haiku-5-5")
 REGION = os.environ.get("BEDROCK_REGION", "us-east-1")
 THINKING = {"type": "disabled"} if "haiku" in REPLY_MODEL else {"type": "between_tools"}  # Sonnet 5.5 rejects "disabled"
 TTS_MODEL = "eleven_v4_turbo"  # fastest first audio and takes [sighs]-style tags
+DIFFICULTY = os.environ.get("PATIENT_DIFFICULTY", "normal")  # controller.DIFFICULTY; the Student picks it later
+assert DIFFICULTY in controller.DIFFICULTY, f"PATIENT_DIFFICULTY must be one of {sorted(controller.DIFFICULTY)}"
 DECISIONS_TIMEOUT = 2.5  # past this the patient answers on the previous state rather than keep the student waiting
 CUT_IN = 1.0  # a reply talked over within its first second: the patient cut in, so the student is not held to it
 TAG = re.compile(r"\[[^\]]*\]\s*")
@@ -129,11 +134,16 @@ class _Ahead:
 
 
 class Patient(Agent):
+    voice_plan: voice.Plan | None = None  # the findings' voice tags (trainr_agent/voice.py); None keeps today's voice
+    sounds: fillers.Fillers | None = None  # a breath or "well..." when a turn is confirmed (fillers.py), set by entrypoint
+    replies = 0
+
     def __init__(self, case: dict, post) -> None:
         self.case, self.post = case, post
-        self.state = controller.State()
+        self.state = controller.State(difficulty=DIFFICULTY)
         self.begun = asyncio.Event()
         self.interrupted = False  # the student talked over the patient's last reply
+        self.cut: str | None = None  # what they heard of it, when they cut it off
         self.last_patient = ""
         self.committed: tuple[str, controller.Guidance, dict] | None = None
         self.words = Preflight()  # the student's words this turn
@@ -141,9 +151,9 @@ class Patient(Agent):
         self.stopped_at: float | None = None  # when VAD last ended the student's speech
         self.eot: dict = {}  # timings of the last end-of-turn prediction
         self.traces: list[dict] = []  # how the latest replies were started: when, on a guessed plan or not
-        # openai drops idle connections after 5 s, so most turns reconnected (docs/research/11 §11); the "Hello." call at
-        # calibration now opens the one every turn reuses
-        self._decisions = AsyncOpenAI(http_client=DefaultAsyncHttpx2Client(
+        # the SDK drops idle connections after 30 s and a reconnect costs a turn (docs/research/11 §11), so keep them
+        # 120 s; the "Hello." call at calibration opens the one every turn reuses
+        self._decisions = AsyncTypeSafeClient(http_client=httpx2.AsyncClient(
             limits=httpx2.Limits(max_connections=1000, max_keepalive_connections=100, keepalive_expiry=120)))
         self._labels: dict[str, asyncio.Task] = {}
         self._latest: tuple[float, dict] | None = None  # the newest labels to arrive this turn
@@ -152,25 +162,27 @@ class Patient(Agent):
         self._tasks: set[asyncio.Task] = set()
         self._stt_events: asyncio.Queue | None = None
         self._lang = LanguageCode("en")
+        self.cue_tags = voice.cue_tags(case)  # Cue id -> the tag opening the reply that carries it (trainr_agent/voice.py)
+        self.reply_tag: str | None = None  # the Cue tag of the reply llm_node is generating
         super().__init__(instructions=controller.instructions(case, self.state))
 
     async def _decide(self, key: str, text: str) -> dict:
         t0 = time.perf_counter()
         try:
-            d = await asyncio.wait_for(self._decisions.decisions.create(
-                model="gpt-6-luna", questions=controller.questions(),
-                input=f'Psychiatric consultation. The patient last said: "{self.last_patient}"\nThe student now says: "{text}"'),
+            d = await asyncio.wait_for(self._decisions.system_one(
+                model="jev-1.14.0", questions=controller.questions(),  # pinned: an alias moves and shifts the labels
+                state=f'Psychiatric consultation. The patient last said: "{self.last_patient}"\nThe student now says: "{text}"'),
                 timeout=DECISIONS_TIMEOUT)
-            labels = {a.name: round(a.probability, 3) for a in d.answers if a.type == "predicate"}
+            labels = {k: round(a.noul, 3) for k, a in d.nouls.items()}
             if key in self._labels and (self._latest is None or t0 > self._latest[0]):  # this turn's, and newer
                 self._latest = (t0, labels)
         except Exception as e:  # a slow or failed call must not stall the conversation, nor hide a direct risk question
-            log.warning("decisions failed: %r", e)
+            log.warning("jev failed: %r", e)
             labels = controller.fallback_labels(text)
         return {"labels": labels, "decisions_ms": round((time.perf_counter() - t0) * 1000)}
 
     def labels(self, text: str) -> asyncio.Task:
-        """Decisions labels per wording: a partial transcript with the same words as the final one shares its call."""
+        """Jev labels per wording: a partial transcript with the same words as the final one shares its call."""
         key = words(text)
         if key not in self._labels:
             self._labels[key] = asyncio.create_task(self._decide(key, text))
@@ -178,22 +190,22 @@ class Patient(Agent):
 
     def plan(self, text: str) -> asyncio.Task:
         """The controller step for this transcript, computed once: preemptive and final generations share it."""
-        key = (text, self.interrupted)
+        key = (text, self.interrupted, self.cut)
         if key not in self._plans:
-            self._plans[key] = asyncio.create_task(self._plan(text, self.labels(text), self.interrupted))
+            self._plans[key] = asyncio.create_task(self._plan(text, self.labels(text), self.interrupted, self.cut))
         return self._plans[key]
 
-    async def _plan(self, text: str, labels: asyncio.Task, interrupted: bool):
+    async def _plan(self, text: str, labels: asyncio.Task, interrupted: bool, cut: str | None):
         got = await labels
         st = copy.deepcopy(self.state)
-        return st, controller.step(self.case, st, got["labels"], text, interrupted), got
+        return st, controller.step(self.case, st, got["labels"], text, interrupted, cut), got
 
     def _guess(self, text: str):
         """The plan on the newest labels this turn, to start the reply on while the final ones are on their way."""
         if self._latest is None:
             return None
         st = copy.deepcopy(self.state)
-        return st, controller.step(self.case, st, self._latest[1], text, self.interrupted)
+        return st, controller.step(self.case, st, self._latest[1], text, self.interrupted, self.cut)
 
     def speech_ended(self) -> None:
         self.stopped_at = time.time()
@@ -207,8 +219,10 @@ class Patient(Agent):
         if not self.begun.is_set():
             raise StopResponse()  # calibration is still running: the interview has not begun
         text = new_message.text_content or ""
+        if self.sounds:  # before anything waits: the sound fills the gap until the reply
+            self.sounds.turn_confirmed(self.case, self.state, self.committed, self.labels(text), text)
         plan = self.plan(text)
-        self._turn, self.interrupted = (new_message.id, plan), False
+        self._turn, self.interrupted, self.cut = (new_message.id, plan), False, None
         self._plans.clear()
         self._labels.clear()
         self._latest = None
@@ -274,17 +288,25 @@ class Patient(Agent):
         trace = {"at": time.time(), "guess": "kept" if guess else "none"}  # how this reply was started (step 0)
         self.traces = [*self.traces[-9:], trace]
         try:
-            st, guidance, _ = await final
+            st, guidance, got = await final
             trace["plan"] = time.time()
-            if early and (guess[1].text, controller.instructions(self.case, guess[0])) != (
-                    guidance.text, controller.instructions(self.case, st)):
+            self.reply_tag = self.cue_tags.get(guidance.cue)  # read by tts_node at the reply's words (voice.py)
+            prompt = controller.instructions(self.case, st)
+            made = (p := getattr(self, "_pregen", None)) and p.match(prompt, guidance.text, chat_ctx, got["labels"], text)
+            if made and early:  # made in advance for exactly this plan and history: no need for the one started now
+                await early.cancel()
+                early = None
+            if made:
+                trace["guess"] = "pregen"
+            elif early and (guess[1].text, controller.instructions(self.case, guess[0])) != (guidance.text, prompt):
                 await early.cancel()  # the final words or labels changed the plan: start again on it
                 early = None
                 trace["guess"] = "redone"
             if guidance.onset and (tag := ONSETS[guidance.onset]) in self.clips:
                 yield tag + " "
                 yield FlushSentinel()  # its own segment, so the clip plays at once (tts_node)
-            async for chunk in early or self._reply(chat_ctx, st, guidance, tools, model_settings):
+            async for chunk in _chunks(made.chunks) if made else early or self._reply(chat_ctx, st, guidance, tools,
+                                                                                     model_settings):
                 trace.setdefault("token", time.time())
                 yield chunk
         finally:
@@ -306,7 +328,13 @@ class Patient(Agent):
         if text := tics.end():
             yield text
 
+    def _take_reply_tag(self) -> str | None:
+        tag, self.reply_tag = self.reply_tag, None  # taken once, so no later reply reuses it
+        return tag
+
     async def tts_node(self, text, model_settings):
+        """An onset clip plays as its own segment; the words that follow get only the voice tags the case's findings
+        allow and, on a reply that carries a Cue with an emotion, that emotion's tag (trainr_agent/voice.py)."""
         chunks = aiter(text)
         first = await anext(chunks, None)
         if (clip := self.clips.get((first or "").strip())) is not None:  # the onset segment llm_node opened
@@ -324,8 +352,21 @@ class Patient(Agent):
                 yield c
 
         if first is not None:
-            async for frame in Agent.default.tts_node(self, rest(), model_settings):
+            shaped = voice.shape_stream(rest(), self.voice_plan, self.replies, cue=self._take_reply_tag)
+            if self.sounds:  # after a filler clip, no second sigh and no second "well"
+                shaped = self.sounds.after_clip(shaped)
+            self.replies += 1
+            heard = False
+            async for frame in Agent.default.tts_node(self, shaped, model_settings):
+                if self.sounds and not heard:
+                    heard = True
+                    self.sounds.reply_audio()
                 yield frame
+
+
+async def _chunks(chunks: list[str]):
+    for c in chunks:
+        yield c
 
 
 def _llm(session: AioSession) -> aws.LLM:
@@ -390,9 +431,12 @@ async def entrypoint(ctx: JobContext) -> None:
         t.add_done_callback(pending.discard)
 
     patient = Patient(case, post)
-    voice = case["patient_agent"]["voice_id"]
+    patient.sounds = sounds = fillers.load(meta["case_id"])  # None unless PATIENT_FILLERS=1 and the case has clips
     bedrock = _OneClient(REGION)
-    tts = elevenlabs.TTS(voice_id=voice, model=TTS_MODEL, api_key=os.environ["ELEVENLABS_API_KEY"],
+    pg = pregen.of(patient, lambda: _llm(bedrock))  # None unless PATIENT_PREGEN=1
+    voice_id = case["patient_agent"]["voice_id"]
+    patient.voice_plan = voice.plan(case)
+    tts = elevenlabs.TTS(voice_id=voice_id, model=TTS_MODEL, api_key=os.environ["ELEVENLABS_API_KEY"],
                          encoding="pcm_24000")  # MP3 decoding put ~60 ms before the first audible sound
     session = AgentSession(
         # ElevenLabs commits on its own short silence, so the final no longer waits for LiveKit's flush
@@ -404,10 +448,15 @@ async def entrypoint(ctx: JobContext) -> None:
         # min_delay outlasts the pause between two sentences of one turn (0.46-0.56 s in the smoke test's voice): the
         # final now comes ~0.55 s after speech, so a shorter floor ended turns mid-way at the first full stop
         turn_handling={"turn_detection": inference.TurnDetector(version="v1", local_fallback=False),
-                       "endpointing": {"min_delay": 0.7, "max_delay": 3.0}, "interruption": {"mode": "adaptive"},
+                       # interruption needs 3 transcribed words over 1.5 s: with echo cancellation off, room noise and
+                       # breathing cut the patient mid-reply, and adaptive detection falls back to plain VAD on error
+                       "endpointing": {"min_delay": 0.7, "max_delay": 3.0},
+                       "interruption": {"mode": "adaptive", "min_duration": 1.5, "min_words": 3},
                        "preemptive_generation": {"enabled": True, "max_retries": 5, "max_speech_duration": 30.0}},
         user_away_timeout=None,
     )
+    if sounds:
+        sounds.attach(session, patient.begun.is_set)
     last_user_stop: list[float | None] = [None]
     early = {"words": 0, "at": 0.0}
     starts: list[float] = []  # playback starts: the second one in a reply is where an onset clip gives way to words
@@ -459,6 +508,8 @@ async def entrypoint(ctx: JobContext) -> None:
         cut = bool(item.interrupted and guidance and guidance.cue and not controller.line_spoken(patient.case, guidance.cue, text))
         if cut:  # talked over before the cue's line came: it is owed, and the record does not count it as said
             controller.cut_off(patient.state, guidance.cue)
+        if item.interrupted and text:
+            patient.cut = text  # the next reply must not lean on the words they did not hear
         if start and last_user_stop[0]:
             m["response_delay_s"] = round(start - last_user_stop[0], 3)  # to the first sound
             if said:
@@ -468,11 +519,15 @@ async def entrypoint(ctx: JobContext) -> None:
                 m["reply"] = {"guess": tr["guess"], **{f"{k}_s": round(tr[k] - last_user_stop[0], 3)
                                                        for k in ("at", "plan", "token") if k in tr}}
         patient.last_patient = text
+        m["pregen"] = (pg.outcome or "miss") if pg else "off"
         # a reply cut off during its onset clip said nothing: kept for the record, but not as an Utterance
         post("turns", {"speaker": "patient", "text": text, "played_text": text, "t_start": start if said else None,
                        "t_end": stop, "interrupted": bool(item.interrupted),
                        "cues": [guidance.cue] if guidance and guidance.cue and not cut else [],
                        "revealed": guidance.revealed if guidance else [], "metrics": m})
+        if pg:  # candidates for the next turn, made on this state and history
+            pg.outcome = None
+            pg.after_reply(patient.state, patient.chat_ctx, interrupted=bool(item.interrupted))
 
     @ctx.room.on("data_received")
     def _data(pkt: rtc.DataPacket) -> None:
@@ -488,13 +543,16 @@ async def entrypoint(ctx: JobContext) -> None:
             await asyncio.wait(pending, timeout=5)
         await http.close()
         await bedrock.aclose()
-        await patient._decisions.close()
+        await patient._decisions.aclose()
 
     ctx.add_shutdown_callback(_close)
     await ctx.connect()
+    if sounds:
+        await sounds.start(ctx.room)
     tts.prewarm()
-    warm = [asyncio.create_task(_warm_voice(http, voice)), patient.labels("Hello."), asyncio.create_task(_warm_llm(bedrock))]
-    clips = asyncio.create_task(_clips(tts))
+    warm = [asyncio.create_task(_warm_voice(http, voice_id)), patient.labels("Hello."), asyncio.create_task(_warm_llm(bedrock))]
+    # with fillers the case's clips fill the gap, so no onset clip is made: a reply never opens with a second sound
+    clips = asyncio.create_task(_clips(tts) if not sounds else asyncio.sleep(0, {}))
     face = os.environ.get("SIMLI_FACE_ID") or case["patient_agent"].get("avatar_face_id")
     if os.environ.get("SIMLI_API_KEY") and face:
         try:

@@ -48,7 +48,7 @@ class Turn(Base):
     t_end: Mapped[float | None] = mapped_column(Float)
     interrupted: Mapped[bool] = mapped_column(Boolean, default=False)
     cues: Mapped[list] = mapped_column(JSON, default=list)
-    labels: Mapped[dict] = mapped_column(JSON, default=dict)  # student turns: Decisions API probabilities
+    labels: Mapped[dict] = mapped_column(JSON, default=dict)  # student turns: Jev probabilities
     revealed: Mapped[list] = mapped_column(JSON, default=list)  # patient turns: fact ids the patient could tell
     metrics: Mapped[dict] = mapped_column(JSON, default=dict)
 

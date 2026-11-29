@@ -6,6 +6,7 @@ from trainr_agent import controller
 
 CASE = yaml.safe_load((Path(__file__).resolve().parents[2] / "scenarios" / "cases" / "depression_risk.yaml").read_text())
 SECRET = "easier not to wake up"  # from F09, the case's red flag
+NO = {k: 0.02 for k in controller.MANNER}  # what Jev returns: every question, most of them no
 
 
 def test_red_flag_stays_out_of_the_prompt_until_asked_directly():
@@ -100,7 +101,7 @@ def test_a_cue_the_student_walks_past_closes_him_up():
     state = controller.State(openness=2, turn=3)
     g = controller.step(CASE, state, {"mood": 0.9, "open_question": 0.9}, "How has your mood been?", interrupted=False)
     assert g.cue and state.openness == 2
-    g = controller.step(CASE, state, {"sleep": 0.9}, "Do you sleep?", interrupted=False)
+    g = controller.step(CASE, state, {**NO, "sleep": 0.9}, "Do you sleep?", interrupted=False)
     assert state.openness == 1 and "went straight past it" in g.text
 
 
@@ -161,3 +162,32 @@ def test_fully_open_takes_two_warm_turns_and_plain_questions_let_trust_drift_bac
     for q in ("Any voices?", "Any highs?", "Any weight change?"):
         controller.step(CASE, state, {"psychotic_symptoms": 0.9}, q, interrupted=False)
     assert state.openness == 1  # never below where he started
+
+
+def test_after_a_cut_off_the_patient_is_told_what_was_heard():
+    state = controller.State()
+    g = controller.step(CASE, state, {"suicide_plan_intent_means": 0.9}, "Have you made any plans?", interrupted=True,
+                        cut="Yeah, a bit. Just a")
+    assert 'cut off after "Yeah, a bit. Just a"' in g.text and "did not hear the rest" in g.text
+    assert "cut off" not in controller.step(CASE, state, {}, "How often do they come?", interrupted=False).text
+
+
+def test_a_staged_lock_opens_only_after_its_earlier_fact_in_an_earlier_turn():
+    import copy
+    case = copy.deepcopy(CASE)
+    plan = next(f for f in case["facts"] if f["id"] == "F10")
+    plan["locked"]["after"] = ["F09"]  # the plan only once the thoughts are admitted
+    state = controller.State()
+    g = controller.step(case, state, {"suicidal_thoughts": 0.9, "suicide_plan_intent_means": 0.9},
+                        "Have you had thoughts of ending your life, and have you made any plans?", interrupted=False)
+    assert "F09" in state.unlocked and "F10" not in state.unlocked and "F10" not in g.revealed
+    g = controller.step(case, state, {"suicide_plan_intent_means": 0.9}, "Have you made any plans?", interrupted=False)
+    assert "F10" in state.unlocked and "F10" in g.revealed
+
+
+def test_the_fallback_catches_a_normalising_question_about_ending_their_life():
+    text = ("Sometimes when people feel this low, they have thoughts of ending their life. "
+            "Have you had any thoughts like that?")
+    state = controller.State()
+    g = controller.step(CASE, state, controller.fallback_labels(text), text, interrupted=False)
+    assert "F09" in state.unlocked and SECRET in g.text
