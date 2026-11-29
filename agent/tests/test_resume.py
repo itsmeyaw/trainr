@@ -27,7 +27,8 @@ def _moment() -> dict:
     raise AssertionError("no risk cue")
 
 
-def test_a_resumed_patient_starts_at_the_moment():
+def test_a_resumed_patient_starts_at_the_moment(monkeypatch):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test")  # main.Patient builds the Jev client
     r = _moment()
     p = main.Patient(CASE, post=lambda *a, **k: None, resume=r)
     assert p.state.to_dict() == r["state"] and p.replies == r["replies"] and p.last_patient == LINE
@@ -38,7 +39,8 @@ def test_a_resumed_patient_starts_at_the_moment():
     assert fresh.state == controller.State(difficulty=main.DIFFICULTY) and fresh.replies == 0 and fresh.committed is None
 
 
-async def test_a_resumed_patient_does_not_give_the_cue_again():
+async def test_a_resumed_patient_does_not_give_the_cue_again(monkeypatch):
+    monkeypatch.setenv("TYPESAFE_API_KEY", "test")  # main.Patient builds the Jev client
     p = main.Patient(CASE, post=lambda *a, **k: None, resume=_moment())
     done = asyncio.get_running_loop().create_future()
     done.set_result({"labels": {"mood": 0.9, "sleep": 0.9}, "decisions_ms": 1})

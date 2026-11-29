@@ -30,8 +30,9 @@ LIVE = 0.5  # a Jev probability from which a label marks its topic as asked (THR
 # A copy of TOPICS in agent/trainr_agent/controller.py, which the worker image does not contain; a test keeps them equal.
 TOPICS = {
     "identity_check": "Does the student ask the patient to confirm their name, date of birth or address?",
-    "reason_for_visit": "Does the student ask what brings the patient here today or what has been happening?",
-    "mood": "Does the student ask about the patient's mood or how they have been feeling in themselves?",
+    "reason_for_visit": "Does the student ask what brings the patient here today, what has been happening or what symptoms they have?",
+    "mood": ("Does the student ask about the patient's mood or how they have been feeling in themselves? Questions only about "
+             "tiredness, sleep or suicidal thoughts do not count."),
     "interest_enjoyment": "Does the student ask about interest in or enjoyment of usual activities or hobbies?",
     "energy": "Does the student ask about energy levels, tiredness or motivation?",
     "sleep": "Does the student ask about sleep?",
@@ -51,7 +52,8 @@ TOPICS = {
     "alcohol": "Does the student ask about alcohol?",
     "drugs": "Does the student ask about drugs, smoking or other substances?",
     "psychiatric_history": "Does the student ask about previous mental health problems, treatment or contact with services?",
-    "medical_history": "Does the student ask about physical health problems?",
+    "medical_history": ("Does the student ask about physical health: illnesses, long-term conditions, operations or hospital "
+                        "stays? A general question about symptoms, what is wrong or how the patient feels does not count."),
     "medication_allergies": "Does the student ask about medication or allergies?",
     "family_history": "Does the student ask about illness, including mental illness, in the family?",
     "social_support_living": "Does the student ask about living situation, relationships, friends or support?",
@@ -59,7 +61,10 @@ TOPICS = {
     "forensic": "Does the student ask about trouble with the police or the law?",
     "psychotic_symptoms": "Does the student ask about hearing voices, seeing things or unusual beliefs?",
     "mania_symptoms": "Does the student ask about periods of very high mood, overactivity or needing much less sleep?",
-    "ideas_concerns_expectations": "Does the student ask about the patient's own ideas, worries or what they hope for from the appointment?",
+    "ideas_concerns_expectations": ("Does the student ask what the patient themself thinks is causing the problem, what worries "
+                                    "them most about it, or what they hope to get from this appointment? Asking what brings "
+                                    "them in, or about mood, symptoms, the reason for a feeling or suicidal thoughts, does not "
+                                    "count."),
     "timeline": "Does the student ask when the problems started or how they have changed over time?",
 }
 

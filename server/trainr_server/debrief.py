@@ -46,11 +46,20 @@ class Step:
     guidance: object
     state: dict  # the controller state after this turn
     prior: set[str]  # Locked facts open before this turn
+    repairing: bool = False  # the Patient snapped in the reply before this turn (controller.step)
     replies: list = field(default_factory=list)
 
     @property
     def asked(self) -> set[str]:
         return self.hit & controller.TOPICS.keys()
+
+
+CUT_IN = 1.0  # as agent/trainr_agent/main.py: a reply talked over within its first second was the patient cutting in
+
+
+def _cut(t) -> bool:
+    """The Student cut this reply off, by the agent's rule: talked over at least CUT_IN after its words began."""
+    return bool(t.interrupted) and t.t_start is not None and t.t_end is not None and t.t_end - t.t_start >= CUT_IN
 
 
 def replay(case: dict, turns: list) -> tuple[list[Step], list]:
@@ -59,15 +68,16 @@ def replay(case: dict, turns: list) -> tuple[list[Step], list]:
     st, steps, early, cut = controller.State(), [], [], False
     for t in turns:
         if t.speaker == "patient":
-            cut |= bool(t.interrupted)
+            cut |= _cut(t)
             (steps[-1].replies if steps else early).append(t)
             continue
         labels = t.labels or {}
         before, unlocked = st.openness, set(st.unlocked)
+        repairing = bool(st.turn) and st.moment_turn == st.turn
         g = controller.step(case, st, labels, t.text or "", cut)
-        hit = {k for k, p in labels.items() if p >= controller.THRESHOLD}
+        hit = controller.counted(labels)
         steps.append(Step(st.turn, t, hit, cut, before, st.openness, sorted(st.unlocked - unlocked), g, st.to_dict(),
-                          unlocked))
+                          unlocked, repairing=repairing))
         cut = False
     return steps, early
 
@@ -203,7 +213,7 @@ def _openness(s: Step) -> tuple[int, str | None]:
     moved it and nothing pulled it down. The prediction is checked against the replay (`check`)."""
     ack, openq = "acknowledges_feelings" in s.hit, "open_question" in s.hit
     q = (s.row.text or "").count("?")
-    stacked = q >= 2  # as controller.step counts several questions at once
+    stacked = controller.stacks_questions(s.row.labels or {}, s.row.text or "")  # as controller.step counts them
     said = []
     if ack:
         said.append(f"Turn {s.n} was registered as acknowledging what the Patient had said about how they feel.")
@@ -212,24 +222,33 @@ def _openness(s: Step) -> tuple[int, str | None]:
                     "counted as several questions at once.")
     elif openq:
         said.append(f"Turn {s.n} was registered as an open question.")
-    elif stacked:
+    elif stacked and q >= 2:
         said.append(f"The transcript of turn {s.n} has {q} question marks, which this Patient treats as several questions "
                     "at once.")
+    elif stacked:
+        said.append(f"Turn {s.n} was registered as several questions at once.")
     if s.cut_before:
         said.append(f"The Patient's reply before turn {s.n} was cut off before it ended.")
     warmth = ack + (openq and not stacked) - s.cut_before - stacked
-    after = max(0, min(3, s.before + (warmth > 0) - (warmth < 0)))
-    if after == s.before and not (stacked or s.cut_before):
+    amends = ack or bool(controller.APOLOGY.search(s.row.text or ""))
+    if s.repairing:  # after the Patient snapped, only acknowledging or apologising brings him back
+        said.append(f"The Patient had just snapped at the Student; turn {s.n} "
+                    + ("acknowledged or apologised." if amends else "did not acknowledge it or apologise."))
+        change = 1 if amends else -1
+    else:
+        change = (warmth > 0) - (warmth < 0)
+    after = max(0, min(3, s.before + change))
+    if after == s.before and not (stacked or s.cut_before or s.repairing):
         return after, None
     a, b = LEVELS[s.before][0], LEVELS[after][0]
     if after > s.before:
         said.append(f"Openness rose from {a} to {b}.")
     elif after < s.before:
         said.append(f"Openness fell from {a} to {b}.")
-    elif warmth == 0:
+    elif change == 0:
         said.append(f"These cancelled out, so Openness stayed at {a}.")
     else:
-        said.append(f"Openness was already at {a}, its {'highest' if warmth > 0 else 'lowest'} setting, and stayed there.")
+        said.append(f"Openness was already at {a}, its {'highest' if change > 0 else 'lowest'} setting, and stayed there.")
     return after, " ".join(said)
 
 

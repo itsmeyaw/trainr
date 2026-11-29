@@ -326,7 +326,7 @@ def test_the_replay_runs_the_agents_own_controller():
     from trainr_server import config
 
     assert debrief.controller.__file__ == str(config.REPO / "agent" / "trainr_agent" / "controller.py")
-    assert list(inspect.signature(C.step).parameters) == ["case", "state", "labels", "text", "interrupted"]
+    assert list(inspect.signature(C.step).parameters) == ["case", "state", "labels", "text", "interrupted", "cut"]
     assert set(debrief.LEVELS) == set(C.OPENNESS)
 
 
