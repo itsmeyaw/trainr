@@ -81,6 +81,14 @@
   .start svg { width: 18px; height: 18px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
   .how { margin-top: 14px; }
 
+  /* difficulty: three pills on the band, Vippy says what each level means */
+  .level { display: inline-flex; gap: 2px; padding: 4px; margin: 0 0 18px; border-radius: 999px;
+    background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.28); }
+  .level button { border: 0; background: none; color: rgba(255,255,255,.8); padding: 7px 18px; border-radius: 999px; font-size: 14px; font-weight: 600;
+    transition: background .2s, color .2s; }
+  .level button:hover { color: #fff; }
+  .level button[aria-checked="true"] { background: #fff; color: #2e2a7a; box-shadow: 0 4px 12px rgba(0,0,0,.18); }
+
 
   /* ---------- violet band ---------- */
   .band {
@@ -166,6 +174,12 @@
 
   <h1>Practise the psychiatric first interview.</h1>
 
+  <div class="level" role="radiogroup" aria-label="Difficulty" id="level">
+    <button type="button" role="radio" data-v="easy">Easy</button>
+    <button type="button" role="radio" data-v="normal">Normal</button>
+    <button type="button" role="radio" data-v="hard">Hard</button>
+  </div>
+
   <button class="start" id="startBtn">
     Start interview
     <svg viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
@@ -204,6 +218,20 @@ function showStep() {
   $("#stepNo").textContent = `${step + 1} of ${STEPS.length}`;
   $("#stepNext").textContent = step === STEPS.length - 1 ? "Got it" : "Next";
 }
+/* ---------------- difficulty: remembered, sent with Start once the server is wired ---------------- */
+const LEVELS = {
+  easy: "Easy: Jordan answers everything you ask and now and then offers a lead.",
+  normal: "Normal: Jordan answers one question at a time and snaps if you slip twice.",
+  hard: "Hard: Jordan starts guarded. He may deny risk the first time and opens up only to warmth.",
+};
+let level = LEVELS[localStorage.getItem("trainr-difficulty")] ? localStorage.getItem("trainr-difficulty") : "normal";
+const showLevel = () => document.querySelectorAll("#level button").forEach((b) => b.setAttribute("aria-checked", b.dataset.v === level));
+document.querySelectorAll("#level button").forEach((b) => b.onclick = () => {
+  level = b.dataset.v; localStorage.setItem("trainr-difficulty", level); showLevel();
+  step = -1; $("#stepNav").hidden = true; $("#howBtn").hidden = false; say(LEVELS[level]);
+});
+showLevel();
+
 $("#howBtn").onclick = () => { step = 0; showStep(); };
 $("#stepNext").onclick = () => { step++; showStep(); };
 $("#say").textContent = HELLO;

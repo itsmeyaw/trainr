@@ -10,3 +10,6 @@ data/
 models/
 out/
 node_modules/
+
+# local example recording for the review page (a real session video, never commit)
+ui/recording_example.mp4

@@ -151,7 +151,45 @@
   .note code { background: var(--panel-2); padding: 1px 5px; border-radius: 5px; }
   .nodata { text-align: center; display: grid; gap: 10px; justify-items: center; padding: 40px; }
 
+  /* recording: the student's own video, every turn a jump point */
+  .rec { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .rec video, .rec .novideo { width: 100%; aspect-ratio: 16 / 9; border-radius: 14px; background: #000; display: block; }
+  .rec .novideo { display: grid; place-items: center; background: var(--panel-2); color: var(--muted); font-size: 13px; text-align: center; padding: 20px; }
+  .turns { list-style: none; margin: 0; padding: 0; max-height: 330px; overflow-y: auto; display: grid; gap: 2px; }
+  .turns button { width: 100%; display: grid; grid-template-columns: 44px 1fr; gap: 10px; text-align: left; border: 0; background: none; padding: 7px 8px; border-radius: 10px; }
+  .turns button:hover, .turns button.on { background: var(--panel-2); }
+  .turns small { display: block; color: var(--muted); font-size: 12px; margin-top: 1px; }
+  .t { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--accent-text); font-size: 12px; padding-top: 2px; }
+  button.t { border: 0; background: var(--accent-soft); border-radius: 6px; padding: 1px 6px; cursor: pointer; }
+  button.t:disabled { opacity: 1; cursor: default; background: transparent; padding: 0; }
+
+  /* the patient's side */
+  .side p.lead { margin: 0 0 14px; color: var(--muted); }
+  .side h3 { margin: 18px 0 8px; font-size: 13px; }
+  .fact { background: var(--panel-2); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 8px; }
+  .fact .chiprow { margin-bottom: 6px; }
+  .fact > b { display: block; margin-bottom: 4px; }
+  .fact .rule { color: var(--muted); font-size: 13px; margin: 0 0 6px; }
+  .fact ol { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+  .ex { border-left: 2px solid var(--line); padding: 2px 0 2px 10px; color: var(--muted); font-size: 13px; }
+  .ex p { margin: 2px 0; }
+  .ex b { color: var(--text); font-weight: 600; }
+  .ex i { font-style: italic; }
+  .open-bars { display: flex; align-items: flex-end; gap: 4px; height: 40px; border-bottom: 1px solid var(--line); padding-bottom: 1px; margin: 8px 0; }
+  .open-bars i { width: 14px; border-radius: 4px 4px 0 0; background: linear-gradient(180deg, var(--v2), var(--v1)); }
+  .scale { display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; font-size: 13px; margin: 0 0 8px; }
+  .scale dt { font-weight: 600; } .scale dd { margin: 0; color: var(--muted); }
+
+  /* what the patient showed */
+  .obs { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .obs h3 { margin: 0 0 8px; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .obs ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; }
+  .obs li { font-size: 13px; }
+  .obs .sec { margin-bottom: 10px; } .obs .sec b { display: block; font-size: 13px; }
+  .obs .sec span { color: var(--muted); font-size: 13px; }
+
   @media (max-width: 800px) {
+    .rec, .obs { grid-template-columns: 1fr; }
     body { grid-template-rows: auto 1fr; }
     .topbar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; padding: 10px 14px; }
     .title, .brand span { display: none; }
@@ -180,6 +218,7 @@
 
 <main><div class="inner" id="inner"></div></main>
 
+<script src="form_data.js"></script>
 <script>
 const CASE = "case_001";
 const $ = (s) => document.querySelector(s);
@@ -333,6 +372,91 @@ function feedbackCard({ bad }, empty) {
   </div>`;
 }
 function commPane() { return COMM ? feedbackCard(commData(), "Nothing below 4/5") : `<div class="card"><p class="note">No communication report yet.</p></div>`; }
+
+/* ---------- recording, the patient's side, what the patient showed (UI only: example files until the server is wired) ---------- */
+const RECORDING = "recording_example.mp4";   // later: /api/sessions/<id>/files/student.mp4
+let DEBRIEF = null, OBSERVED = null, hasVideo = true;
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, "0")}`;
+const exampleBadge = (d) => d?.example ? `<span class="badge soft">Example data</span>` : "";
+const timeBtn = (at) => at == null ? "" : `<button class="t" data-seek="${at}" ${hasVideo ? "" : "disabled"} title="Play the recording from here">${clock(at)}</button>`;
+const exchange = (t) => `<div class="ex">
+    <p><b>You</b> ${timeBtn(t.at)} <i>${esc(t.student)}</i></p>
+    ${t.patient ? `<p><b>${esc(PATIENT)}</b> <i>${esc(t.patient)}</i>${t.cut_off ? " …" : ""}</p>` : ""}
+    ${t.reply_note ? `<p>${esc(t.reply_note)}</p>` : ""}</div>`;
+const PATIENT = "Jordan";
+
+function turnsOf(d) {   // every exchange the debrief quotes, once, in time order
+  const all = [...(d?.locked || []).flatMap((f) => f.touches), ...(d?.openness?.moments || [])];
+  return [...new Map(all.filter((t) => t.at != null).map((t) => [t.turn, t])).values()].sort((a, b) => a.at - b.at);
+}
+function recordingCard() {
+  const turns = turnsOf(DEBRIEF);
+  return `<div class="card"><h2>Recording <small>${hasVideo ? "" : exampleBadge({ example: true })}</small></h2>
+    <div class="rec">
+      ${hasVideo ? `<video id="rec" src="${RECORDING}" controls preload="metadata" playsinline></video>`
+        : `<div class="novideo">Your recording plays here once the interview is uploaded.</div>`}
+      <div><p class="note" style="margin:0 0 6px">Jump to a moment</p>
+        ${turns.length ? `<ul class="turns">${turns.map((t) => `<li><button data-seek="${t.at}" ${hasVideo ? "" : "disabled"}>
+          <span class="t">${clock(t.at)}</span><span>${esc(t.student)}<small>${esc(t.patient || "")}</small></span></button></li>`).join("")}</ul>`
+          : `<p class="empty">No moments yet.</p>`}</div>
+    </div></div>`;
+}
+function factCard(f, all) {
+  const STATUS = { opened: ["good", "Opened"], hinted: ["mid", "Said as a hint"], locked: ["bad", "Stayed locked"] };
+  const [cls, word] = STATUS[f.status];
+  const below = all.filter((g) => g.after[0] === f.id);
+  return `<div class="fact"><div class="chiprow"><span class="badge ${cls}">${word}</span>${f.red_flag ? `<span class="badge bad">Red flag</span>` : ""}</div>
+    <b>${esc(f.text)}</b>${f.words ? `<p class="rule"><i>“${esc(f.words)}”</i></p>` : ""}
+    <p class="rule">${esc(f.rule)}</p>${f.why ? `<p style="margin:0">${esc(f.why)}</p>` : ""}
+    ${f.touches.length ? `<ol>${f.touches.map((t) => `<li><p style="margin:0 0 4px">${esc(t.text)}</p>${exchange(t)}</li>`).join("")}</ol>` : ""}
+    ${below.map((g) => factCard(g, all)).join("")}</div>`;
+}
+function sideCard() {
+  const d = DEBRIEF;
+  if (!d) return `<div class="card"><h2>${esc(PATIENT)}'s side</h2><p class="note">Shown after you submit the note.</p></div>`;
+  const roots = d.locked.filter((f) => !d.locked.some((g) => g.id === f.after[0]));
+  const o = d.openness, H = [10, 20, 30, 40];
+  const lvl = (n) => o.scale.findIndex((l) => l.name === n);
+  return `<div class="card side"><h2>${esc(PATIENT)}'s side <small>${exampleBadge(d)}</small></h2>
+    <p class="lead">${esc(d.intro)}</p>
+    ${d.notices.map((n) => `<p class="note">${esc(n)}</p>`).join("")}
+    ${roots.length ? `<h3>What ${esc(PATIENT)} kept back</h3>${roots.map((f) => factCard(f, d.locked)).join("")}` : ""}
+    ${o ? `<h3>How open ${esc(PATIENT)} was</h3><p class="note" style="margin:0">${esc(o.caption)} ${esc(o.rules)}</p>
+      <div class="open-bars" role="img" aria-label="Openness after each turn: ${o.levels.join(", ")}">${o.levels.map((n, i) =>
+        `<i style="height:${H[lvl(n)]}px;${o.keywords[i] ? "opacity:.45" : ""}" title="Turn ${i + 1}: ${n}"></i>`).join("")}</div>
+      <dl class="scale">${o.scale.map((l) => `<dt>${esc(l.name)}</dt><dd>${esc(l.meaning)}</dd>`).join("")}</dl>
+      ${o.moments.length ? `<ol style="list-style:none;padding:0;margin:10px 0 0;display:grid;gap:10px">${o.moments.map((m) =>
+        `<li><p style="margin:0 0 4px">${esc(m.text)}</p>${exchange(m)}</li>`).join("")}</ol>` : ""}` : ""}
+  </div>`;
+}
+const MSE_SECTIONS = ["appearance_contact", "affect", "drive_psychomotor"];
+function yourMse() {
+  const F = window.FORM_DATA, form = SUBMITTED ? JSON.parse(SUBMITTED) : null, p = form?.psychopathology;
+  if (!F || !p) return `<p class="empty">Your note isn't submitted yet.</p>`;
+  const human = (id) => id.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
+  return MSE_SECTIONS.map((key) => {
+    const title = F.amdp_sections.find((s) => s.key === key)?.en || human(key);
+    const found = F.amdp_items.filter((i) => i.section === key && p.findings?.[i.id] && p.findings[i.id] !== "absent");
+    const body = p.sections_normal?.includes(key) ? "Unremarkable"
+      : found.length ? found.map((i) => `${human(i.id)} (${p.findings[i.id]})`).join(", ") : "Not filled in";
+    return `<div class="sec"><b>${esc(title)}</b><span>${esc(body)}</span></div>`;
+  }).join("");
+}
+function observedCard() {
+  return `<div class="card"><h2>What ${esc(PATIENT)} showed <small>${exampleBadge(OBSERVED)}</small></h2>
+    <p class="note" style="margin:-6px 0 14px">Your mental status note beside what the figure showed on screen. Compare the two. This is not part of the score.</p>
+    <div class="obs"><div><h3>Your note</h3>${yourMse()}</div>
+      <div><h3>On screen, measured from the figure</h3>${OBSERVED?.lines?.length
+        ? `<ul>${OBSERVED.lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>`
+        : `<p class="empty">Nothing was recorded: the figure was not shown in this interview.</p>`}</div></div></div>`;
+}
+function seek(t) {
+  const v = document.getElementById("rec");
+  if (!v) return;
+  v.currentTime = t; v.play().catch(() => {});
+  document.querySelectorAll(".turns button").forEach((b) => b.classList.toggle("on", +b.dataset.seek === t));
+  v.scrollIntoView({ behavior: "smooth", block: "center" });
+}
 function clinPane() { return R ? feedbackCard(clinData(), "Nothing to add") : ""; }
 
 let tab = "clin";
@@ -375,8 +499,11 @@ function render() {
       <button role="tab" data-tab="clin" aria-selected="${tab === "clin"}">Clinical reasoning</button>
       <button role="tab" data-tab="comm" aria-selected="${tab === "comm"}">Communication</button>
     </div>
-    <section class="col">${tab === "clin" ? clinCard() + clinPane() : commCard() + commPane()}</section>`;
+    <section class="col">${tab === "clin" ? clinCard() + clinPane() + observedCard() : commCard() + recordingCard() + commPane() + sideCard()}</section>`;
   document.querySelectorAll("[data-tab]").forEach((b) => b.onclick = () => { tab = b.dataset.tab; render(); });
+  document.querySelectorAll("[data-seek]").forEach((b) => b.onclick = () => seek(+b.dataset.seek));
+  const v = document.getElementById("rec");
+  if (v) v.onerror = () => { hasVideo = false; render(); };
   if (R && $("#clinNum")) { if (document.body.classList.contains("settled")) $("#clinNum").textContent = R.total; else countUp("clinNum", R.total); }
   celebrate(tab);
   const sn = document.getElementById("scoreNow");
@@ -401,8 +528,9 @@ const applyTheme = (light) => { document.documentElement.classList.toggle("light
 sw.checked = localStorage.getItem("trainr-theme") === "light"; applyTheme(sw.checked);
 sw.onchange = () => applyTheme(sw.checked);
 
-fetch(`/api/communication?case=${CASE}`).then((r) => r.ok ? r.json() : null).catch(() => null)
-  .then((c) => { COMM = c; render(); });
+const getJson = (url) => fetch(url).then((r) => r.ok ? r.json() : null).catch(() => null);
+Promise.all([getJson(`/api/communication?case=${CASE}`), getJson("debrief_example.json"), getJson("observed_example.json")])
+  .then(([c, d, o]) => { COMM = c; DEBRIEF = d; OBSERVED = o; render(); });
 if (!R && SUBMITTED) scoreNow();
 </script>
 </body>

@@ -81,6 +81,8 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         url = urlparse(self.path)
+        if url.path.endswith(".mp4") and self.headers.get("Range"):
+            return self._range(UI / url.path.lstrip("/"))
         if url.path != "/api/communication":
             return super().do_GET()
         case_id = parse_qs(url.query).get("case", ["case_001"])[0]
@@ -102,6 +104,31 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(422, {"error": "form does not match the schema", "details": e.errors(include_url=False)})
         except json.JSONDecodeError:
             return self._json(400, {"error": "body is not JSON"})
+
+    def _range(self, path: Path):
+        """Byte ranges for the review's recording, so the video can jump to a moment."""
+        if not path.resolve().is_relative_to(UI) or not path.is_file():
+            return self.send_error(404)
+        size = path.stat().st_size
+        m = re.match(r"bytes=(\d*)-(\d*)", self.headers["Range"])
+        if not m or not (m[1] or m[2]):
+            return self.send_error(416)
+        start, end = (int(m[1]), int(m[2] or size - 1)) if m[1] else (max(0, size - int(m[2])), size - 1)
+        end = min(end, size - 1)
+        if start > end:
+            return self.send_error(416)
+        self.send_response(206)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        with path.open("rb") as f:
+            f.seek(start)
+            left = end - start + 1
+            while left and (chunk := f.read(min(left, 1 << 20))):
+                self.wfile.write(chunk)
+                left -= len(chunk)
 
     def _json(self, status: int, data: dict):
         raw = json.dumps(data, default=str).encode()
