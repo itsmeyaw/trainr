@@ -94,7 +94,7 @@ def test_held_smile_only_once_he_has_opened_up():
 
 def test_reaction_question_offers_only_known_behaviours():
     js = (Path(__file__).parents[2] / "web/src/lib/avatar/avatar.js").read_text()
-    names = set(avatar.REACTION["criteria"]) | set(avatar.SOUNDS.values()) | {avatar.AFTER_LINE}
+    names = set(avatar.REACTION["criteria"]) | set(avatar.SOUNDS.values()) | {avatar.AFTER_LINE, *avatar.AFTER_EMOTION.values()}
     for name in names - {"none"}:
         assert f"  {name}: {{" in js, name
 
@@ -108,7 +108,8 @@ def test_sounds_by_clip_name_and_tag():
 
 
 def test_after_a_hard_line_he_looks_down():
-    assert avatar.after_line(CASE, "C1") == "look_down"  # sadness
+    assert avatar.after_line(CASE, "C1") == "holds_back_tears"  # his saddest line: the interview's only tears
+    assert avatar.after_line(CASE, "C2") == avatar.after_line(CASE, "C3") == "look_down"
     assert avatar.after_line(CASE, "M1") is None  # irritability: its own moment
     assert avatar.after_line(CASE, None) is None
 
@@ -183,7 +184,7 @@ async def test_a_reply_opening_with_a_sigh_sighs_on_the_face_and_a_hard_line_end
     assert p.faces
     p.reply_tag, p.reply_cue = "[sighs]", "C1"  # the reply carries C1, sadness
     assert await speak(monkeypatch, p, ["I've been", " low."]) == ["frame"]
-    assert [(m["name"], m["at"]) for m in sent] == [("look_down", "voice_end"), ("sigh", "voice_start")]
+    assert [(m["name"], m["at"]) for m in sent] == [("holds_back_tears", "voice_end"), ("sigh", "voice_start")]
 
 
 async def test_a_plain_reply_shows_nothing(monkeypatch):

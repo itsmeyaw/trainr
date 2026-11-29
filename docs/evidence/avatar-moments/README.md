@@ -15,6 +15,7 @@ Decided 2026-11-29. Every number is a starting value for a clinician to check. N
   shows it from the start. [openness.jpg](openness.jpg): main before this change, openness 0, openness 3.
 - **Habits** (behaviours by chance): only lowering the head and closing the eyes, tiredness that means nothing in
   particular. A sigh, nod, smile or tears by chance reads as a fault, for example a sigh while he says he is fine.
+  Main had sighs and held-back tears as habits; they now come only from the events below.
 
 ## Moments: behaviours that come only from events
 
@@ -27,7 +28,8 @@ Sent as `{"type": "avatar_moment", "name", "turn", "reason", "at"}` on `trainr.a
 | The Student's turn, judged by Jev (below) | nod, looks up and holds, presses lips, looks down, looks away, held-back smile | Before he answers; dropped if he is already speaking |
 | Reply opens with a sigh (onset clip or `[sighs]`) | sigh | Voice start |
 | Reply opens with `[pause]` / `[sheepishly]` or `[nervously]` / `[crying]` | blank stare / looks away / tears well | Voice start |
-| A sadness, risk or shame Cue line ends (C1, C2, C3) | looks down | Voice end |
+| His saddest line ends (C1, "I just feel like I'm letting everyone down.") | fights tears: lips pressed, looks down | Voice end |
+| A risk or shame Cue line ends (C2, C3) | looks down | Voice end |
 | Filler clips (`sigh*`, `dunno`, `think`, `lets_see`) | sigh / looks down / looks away | Table in `avatar.SOUNDS`; the fillers code still has to call `avatar.for_sound` |
 
 Limits: one reaction per Student turn, none within 6 s of another moment; the held-back smile (Reed, Sayette & Cohn
@@ -77,7 +79,8 @@ Run an interview with Jordan on the photo figure (no Simli face) and check:
 2. Reactions land before his answer, not during it, and fit the words. Reassurance or advice → looks away; a risk
    question → looks down; an accurate summary → sometimes a nod; most turns → nothing.
 3. A reply that starts with a sigh shows the sigh on the face with the sound, not before it.
-4. After his sad line ("I just feel like a burden") he looks down when he has finished, not mid-sentence.
+4. After his sad line ("I just feel like I'm letting everyone down.") he fights tears once he has finished, not
+   mid-sentence; no tears anywhere else.
 5. Nothing meaningful happens at random: no sighs, smiles or tears that no event explains.
 6. `metrics.avatar` in the stored turns lists what the face showed.
 

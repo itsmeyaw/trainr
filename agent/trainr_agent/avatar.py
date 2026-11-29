@@ -90,6 +90,9 @@ SOUNDS = {
 }
 # After a line that told something hard (a feelings, risk or concern Cue), he looks down when he has said it.
 AFTER_LINE = "look_down"
+# After his saddest line he fights tears (lips pressed, looking down): the only tears in an interview, as that Cue is
+# said once, and held back rather than cried, as a low-mood man who feels ashamed would.
+AFTER_EMOTION = {"sadness": "holds_back_tears"}
 AFTER_CUES = {"emotional", "risk", "concern"}
 AFTER_EMOTIONS = {"irritability", "anger"}  # those Cues' own moment ends with the look down already
 
@@ -129,7 +132,7 @@ def after_line(case: dict, cue: str | None) -> str | None:
     c = next((c for c in case.get("cues", []) if c.get("id") == cue), None)
     if not c or c.get("type") not in AFTER_CUES or c.get("emotion") in AFTER_EMOTIONS:
         return None
-    return AFTER_LINE
+    return AFTER_EMOTION.get(c.get("emotion"), AFTER_LINE)
 
 
 class Moments:
