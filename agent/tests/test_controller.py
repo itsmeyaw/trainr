@@ -113,6 +113,13 @@ def test_a_direct_risk_question_counts_even_if_jev_doubts_it_is_said_to_the_pati
     assert "F09" in state.unlocked and SECRET in g.text
 
 
+def test_a_question_said_twice_is_one_question():
+    labels = {"energy": 0.98, "stacked_questions": 0.1, "asks_patient": 0.99}  # speech-to-text wrote a repeat
+    assert not controller.stacks_questions(labels, "Are you feeling tired? Are you feeling tired?")
+    assert not controller.stacks_questions(labels, "Are you feeling tired? Are you, are you feeling tired?")
+    assert controller.stacks_questions(labels, "How do you sleep? And eat? Any weight loss?")
+
+
 def test_every_turn_of_the_jev_check_names_real_labels():
     turns = yaml.safe_load((Path(__file__).parent / "jev_turns.yaml").read_text())
     names = set(controller.questions())

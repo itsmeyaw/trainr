@@ -138,7 +138,13 @@ def stacks_questions(labels: dict[str, float], text: str) -> bool:
     """Several questions at once, said to the patient. Counted in code, as trainr counts stacked questions;
     speech-to-text often drops the "?", so the label counts too (from 0.8: "your name and date of birth" scored 0.26
     and 0.61 in two calls, real stacked lines 0.98 to 1.0)."""
-    return _asks_patient(labels) and (text.count("?") >= 2 or labels.get("stacked_questions", 0) >= 0.8)
+    return _asks_patient(labels) and (len(_questions(text)) >= 2 or labels.get("stacked_questions", 0) >= 0.8)
+
+
+def _questions(text: str) -> set[str]:
+    """The distinct questions in a turn: speech-to-text writes a repeated or restarted question twice ("Are you
+    feeling tired? Are you, are you feeling tired?"), and that is one question."""
+    return {" ".join(dict.fromkeys(re.findall(r"[a-z']+", q.lower()))) for q in re.findall(r"[^?.!]*\?", text)}
 
 
 @dataclass
