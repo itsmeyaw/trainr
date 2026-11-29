@@ -20,7 +20,8 @@ from .db import Session, Turn, now
 
 MAX_CHUNK = 64 << 20  # one MediaRecorder slice is a few MB
 MAX_LOG = 5 << 20
-REPORT_FILES = ("out/report.html", "student.mp4")
+# what the Report page reads: its data, the evidence times for the Recording, the printable page and the video
+REPORT_FILES = ("out/report.json", "out/timeline.json", "out/report.html", "student.mp4")
 
 
 @asynccontextmanager
