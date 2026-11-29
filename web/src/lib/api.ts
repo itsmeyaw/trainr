@@ -105,7 +105,8 @@ export type RecordResult = {
     checks: { id: string; text: string; status: CheckStatus; votes: string[]; quotes: string[]; note: string }[];
   }[];
   icd10: {
-    rows: { symptom: string; label: string; present: boolean; ticked: boolean; asked: boolean; status: "correct" | "missed" | "wrong" }[];
+    // asked: null when the turns cannot settle it ("Unverified")
+    rows: { symptom: string; label: string; present: boolean; ticked: boolean; asked: boolean | null; status: "correct" | "missed" | "wrong" }[];
     duration_ok: boolean;
     code: string | null;
     implied_code: string | null;
@@ -116,11 +117,70 @@ export type RecordResult = {
     why: string;
   };
   risk: { items: { text: string; met: boolean }[]; overall: string | null; accepted_overall: string[] };
-  facts: { id: string; text: string; status: "documented" | "contradicted" | "absent" | "unverified"; quote: string; asked: boolean }[];
+  facts: {
+    id: string;
+    text: string;
+    status: "documented" | "contradicted" | "absent" | "unverified";
+    quote: string;
+    asked: boolean | null;
+    asked_quote?: string; // the student's words that asked about it, as the patient heard them
+  }[];
   errors: { quote: string; problem: string }[];
-  feedback: { kind: "not_asked" | "not_recorded" | "icd10" | "risk"; text: string }[];
+  feedback: { kind: "not_asked" | "not_recorded" | "not_told" | "icd10" | "risk"; text: string; quote?: string }[];
   next_steps: NextStep[];
 };
+
+// Drills (server/trainr_server/drills.py): a two-minute retry of one Moment of a graded Interview. Never graded.
+export type Told = { id: string; text: string; line: string };
+export type Outcome = {
+  told: Told[];
+  opened: string[];
+  openness: [number, number];
+  student_turns: number;
+  fallback: number; // student turns labelled by the keyword fallback
+};
+export type DrillCheck = {
+  id: string;
+  text: string;
+  polarity: number;
+  status: CheckStatus;
+  votes: string[];
+  quotes: string[];
+  note: string;
+  before: CheckStatus | null; // the Interview Report's status for the same check and cue
+};
+export type DrillResult = {
+  ok: boolean;
+  problems: string[];
+  turns: { speaker: "student" | "patient"; text: string; interrupted: boolean }[];
+  before: Outcome | null;
+  after: Outcome | null;
+  checks: { status: "running" | "done" | "failed" | "off" | "none"; criterion: string | null; items: DrillCheck[]; error?: string };
+};
+export type DrillInfo = {
+  parent_id: string;
+  turn_id: number;
+  cue: string;
+  kind: string;
+  line: string;
+  context: ["user" | "assistant", string][];
+  max_seconds: number;
+};
+export type DrillTry = { id: string; status: Status; created_at: string; result: DrillResult | null };
+export type Moment = {
+  turn_id: number;
+  cue: string;
+  kind: string;
+  line: string;
+  at_s: number | null;
+  before: Outcome;
+  checks: Record<string, CheckStatus>;
+  drills: DrillTry[];
+};
+export type Moments = {
+  enabled: boolean;
+  why: "off" | "drill" | "note" | "replay" | null;
+  reason: string | null; limit: number; used: number; seconds: number; moments: Moment[] };
 
 // How cooperative the Patient is (agent/trainr_agent/controller.py DIFFICULTY), picked before a Session starts.
 export type Difficulty = "easy" | "normal" | "hard";
@@ -142,7 +202,7 @@ export type SessionSummary = {
 export type SessionDetail = SessionSummary & {
   case: Case;
   note: Note;
-  result: { interview?: InterviewResult | Failed; record?: RecordResult | Failed };
+  result: { interview?: InterviewResult | Failed; record?: RecordResult | Failed; drill?: DrillResult };
   error: string | null;
   interview_started_at: string | null;
   interview_ended_at: string | null;
@@ -150,6 +210,44 @@ export type SessionDetail = SessionSummary & {
   graded_at: string | null;
   has_report: boolean;
   observed: string[]; // what the Patient's figure showed (server observed.py), once the note is submitted
+  drill: DrillInfo | null; // set when this Session is a Drill of another one
+};
+
+// GET /api/sessions/{id}/debrief: the Patient's side of the Interview, replayed from the stored turns (server/trainr_server/debrief.py).
+export type DebriefTurn = {
+  turn: number;
+  at: number | null; // seconds on the Recording's clock
+  student: string;
+  patient: string | null;
+  cut_off: boolean;
+  reply_note: string | null;
+};
+export type LockedFact = {
+  id: string;
+  text: string;
+  words: string | null;
+  red_flag: boolean;
+  after: string[];
+  rule: string;
+  status: "opened" | "hinted" | "locked";
+  why: string | null;
+  touches: (DebriefTurn & { kind: string; text: string })[];
+};
+export type Debrief = {
+  check: "match" | "mismatch" | "unchecked" | "empty";
+  intro: string;
+  notices: string[];
+  locked: LockedFact[];
+  openness: {
+    caption: string;
+    rules: string;
+    keyword_turn: string;
+    scale: { name: string; meaning: string }[];
+    levels: string[];
+    keywords: boolean[];
+    moments: (DebriefTurn & { from: string; to: string; text: string })[];
+  } | null;
+  withheld: string[];
 };
 
 // client_log.json: `trainr ingest` reads it, so its shape matches the recording kit (kit/web/index.html).
@@ -217,6 +315,11 @@ export const api = {
     call<{ utterances: { id: string; t_start: number }[]; events: { id: string; t_start: number }[] }>(
       `${s(id)}/files/out/timeline.json`,
     ),
+  moments: (id: string) => call<Moments>(`${s(id)}/moments`),
+  // Not remembered in this browser's list: a Drill is reached from its Interview's Report.
+  createDrill: (id: string, turnId: number) => call<SessionDetail>(`${s(id)}/drills`, "POST", { turn_id: turnId }),
+  endDrill: (id: string) => call<SessionDetail>(`${s(id)}/end-drill`, "POST"),
+  debrief: (id: string) => call<Debrief>(`${s(id)}/debrief`),
 };
 
 // One MediaRecorder slice; the caller handles ordering, 409 resync and retries (lib/uploader.ts).

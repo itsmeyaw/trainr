@@ -46,7 +46,7 @@ The proposals below are ordered by when they become possible.
 ## 4. Critical moments and rewind-and-retry (Tier 3, needs a live AI patient)
 
 - **Learn the critical moments:** learn from evidence-level annotations which utterances and events (`U###`, `E###`) drive expert levels. The report then shows the three moments that changed the session most.
-- **Rewind and retry:** restart the AI patient from the same case state at that moment, so the student can respond to the same cue again, for example the risk cue `C2` in `depression_risk`. This turns trainr from a scorer into a deliberate-practice loop.
+- **Rewind and retry:** restart the AI patient from the same case state at that moment, so the student can respond to the same cue again, for example the risk cue `C2` in `depression_risk`. This turns trainr from a scorer into a deliberate-practice loop. Built as the **Drill** (docs/adr/0010): the state comes from replaying the controller over the stored turns, and the feedback is the Report's own cue checks, never a grade.
 - **Prerequisite:** a live LLM patient that logs each utterance (text, start, end, interrupted, cue ids) per the kit contract in `README.md`. Today the kit's patient is scripted (`docs/results.md`, "Real AI patients").
 
 ## 5. An AI patient that responds like real patients (Tier 4)

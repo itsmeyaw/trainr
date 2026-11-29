@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import yaml
@@ -233,6 +234,25 @@ def test_the_fallback_catches_a_normalising_question_about_ending_their_life():
     state = controller.State()
     g = controller.step(CASE, state, controller.fallback_labels(text), text, interrupted=False)
     assert "F09" in state.unlocked and SECRET in g.text
+
+
+SCRIPT = [({"mood": 0.9, "open_question": 0.9}, "How has your mood been?"), ({"sleep": 0.9}, "And sleep?"),
+          ({"work_finances": 0.9}, "Work?"), ({"mood": 0.8, "acknowledges_feelings": 0.9}, "That sounds hard."),
+          ({"sleep": 0.7}, "Still sleep?"), ({"mood": 0.7}, "Mood again?"),
+          ({"suicidal_thoughts": 0.95}, "Have you had thoughts of ending your life?"),
+          ({"suicide_plan_intent_means": 0.9}, "Any plans?")]
+
+
+def test_a_stored_state_resumes_exactly_where_it_stopped():
+    whole = controller.State()
+    whole_g = [controller.step(CASE, whole, lab, text, interrupted=False) for lab, text in SCRIPT]
+    first = controller.State()
+    first_g = [controller.step(CASE, first, lab, text, interrupted=False) for lab, text in SCRIPT[:6]]
+    resumed = controller.State.from_dict(json.loads(json.dumps(first.to_dict())))  # as it travels in the dispatch
+    assert resumed == first
+    rest_g = [controller.step(CASE, resumed, lab, text, interrupted=False) for lab, text in SCRIPT[6:]]
+    assert resumed == whole and first_g + rest_g == whole_g
+    assert "C2" in first.cues and "F09" in whole.unlocked
 
 
 def test_checking_who_he_is_is_not_stacked_questions():

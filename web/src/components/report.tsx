@@ -15,6 +15,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Page, SessionHeader } from "@/components/app-header";
 import { FilledDot, Grade, LevelMark, Pill, ScoreBar, type Tone } from "@/components/marks";
+import { MomentsCard } from "@/components/moments";
+import { PatientDebrief } from "@/components/patient-debrief";
 import { Details, Section } from "@/components/section";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { buttonVariants } from "@/components/ui/button";
@@ -38,7 +40,7 @@ import {
 } from "@/lib/api";
 import { cn, formatClock, formatDateTime } from "@/lib/utils";
 
-type Look = { label: string; tone: Tone; icon: LucideIcon | typeof FilledDot };
+export type Look = { label: string; tone: Tone; icon: LucideIcon | typeof FilledDot };
 
 const CHECK: Record<CheckStatus, Look> = {
   present: { label: "Met", tone: "good", icon: CheckIcon },
@@ -52,7 +54,7 @@ const AVOID: Partial<Record<CheckStatus, Look>> = {
   present: { label: "Happened", tone: "low", icon: XIcon },
   absent: { label: "Avoided", tone: "good", icon: CheckIcon },
 };
-const look = (status: CheckStatus, negative = false) => (negative && AVOID[status]) || CHECK[status];
+export const look = (status: CheckStatus, negative = false) => (negative && AVOID[status]) || CHECK[status];
 
 const FACT: Record<RecordResult["facts"][number]["status"], Look> = {
   documented: { label: "Recorded", tone: "good", icon: CheckIcon },
@@ -135,8 +137,10 @@ function openCriterion(id: string) {
   el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
 }
 
-/** Yes or no in a table cell, as a tick or a cross. Neither is a judgement, so both stay neutral. */
-function Tick({ yes }: { yes: boolean }) {
+/** Yes or no in a table cell, as a tick or a cross. Neither is a judgement, so both stay neutral.
+ * null is a question the grader could not settle, shown in words. */
+function Tick({ yes }: { yes: boolean | null }) {
+  if (yes === null) return <span className="text-xs text-muted-foreground">Unverified</span>;
   return yes ? (
     <span className="inline-flex">
       <CheckIcon className="size-4" aria-hidden />
@@ -152,7 +156,7 @@ function Tick({ yes }: { yes: boolean }) {
 
 const TEXT: Record<Tone, string> = { good: "text-success", mid: "text-warning", low: "text-low", none: "text-muted-foreground/70" };
 
-function StatusIcon({ l, className }: { l: Look; className?: string }) {
+export function StatusIcon({ l, className }: { l: Look; className?: string }) {
   const Icon = l.icon;
   return (
     <span title={l.label} className={cn("inline-flex", className)}>
@@ -507,6 +511,7 @@ function InterviewTab({ session, r }: { session: SessionDetail; r: InterviewResu
         </Alert>
       )}
       <Overview steps={r.priorities} domains={r.domains} bottom={<Measures measures={r.measures} />} />
+      <MomentsCard sessionId={session.id} />
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
         <div className="space-y-3">
           {detailError && (
@@ -622,7 +627,12 @@ function Coverage({ facts }: { facts: RecordResult["facts"] }) {
           <TableBody>
             {list.map((f) => (
               <TableRow key={f.id}>
-                <TableCell className="min-w-72 pl-4 align-top whitespace-normal">{f.text}</TableCell>
+                <TableCell className="min-w-72 pl-4 align-top whitespace-normal">
+                  {f.text}
+                  {f.asked_quote && (
+                    <span className="mt-0.5 block text-xs text-muted-foreground italic">You asked: “{f.asked_quote}”</span>
+                  )}
+                </TableCell>
                 <TableCell className="align-top">
                   <Tick yes={f.asked} />
                 </TableCell>
@@ -837,6 +847,12 @@ export function Report({ session }: { session: SessionDetail }) {
                 overall={rc?.overall ?? null}
                 warning={rc?.capped ? "Capped at D" : null}
               />
+              <TabsTrigger
+                value="patient"
+                className="h-11 flex-none rounded-lg border-transparent bg-muted px-4 text-md font-medium text-muted-foreground hover:bg-card hover:text-foreground data-active:bg-card data-active:text-foreground data-active:shadow-sm data-active:ring-1 data-active:ring-primary"
+              >
+                Patient
+              </TabsTrigger>
             </TabsList>
             <p className="ml-auto text-muted-foreground tabular-nums">
               {DIFFICULTIES.find((d) => d.value === session.difficulty)?.text} · {formatDateTime(session.created_at)}
@@ -850,6 +866,9 @@ export function Report({ session }: { session: SessionDetail }) {
               {rc ? <RecordTab r={rc} /> : <NotGraded what="The note" r={record as Failed} />}
               <Observed session={session} />
             </div>
+          </TabsContent>
+          <TabsContent value="patient" className="animate-in duration-200 fade-in-0 motion-reduce:animate-none">
+            <PatientDebrief id={session.id} inReport />
           </TabsContent>
         </Tabs>
       </Page>

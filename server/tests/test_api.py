@@ -68,7 +68,7 @@ def _graded_session(c, status, result, submitted=False, difficulty="normal") -> 
         s.submitted_at = now() if submitted else None
     out = Path(os.environ["DATA_DIR"]) / "sessions" / sid
     (out / "out").mkdir(parents=True)
-    for f in ("out/report.html", "student.mp4", "case.yaml"):
+    for f in ("out/report.html", "out/report.json", "out/timeline.json", "student.mp4", "case.yaml"):
         (out / f).write_text("x")
     return sid
 
@@ -86,6 +86,8 @@ def test_the_interview_result_is_withheld_until_the_record_is_submitted():
         r = c.get(f"/api/sessions/{sid}/files/out/report.html")
         assert r.status_code == 200 and r.headers["cache-control"] == "no-cache"
         assert c.get(f"/api/sessions/{sid}/files/student.mp4").status_code == 200
+        for f in ("out/report.json", "out/timeline.json"):  # the Report page reads its checks and evidence times
+            assert c.get(f"/api/sessions/{sid}/files/{f}").status_code == 200
         assert c.get(f"/api/sessions/{sid}/files/case.yaml").status_code == 404  # the case file holds every fact of the Case
 
 

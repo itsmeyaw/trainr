@@ -15,11 +15,10 @@ from pathlib import Path
 
 from sqlalchemy import select
 
-from . import cases, config, db as store, record
+from . import asked, cases, config, db as store, record
 from .db import Session, Turn, now
 
 log = logging.getLogger("trainr.worker")
-ASKED = 0.5  # Jev probability above which a student turn counts as asking about a topic
 SETTLE = timedelta(seconds=10)  # the agent posts its last turns a few seconds after the Interview ends
 STALE = timedelta(minutes=45)  # a Session left unsubmitted longer than this is graded only once submitted
 ATTEMPTS = 2  # a part cut off by this many restarts fails: its Session may be what kills the worker
@@ -123,10 +122,6 @@ def interview(s: Session, turns: list[Turn]) -> dict:
         "report": "out/report.html"}
 
 
-def asked_topics(turns: list[Turn]) -> set[str]:
-    return {k for t in turns if t.speaker == "student" for k, p in (t.labels or {}).items() if p >= ASKED}
-
-
 def heard_patient_log(s: Session, turns: list[Turn]) -> dict:
     """patient_log() without what was said after the recording stopped, read from the Session's client log."""
     try:
@@ -144,7 +139,8 @@ def _load(sid: str) -> tuple[Session, list[Turn]]:
 def run(sid: str, part: str) -> dict:
     if part == "record":
         s, turns = _load(sid)
-        return record.grade(s.note or {}, cases.load(s.case_id), asked_topics(turns))
+        return record.grade(s.note or {}, cases.load(s.case_id), asked.judge(turns),
+                            unlocked=(s.state or {}).get("unlocked"))
     for _ in range(RERUNS):
         s, turns = _load(sid)
         before = heard_patient_log(s, turns)
