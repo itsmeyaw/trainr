@@ -354,7 +354,7 @@ class Patient(Agent):
             async for frame in Agent.default.tts_node(self, shaped, model_settings):
                 if self.sounds and not heard:
                     heard = True
-                    self.sounds.reply_audio()
+                    await self.sounds.reply_audio()  # a filler clip is heard to its end first
                 yield frame
 
 
@@ -425,7 +425,8 @@ async def entrypoint(ctx: JobContext) -> None:
         t.add_done_callback(pending.discard)
 
     patient = Patient(case, post)
-    patient.sounds = sounds = fillers.load(meta["case_id"])  # None unless PATIENT_FILLERS=1 and the case has clips
+    # None unless PATIENT_FILLERS=1 and the case has clips; the picks share the labels' warm Jev connection
+    patient.sounds = sounds = fillers.load(meta["case_id"], client=patient._decisions)
     bedrock = _OneClient(REGION)
     pg = pregen.of(patient, lambda: _llm(bedrock))  # None unless PATIENT_PREGEN=1
     voice_id = case["patient_agent"]["voice_id"]

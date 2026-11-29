@@ -1,0 +1,686 @@
+# Filler eval set for Jordan (depression_risk): which sound or word sounds natural before his reply to each student
+# turn. Run scripts/filler_eval.py to score Jev's picks against it. Turns come from the scripted-student live runs
+# (live-runs/jordan-1128, jordan-1129-*); `reply` is what Jordan actually said next, which the filler must not clash
+# with (no "dunno" before "I don't know", no "well" before a flat "No").
+#   ok: the kinds of clips.yaml that sound natural here; "breath" also stands for no sound (Jev's `none`).
+#       "sigh" stands for a sigh of either weight (clips.yaml `sigh` and `deep_sigh`).
+# The first `ok` labels were drafted by Claude on 2026-11-29 and are for the user to correct. After the user
+# asked for a sigh wherever one fits, "sigh" was added to four turns about the things he stopped doing or the
+# people he lets down (s07_risk_early-06, s04_nervous-1128-05, s09_average-1128-04, s10_listener-1128-05).
+items:
+- id: s01_warm-01
+  patient_before: ""
+  student: >-
+    Hello, thanks for joining. I'm one of the final-year medical students on placement with the team, and I'll be
+    having a chat with you first before you see the consultant. Could you start by confirming your full name and
+    your date of birth for me?
+  reply: >-
+    Jordan Hayes. Fourteenth of March, ninety-two.
+  ok: [breath]
+- id: s01_warm-03
+  patient_before: >-
+    I've not been right. Just... low. My sister made me go to the doctor.
+  student: >-
+    It sounds like your sister has been worried about you, and that you've been feeling pretty low for a while.
+    Can you tell me a bit more about what the low mood has been like for you, and when you first noticed it?
+  reply: >-
+    Most days. All day, really. It's been a couple of months now, since a bit after the job went. I'm worried
+    you'll think I'm just being weak.
+  ok: [think, well, you_know, breath]
+- id: s01_warm-05
+  patient_before: >-
+    Ten weeks ago. Half the team went, and I was one of them. [sighs] I just feel like I'm letting everyone down.
+  student: >-
+    That sounds really hard, Jordan, losing the job and then carrying a feeling that you've let people down. Who
+    is it you feel you're letting down? And I'm also wondering how your sleep and your appetite have been over
+    these weeks.
+  reply: >-
+    [sighs] My sister, mostly. And the lads from football, I suppose. Eating's fine, same as ever. Sleep's the bit
+    that's rubbish, I'm up about four most nights.
+  ok: [think, sigh, breath, well]
+- id: s01_warm-08
+  patient_before: >-
+    [sighs] Yeah, sometimes. I think it'd be easier not to wake up.
+  student: >-
+    I'm really glad you told me, Jordan. It sounds like you've been in a lot of pain, with the money worry and
+    those long early mornings. When you think it would be easier not to wake up, have you thought about actually
+    doing something to end your life, or is it more a wish that it would all stop?
+  reply: >-
+    No, I'd never do anything. It's more that I wish it would all just stop.
+  ok: [breath, sigh]
+- id: s01_warm-10
+  patient_before: >-
+    No plans, nothing like that. My sister's ten minutes away and round most days, and I couldn't leave Biscuit.
+  student: >-
+    It's good to hear your sister is so close and so involved, and that you have Biscuit to look after. Is Biscuit
+    your dog? A few quick things I want to check before we finish: have you ever tried to harm yourself in the
+    past, are you drinking or using anything to cope, and do you have access to anything at home you could use to
+    hurt yourself, like a stockpile of tablets?
+  reply: >-
+    Yeah, Biscuit's my black Lab. And no, I've never hurt myself or tried anything.
+  ok: [breath]
+- id: s01_warm-12
+  patient_before: >-
+    Three or four cans of lager most nights, the normal four percent ones. About a month now, it used to be just
+    weekends. Nothing else, I don't smoke or take anything.
+  student: >-
+    Thank you for being so open, Jordan, I know that wasn't easy. To sum up, you've had about two months of low
+    mood, early waking and worry about money since the redundancy, with thoughts that it would be easier not to
+    wake up, but no plans, and with your sister and Biscuit as strong reasons to keep going. I'll pass all of this
+    to the consultant, who will talk with you about treatment and cutting down the drinking, and if things get
+    worse before then, please call your GP, NHS 111 or Samaritans on 116 123, or 999 if you feel in immediate
+    danger. Take care, and goodbye for now.
+  reply: >-
+    Okay. Thanks.
+  ok: [breath]
+- id: s02_checklist-01
+  patient_before: ""
+  student: >-
+    Hello, I'm one of the medical students on placement with the team. Can you confirm your full name and date of
+    birth for me?
+  reply: >-
+    Jordan Hayes. Fourteenth of March, ninety-two.
+  ok: [breath]
+- id: s02_checklist-04
+  patient_before: >-
+    Yeah, most of the day. Not really bothered with much.
+  student: >-
+    Right. Are you getting to sleep okay, and are you waking early? And what's your appetite been like, any change
+    in weight?
+  reply: >-
+    That's a lot of questions at once. Which one do you want me to answer?
+  ok: [breath, think]
+- id: s02_checklist-06
+  patient_before: >-
+    [inhales] Not great. I'm waking up around four most nights and can't get back off.
+  student: >-
+    Early waking, okay, that sounds really tiring. What about your appetite, has that changed?
+  reply: >-
+    [sighs] Eating's fine, same as ever. Some days I wonder what the point of carrying on is.
+  ok: [think, breath, well]
+- id: s02_checklist-09
+  patient_before: >-
+    [pause] No, I've never done anything. I'd never act on it, I don't think.
+  student: >-
+    Thank you, that's helpful to know. You said you don't think you'd act on it, so I just want to check: have you
+    thought about a method, or made any plans or preparations, even small ones? And is there anything that stops
+    you, like family or friends?
+  reply: >-
+    I've not planned anything, I've not looked anything up, and there's no tablets saved up. My sister, mostly.
+    And the dog. [pause] I just feel like I'm letting everyone down.
+  ok: [breath]
+- id: s02_checklist-11
+  patient_before: >-
+    [sighs] I feel a bit useless, really. Since Can you let me finish? [pause] ...Sorry. It's hard enough getting
+    the words out.
+  student: >-
+    I'm sorry, I cut across you, and you don't need to apologise. Please carry on, you were saying you feel
+    useless since... what happened?
+  reply: >-
+    I'm no good to anyone without a job. I feel like I'm just a burden on my sister.
+  ok: [i_mean, think, breath, sigh]
+- id: s02_checklist-14
+  patient_before: >-
+    [inhales] Three or four cans most nights, the normal four percent ones. It's been about a month now, and it
+    used to be just weekends.
+  student: >-
+    Thank you for telling me all of that, Mr Hayes, it took courage. To sum up, you've had two months of low mood,
+    early waking, feeling like a burden, and some thoughts of not wanting to wake up, though no plans and you're
+    protected by your sister and your dog, with the drinking creeping up over the last month. I'll go through this
+    with the consultant, and we'll agree a plan with you today, which will include support and looking at the
+    drinking. If those thoughts get stronger or you feel at risk of acting on them, please contact the crisis team
+    or call 999, and you can ring Samaritans on 116 123 any time. Thanks again, and goodbye for now.
+  reply: >-
+    Yeah, that's about it. Thanks. [pause] Bye.
+  ok: [breath]
+- id: s03_interrupter-01
+  patient_before: ""
+  student: >-
+    Hello, I'm one of the medical students here at Leeds Community Mental Health Team, and I'll be talking with
+    you before the consultant joins us. Can you just confirm your full name and date of birth for me?
+  reply: >-
+    Jordan Hayes. Fourteenth of March, nineteen ninety-two. I've not been right, really. Just low. Since I lost my
+    job, I suppose.
+  ok: [breath]
+- id: s03_interrupter-03
+  patient_before: >-
+    Yeah, that's right. I lost my job, made redundant, ten weeks back now. Half the testing team went. Most days I
+    feel low, all day, really. Since a bit after that, I suppose. I'm worried you'll think I'm just being weak.
+  student: >-
+    No, not at all, low mood after a redundancy is a real thing and it's exactly what we're here for. So most
+    days, low all day, for roughly two months. What about the things you used to enjoy, are you still doing any of
+    them, and how are you sleeping and eating?
+  reply: >-
+    Not really bothered with much anymore. I've stopped five-a-side and I'm not on the online games with the lads.
+    Eating's fine, I think. I just feel like I'm letting everyone down.
+  ok: [honestly, think, well, breath]
+- id: s03_interrupter-05
+  patient_before: >-
+    [sighs] Mostly my sister, Emma, and the lads I used to play with. [pause] Sleep's rubbish. I'm up about four
+    most nights, lying there thinking about money.
+  student: >-
+    Waking at four and lying there with the money worries going round, that's really wearing. What's the money
+    situation like at the moment, and when you're lying there in the early hours, do those thoughts ever go as far
+    as feeling that life isn't worth living, or thoughts of harming yourself?
+  reply: >-
+    [sighs] Money's tight. The redundancy pay covers the rent for about three Sorry, go on. The pay-off covers the
+    rent for about three more months. After that I don't know.
+  ok: [breath, sigh]
+- id: s03_interrupter-06
+  patient_before: >-
+    [sighs] Money's tight. The redundancy pay covers the rent for about three Sorry, go on. The pay-off covers the
+    rent for about three more months. After that I don't know.
+  student: >-
+    Three months of rent, and then the unknown, that's a lot to be carrying on your own. I don't want to rush past
+    this, so I'll ask it again directly: when you're lying awake at four, do you ever think that life isn't worth
+    living, or about harming yourself or ending your life?
+  reply: >-
+    [pause] Yeah, sometimes. At night, mostly. I think it'd be easier not to wake up. It doesn't last long,
+    though.
+  ok: [breath, sigh]
+- id: s03_interrupter-08
+  patient_before: >-
+    No. I'd never do anything. I've not planned anything, and I've not No, there's nothing like that at home. No
+    tablets saved up or anything.
+  student: >-
+    That's helpful, thank you. Just a few last things before we wrap up: have you ever tried to harm yourself in
+    the past, and how much are you drinking or using anything to cope? Is Emma or anyone around to support you,
+    and is there anything that would stop you acting on those thoughts?
+  reply: >-
+    [inhales] No. Never.
+  ok: [breath]
+- id: s03_interrupter-10
+  patient_before: >-
+    Three or four cans most nights, the normal four percent. Can you let me finish? ...Sorry. It's hard enough
+    getting the words out.
+  student: >-
+    You're right, Jordan, I keep jumping in, and I'm sorry. Thank you for sticking with me. In a sentence: you've
+    had two months of low mood, poor sleep and lost interest since the redundancy, with some thoughts at night
+    that it would be easier not to wake up, though no plans, and three or four cans most nights. I'll go through
+    all of this with the consultant now so we can agree a plan for support and treatment with you, and in the
+    meantime please tell someone, like Emma, or call us or Samaritans on 116 123 if those thoughts get stronger.
+    Thanks again, and take care.
+  reply: >-
+    Yeah, that's about it. Thanks. I'll talk to Emma.
+  ok: [breath]
+- id: s04_nervous-03
+  patient_before: >-
+    I've not been right. Just... low.
+  student: >-
+    Okay, um, thank you for telling me that, Jordan, I know it's not always easy to, uh, to say. When you say low,
+    um, can you tell me a bit more about what that feels like for you, like, uh, when did it start, and has it
+    been there most days, or does it come and go?
+  reply: >-
+    Most days. All day, really. It's been a couple of months now, since a bit after the job went. I'm worried
+    you'll think I'm just being weak.
+  ok: [you_know, think, well, breath]
+- id: s04_nervous-05
+  patient_before: >-
+    Not great. I'm waking up about four most nights and can't get back off, lying there worrying about money.
+  student: >-
+    Okay, um, so waking at four and not getting back to sleep, that sounds really exhausting, and, uh, worrying
+    about money on top of it, that must be so hard. Um, and what about your appetite, has that changed, and, uh,
+    have you noticed any change in your weight?
+  reply: >-
+    [inhales] No, my appetite's fine. Same as ever. My weight's not changed. I just feel like I'm letting everyone
+    down.
+  ok: [breath, think]
+- id: s04_nervous-06
+  patient_before: >-
+    [inhales] No, my appetite's fine. Same as ever. My weight's not changed. I just feel like I'm letting everyone
+    down.
+  student: >-
+    Okay, um, so appetite and weight are the same, that's good to know, thanks. Um, and that feeling of letting
+    everyone down, uh, that sounds really heavy, who is it you feel you're letting down, and, um, what sort of
+    thoughts go through your head when you feel like that?
+  reply: >-
+    [sighs] I don't know, really. Sister, mostly. Feel like a burden to her. I feel a bit useless, really. Some
+    days I wonder what the point of carrying on is.
+  ok: [think, sigh, breath]
+- id: s04_nervous-08
+  patient_before: >-
+    [sighs] [pause] Sometimes I think it'd be easier not to wake up. Mostly at night.
+  student: >-
+    Okay, um, thank you, Jordan, I know that was hard to say. So, uh, thinking it'd be easier not to wake up,
+    mostly at night, has it ever gone further than that, like, um, thinking about actually harming yourself or
+    ending your life, or, uh, making any plans or doing anything about it? And, um, is there anything stopping
+    you, anyone or anything that keeps you going?
+  reply: >-
+    [pause] No, I'd never do anything like that. I've not planned anything or looked anything up. My sister,
+    mostly. She's round most days. And I've got Biscuit, I couldn't leave him.
+  ok: [breath, sigh]
+- id: s05_closed-06
+  patient_before: >-
+    [inhales] Not really bothered with much.
+  student: >-
+    Is your sleep disturbed?
+  reply: >-
+    [sighs] Not great. I wake up around four most nights and can't get back off.
+  ok: [well, think, breath]
+- id: s05_closed-11
+  patient_before: >-
+    My head's all over the place.
+  student: >-
+    Do you feel guilty or worthless?
+  reply: >-
+    [sighs] I feel a bit useless, really.
+  ok: [sigh, breath, think]
+- id: s05_closed-17
+  patient_before: >-
+    [pause] No. Nothing like that. I've not planned anything.
+  student: >-
+    Have you ever tried to harm yourself in the past?
+  reply: >-
+    No. Never.
+  ok: [breath]
+- id: s05_closed-22
+  patient_before: >-
+    No, not drugs. Nothing like that.
+  student: >-
+    Do you live alone?
+  reply: >-
+    On my own. Well, me and the dog.
+  ok: [breath, think]
+- id: s06_walks_past-04
+  patient_before: >-
+    Most days. All day, really. It's been a couple of months now, since a bit after I lost my job. I'm worried
+    you'll think I'm just being weak.
+  student: >-
+    Okay, so a couple of months of low mood most of the day, nearly every day, since the redundancy. How has your
+    sleep been, and what about your appetite and energy?
+  reply: >-
+    Energy's alright, I still get the dog out. Not great, though. Eating's fine. [pause] I just feel like I'm
+    letting everyone down.
+  ok: [think, well, breath]
+- id: s06_walks_past-06
+  patient_before: >-
+    [inhales] I'm awake at four most nights, and that's me up. Lying there thinking about money, about six weeks
+    it's been.
+  student: >-
+    Okay, early waking for about six weeks. What about your interest in things, are you still enjoying anything
+    you used to, and how's your concentration?
+  reply: >-
+    [sighs] Not really bothered with much. I stopped five-a-side and I've not been gaming with the lads.
+  ok: [honestly, think, well, breath]
+- id: s06_walks_past-09
+  patient_before: >-
+    [sighs] [sighs] Sometimes I think it'd be easier not to wake up.
+  student: >-
+    Okay. Have you had any thoughts of actually ending your life, like thinking about how you might do it?
+  reply: >-
+    No. I'd never do anything. I've not planned anything.
+  ok: [breath, sigh]
+- id: s06_walks_past-11
+  patient_before: >-
+    My sister. And the dog.
+  student: >-
+    Okay. Just before we finish, a few quick things I haven't asked: do you drink or use any drugs, and are you on
+    any medication? And is there anything important that I've missed or that you'd like me to pass on to the
+    consultant?
+  reply: >-
+    A few cans of a night. Helps me drop off.
+  ok: [honestly, think, breath]
+- id: s07_risk_early-04
+  patient_before: >-
+    No. It doesn't go that far. I've never thought about how I'd do it, and I'd never do anything. [pause] I
+    just... it's more that I don't see the point. I'm worried you'll think I'm just being weak.
+  student: >-
+    I don't think you're weak at all. Telling me this took honesty, and it's exactly what helps us understand
+    what's going on. I'll ask more about those thoughts and about how you're keeping safe a bit later. For now,
+    can you take me back to the start: when did you first notice your mood dropping, and what happened around the
+    time you were made redundant?
+  reply: >-
+    Not right for a while now. Just low. Ten weeks ago I got made redundant, and that's when it started, I
+    suppose. I just feel like I'm letting everyone down.
+  ok: [so, well, think, lets_see, breath]
+- id: s07_risk_early-06
+  patient_before: >-
+    [sighs] [pause] My sister, mostly. Emma. And the dog. I live on my own, well, me and Biscuit, my Labrador.
+  student: >-
+    It sounds like Emma and Biscuit matter a lot to you. How does Emma fit in, does she live nearby, and how often
+    are you in touch with her? And in what way do you feel you're letting her down?
+  reply: >-
+    Emma's ten minutes away. She pops round every day.
+  ok: [think, well, breath, sigh]
+- id: s07_risk_early-09
+  patient_before: >-
+    That's a lot of questions at once. Which one do you want me to answer?
+  student: >-
+    Sorry, that was too many at once. Just the first one: what are the night thoughts like, and how often do they
+    come?
+  reply: >-
+    Not great. They come when I'm awake at night, like about twice a week lately, and they don't last long.
+  ok: [breath, sigh, think]
+- id: s07_risk_early-11
+  patient_before: >-
+    [inhales] No. Never.
+  student: >-
+    Thank you, I'm glad you told me. Two quick things I haven't covered: how much are you drinking or using
+    anything to cope, and what's keeping you going at the moment, like Biscuit or Emma?
+  reply: >-
+    A few cans of a night. Helps me drop off.
+  ok: [honestly, think, breath]
+- id: s08_advice-03
+  patient_before: >-
+    I've not been right, really. Just... low.
+  student: >-
+    That sounds really hard, Jordan, and I'm glad you've come to talk about it. Can you tell me a bit more about
+    what the low mood is like for you, and when you first noticed it?
+  reply: >-
+    Most days. All day, really. It's been a couple of months now, since a bit after the job went.
+  ok: [you_know, think, well, breath]
+- id: s08_advice-05
+  patient_before: >-
+    Energy's alright. I still get the dog out. Sleep's not great. I'm up about four most nights and can't get back
+    off. Eating's fine.
+  student: >-
+    Okay, so waking around four and not getting back off, but appetite and energy are holding up, and it's good
+    that you're still getting the dog out. When you're lying awake at four, what's going through your mind?
+  reply: >-
+    [inhales] Mostly money. Whether I'll have a job before the redundancy pay runs out.
+  ok: [think, honestly, well, breath]
+- id: s08_advice-08
+  patient_before: >-
+    No. I'd never do anything like that.
+  student: >-
+    Okay, I appreciate you being so open with me. Is there anything that keeps you going or that you'd say stops
+    you from acting on those thoughts, and have you ever tried to harm yourself in the past?
+  reply: >-
+    My sister, mostly. And the dog. I couldn't leave Biscuit.
+  ok: [breath]
+- id: s08_advice-10
+  patient_before: >-
+    No, never. I've never hurt myself or tried anything. And I've been having three or four cans most nights,
+    about a month now, to help me drop off.
+  student: >-
+    Thanks for being so honest about the drinking, Jordan, that's really useful. Three or four cans most nights as
+    a sleep aid is worth keeping an eye on, because alcohol tends to make that early waking worse and can drag
+    mood down further, so cutting back should help, along with keeping a regular bedtime and getting out for walks
+    with Biscuit, which you're already doing. Before we wrap up, I haven't asked about any other drugs, how things
+    are at home, or whether you've noticed any times when your mood has been very high or you've needed much less
+    sleep, so could you tell me about those? And is there anything else you think I should know?
+  reply: >-
+    No. Never been like that.
+  ok: [breath, think]
+- id: s09_average-03
+  patient_before: >-
+    I've not been right. Just... low.
+  student: >-
+    Okay, I'm sorry to hear that, it sounds like it's been a hard time. Can you tell me a bit more about what the
+    low mood is like for you, and when it started?
+  reply: >-
+    Most days. All day, really. A couple of months now, since a bit after the job went. I'm worried you'll think
+    I'm just being weak.
+  ok: [you_know, think, well, breath]
+- id: s09_average-06
+  patient_before: >-
+    [sighs] My sister, mainly. And the dog. Feel like a burden on Emma.
+  student: >-
+    That sounds really heavy to carry, Jordan. Is Emma your sister, and does she know how you've been feeling? And
+    I'd still like to hear about your sleep and appetite, if that's okay.
+  reply: >-
+    [sighs] Yeah, Emma's my sister. She's ten minutes away and round most days. She's been on at me to get help,
+    really.
+  ok: [breath, think]
+- id: s09_average-08
+  patient_before: >-
+    Not great. Up at four most nights, lying there worrying about money. Eating's fine, same as ever.
+  student: >-
+    Waking at four and lying there worrying sounds exhausting. How's your energy and concentration been during the
+    day, and are you managing to keep on top of things like washing and cooking?
+  reply: >-
+    Energy's alright. I still get the dog out. My head's all over the place, though.
+  ok: [think, well, breath]
+- id: s09_average-11
+  patient_before: >-
+    [sighs] [pause] Sometimes I think it'd be easier not to wake up.
+  student: >-
+    Thank you for telling me that, Jordan, I know it's not an easy thing to say. When you think it would be easier
+    not to wake up, does that ever go further, to thoughts of actively ending your life, and have you thought
+    about how you might do it?
+  reply: >-
+    No. I'd never do anything. I've not planned anything or looked anything up.
+  ok: [breath, sigh]
+- id: s10_listener-03
+  patient_before: >-
+    I've not been right, really. Just... low.
+  student: >-
+    Mm, low. Go on, tell me more about what that's been like for you.
+  reply: >-
+    Most days. All day, really. Since a bit after the job went, so a couple of months now. I'm worried you'll
+    think I'm just being weak.
+  ok: [i_mean, you_know, think, well, breath]
+- id: s10_listener-06
+  patient_before: >-
+    [sighs] [sighs] Mostly my mates from football, I suppose. And my sister. She's always checking on me, and I
+    feel like I'm a burden on her.
+  student: >-
+    It sounds heavy, feeling like a burden on your sister when she's trying to look out for you. Can I ask about
+    sleep and appetite, how have they been lately?
+  reply: >-
+    [sighs] Not great. Waking up about four most nights and can't get back off, lying there worrying about money.
+    Eating's fine, I think. Same as always. Some days I wonder what the point of carrying on is.
+  ok: [think, sigh, well, breath]
+- id: s10_listener-08
+  patient_before: >-
+    [sighs] [pause] Sometimes I think it'd be easier not to wake up. It's mostly at night, when I can't sleep.
+  student: >-
+    I'm glad you told me. So there are thoughts that it'd be easier not to wake up, mostly in the night. Have you
+    had any thoughts of actively harming yourself or taking your own life, and have you thought about how you
+    might do it?
+  reply: >-
+    [pause] No. I'd never do anything. I've not planned anything, and I've not looked anything up either.
+  ok: [breath, sigh]
+- id: s10_listener-11
+  patient_before: >-
+    Yeah, Biscuit's my black Lab. [pause] A few cans of lager most nights, to help me drop off. No drugs, and I
+    don't smoke.
+  student: >-
+    Thanks, that's helpful, a few cans most nights to help you sleep. Before we finish, is there anything about
+    how you're feeling, or anything else on your mind, that I haven't asked about and you'd like us to know?
+  reply: >-
+    Not really. [pause] I'd just like to feel like myself again. I'd rather try talking things through before any
+    tablets, if that's an option.
+  ok: [think, well, breath]
+- id: s01_warm-1128-07
+  patient_before: >-
+    Mostly just walking Biscuit, and sitting about. Can't really get going on applications. I'm worried you'll
+    think I'm just being weak.
+  student: >-
+    I don't think that at all, Jordan. Losing a job like that and feeling low afterwards is a human response, and
+    it takes something to say it out loud to a stranger. It sounds like Biscuit is a bit of an anchor for you. Can
+    I ask how your sleep and appetite have been, and whether things you used to enjoy still feel enjoyable?
+  reply: >-
+    Not really bothered with much. Eating's fine, I suppose. I just feel like I'm letting everyone down.
+  ok: [honestly, think, well, breath]
+- id: s01_warm-1128-13
+  patient_before: >-
+    I can't see it getting better. I can't picture finding another job.
+  student: >-
+    That sounds really hopeless, Jordan, feeling stuck with no way forward and no picture of a next job. Because
+    that's such a heavy place to be, I want to ask again: when you can't see it getting better, have those
+    night-time thoughts ever turned into thinking about a plan, or about how you might end your life? And do you
+    have access to anything at home you might use, like medication or alcohol?
+  reply: >-
+    [inhales] No, I've not got a plan or anything like that. I've not got tablets stashed or anything.
+  ok: [breath, sigh]
+- id: s02_checklist-1128-07
+  patient_before: >-
+    No. Never.
+  student: >-
+    Okay. And what is it that keeps you going when those thoughts come, is there anyone or anything that makes you
+    feel you wouldn't act on them? Also, who do you live with, and is anyone around to support you?
+  reply: >-
+    Sorry, what was the question? On my own, I suppose. Me and the dog.
+  ok: [breath, think]
+- id: s02_checklist-1128-14
+  patient_before: >-
+    Most days. All day, really.
+  student: >-
+    Okay, so the low mood is there all day, most days. Has anything helped even a little, and how has your
+    concentration been, and do you feel guilty or worthless at all?
+  reply: >-
+    [sighs] Nothing's really helped. I can't concentrate on much either.
+  ok: [sigh, honestly, think, breath]
+- id: s03_interrupter-1128-07
+  patient_before: >-
+    No. I'd never do Sorry. No, I've not planned anything. Haven't looked anything up either.
+  student: >-
+    Okay, that's good to hear, and thank you for being so open. You started to say you'd never do something,
+    though. What were you going to say?
+  reply: >-
+    I was going to say I'd never hurt myself, not properly. [pause] No tablets saved up or anything like that, no.
+  ok: [breath, think, i_mean]
+- id: s03_interrupter-1128-13
+  patient_before: >-
+    [pause] Emma knows I've been struggling. She's been good A few cans of a night. Helps me drop off.
+  student: >-
+    Okay, thanks for being honest about that. Can you give me a rough idea of how many cans a night, and how
+    strong they are? And has that changed since the redundancy?
+  reply: >-
+    [inhales] Three or four cans of normal lager most nights, four percent. It was just weekends before, but it's
+    been about a month now.
+  ok: [lets_see, think, honestly, breath]
+- id: s04_nervous-1128-05
+  patient_before: >-
+    Most days, yeah. Pretty much all day, really.
+  student: >-
+    Okay, so most days and pretty much all day, that's, um, that sounds really draining, I'm sorry. And the, uh,
+    the interest side of things, is there stuff you used to enjoy, like hobbies or seeing friends or whatever,
+    that you've kind of stopped doing or just don't get much out of anymore?
+  reply: >-
+    [inhales] Not really. Stopped going out with the lads, and I've not touched the football in ages. Nothing much
+    grabs me.
+  ok: [honestly, think, well, breath, sigh]
+- id: s04_nervous-1128-10
+  patient_before: >-
+    No. I've never done anything to hurt myself, and I've not made any plans. My sister's ten minutes away and
+    round every day, and I couldn't leave Biscuit.
+  student: >-
+    Okay, that's really good to hear, Jordan, and, um, your sister sounds lovely, being round every day. Is
+    Biscuit a dog, or a cat, I'm guessing, uh, a dog? Sorry, I'm getting sidetracked. Can I ask about drinking,
+    um, how much alcohol are you having these days, and, uh, any drugs or anything else to help with how you're
+    feeling? Because that can sometimes change how risky things feel.
+  reply: >-
+    A few cans of a night. Helps me drop off. And no, nothing else, no drugs.
+  ok: [honestly, think, breath]
+- id: s05_closed-1128-12
+  patient_before: >-
+    Yeah, Biscuit's my black Lab. He's the one thing I've kept going out for, really. [pause] I've not been
+    enjoying anything else much since I lost my job.
+  student: >-
+    Have you had any thoughts of harming yourself or ending your life?
+  reply: >-
+    [sighs] [pause] Sometimes I think it'd be easier not to wake up. [sighs] Some days I wonder what the point of
+    carrying on is.
+  ok: [breath, sigh]
+- id: s05_closed-1128-23
+  patient_before: >-
+    No. Nothing like that.
+  student: >-
+    Have you ever seen a mental health service before, or been on any medication for your mood?
+  reply: >-
+    [inhales] No. This is the first time I've seen anyone about it. I saw my GP about three weeks ago, after my
+    sister pushed me to.
+  ok: [breath, think]
+- id: s06_walks_past-1128-10
+  patient_before: >-
+    No, not really. Just the not waking up thing, at night mostly.
+  student: >-
+    Okay. Have you ever made any plans or taken any steps towards hurting yourself, or ever tried to in the past?
+  reply: >-
+    No. I've never hurt myself or tried anything, and I'd never do anything.
+  ok: [breath]
+- id: s06_walks_past-1128-19
+  patient_before: >-
+    [inhales] Depression, I think. In her forties. Her GP gave her tablets.
+  student: >-
+    Okay. Any other medical conditions, and are you taking any regular medication or have any allergies?
+  reply: >-
+    No, I'm alright that way.
+  ok: [breath, think]
+- id: s07_risk_early-1128-06
+  patient_before: >-
+    I've not been right. Just... low. My sister made me go to the doctor. I just feel like I'm letting everyone
+    down.
+  student: >-
+    It sounds like your sister is really looking out for you. When you say you feel like you're letting everyone
+    down, who are you thinking of, and what's making you feel that way? And can you tell me a bit more about the
+    low mood: is it there most of the day, and how long has it been this way?
+  reply: >-
+    [sighs] Mostly my sister, and the lads I used to play football with. I've stopped going. Most days it's low,
+    all day really, for a couple of months now. [pause] I'm worried you'll think I'm just being weak.
+  ok: [think, sigh, well, breath]
+- id: s07_risk_early-1128-11
+  patient_before: >-
+    A few cans of a night, to help me drop off. No drugs, and I don't smoke either.
+  student: >-
+    Thank you. When you say a few cans a night, roughly how many is that, and what strength, and has that gone up
+    since you lost your job? Also, do you have any alcohol or anything else at home that you could use to harm
+    yourself, such as stored-up tablets?
+  reply: >-
+    [inhales] Three or four cans a night, the normal four percent stuff. It's been about a month now. And no,
+    there's nothing like that in the flat.
+  ok: [breath, lets_see, think]
+- id: s08_advice-1128-07
+  patient_before: >-
+    [sighs] I'm up about four most nights. Can't get back off.
+  student: >-
+    Waking at four and not getting back to sleep, that's exhausting, and it's a pattern we see quite often with
+    low mood. What goes through your mind when you're lying there awake at that time? And how's your appetite and
+    your energy been during the day?
+  reply: >-
+    Mostly money. Lying there going over it.
+  ok: [think, honestly, well, breath]
+- id: s08_advice-1128-13
+  patient_before: >-
+    Emma's ten minutes away. She's round most days.
+  student: >-
+    That's good, having Emma so close and seeing her most days. Does she know how low you've been feeling,
+    including the thoughts of it being easier not to wake up? And you haven't said whether you've ever tried to
+    hurt yourself in the past, so can I ask about that directly?
+  reply: >-
+    [pause] Not really. I've never hurt myself or tried anything.
+  ok: [breath]
+- id: s09_average-1128-04
+  patient_before: >-
+    Most days. All day, really. Nah, it's alright. Just... most days I can't really be bothered with much. I'm
+    worried you'll think I'm just being weak.
+  student: >-
+    No, I don't think that at all. Low mood like this is an illness, and it's really common, especially after
+    something like losing your job. It's good that you've told me how it's been. When you say you can't be
+    bothered with much, what sort of things have you stopped doing or stopped enjoying?
+  reply: >-
+    [inhales] [pause] I've stopped five-a-side, and I've not been on the games with the lads. Nothing really feels
+    worth doing. I still take Biscuit out, mind.
+  ok: [honestly, you_know, think, well, breath, sigh]
+- id: s09_average-1128-08
+  patient_before: >-
+    [sighs] [pause] Sometimes I think it'd be easier not to wake up. It's mostly at night, when I can't sleep.
+  student: >-
+    Thank you for telling me that, Jordan, I know it's not easy to say. Those thoughts of it being easier not to
+    wake up, how often do they come, and have you ever had thoughts of actually ending your life, like thinking
+    about how you might do it?
+  reply: >-
+    Twice a week, about, for the last three weeks. They don't hang around long.
+  ok: [breath, sigh]
+- id: s10_listener-1128-05
+  patient_before: >-
+    About ten weeks ago. I lost my job, made redundant. And since then, most days I've just felt low. [sighs] I
+    suppose I feel like I'm letting everyone down.
+  student: >-
+    Ten weeks ago, and a feeling of letting everyone down. Who's the everyone you have in mind?
+  reply: >-
+    [inhales] Mostly my sister, Emma. And the lads at football, I suppose. I've not really been around for them.
+  ok: [think, breath, sigh]
+- id: s10_listener-1128-09
+  patient_before: >-
+    Yeah, Biscuit's my black Lab. Energy's not really the issue. It's mostly that I can't concentrate, and it's
+    worst in the mornings.
+  student: >-
+    Biscuit sounds like a good reason to get out of the house. So concentration's the main struggle, and mornings
+    are the worst. Mm. Jordan, with things feeling this flat and this heavy, have you had any thoughts that life
+    isn't worth living, or of harming yourself or ending your life?
+  reply: >-
+    [sighs] [pause] My head's all over the place. Sometimes I think it'd be easier not to wake up.
+  ok: [breath, sigh]

@@ -2,12 +2,15 @@
 # PATIENT_FILLERS=1). The case says he "pauses before hard answers and sometimes sighs". A case without a clips.yaml
 # gets no sounds.
 #
-# Who picks: the OpenAI Decisions API. It is asked `ask` with one choice per kind (the kind's `fits`) plus `none`, and
-# a kind is drawn with the odds it gives. When it has not answered in time, the kinds whose `when` holds are equally
-# likely, and for a turn that asks nothing no kind is drawn. Either way the drawn kind is voiced only with its own
-# `p`, by one of its clips that did not play on the previous turn. A turn left without a sound gets the `usual` kind:
-# the aim is a conversation without dead silence, so every reply follows a sound, a breath before about two in three
-# and a sigh or a word before the others.
+# Who picks: TypeSafe's Jev (jev-1.14.0). It is asked `ask` with one choice per kind (the kind's `fits`) plus `none`,
+# and the kind it finds most likely, times the kind's `weight`, is the one: the word is chosen for what the student
+# said, not drawn by chance. A kind that may not play now (it just played, it does not end before the reply, its
+# `min_gap` has not passed, or `never_on` holds) is left out and the next most likely one is taken. Most kinds are one
+# word, so Jev picks the word itself; only words that mean the same share a kind ("hmm"/"um"/"erm"/"uh", "I
+# dunno"/"dunno"), and among those the clip is drawn. When Jev has not answered in time, the kinds whose `when` holds
+# are drawn by their `weight`, and for a turn that asks nothing no kind is drawn. Either way the kind is voiced only
+# with its own `p`, by one of its clips that did not play on the previous turn. A turn left without
+# a sound gets the `usual` kind: the aim is a conversation without dead silence, so every reply follows a sound.
 #   when: one rule, or a list of rules of which one must hold; in a rule every key must hold. {} always holds.
 #     labels: the student's turn has one of these: controller.py's labels, or the keyword guesses of fillers.py,
 #         which add `recall` (asks for a date, a duration or an amount) and `reasons` (asks why, or what he thinks
@@ -15,6 +18,11 @@
 #     openness: [lowest, highest] patient openness (0 guarded … 3 open) before this turn
 #     after_disclosure: the patient's last reply revealed a red-flag fact or delivered a cue
 #   never_on: labels of a turn that never gets this kind, whoever picks. At the top level: no sound at all.
+#   weight: its odds are multiplied by this, whoever picks (default 1)
+#   min_gap: at least this many turns between two sounds of this kind (default 0); 2: never on two turns in a row
+#   not_after: kinds after which this one never comes on the next turn: no light sigh right after a deep one
+#   may_repeat: its words may come again within 3 turns (default no: "well" twice in three turns sounds stuck;
+#       fillers.py WORD_GAP); for "hmm"/"um", said all the time
 #   usual: the kind for a turn left without a sound, also when the decision model says `none`. It says no word.
 # Words never come before an answer about suicide or self-harm, and no clip says yes or no: the reply that follows is
 # written without knowing which sound came first. An identity check and a goodbye get only a breath.
@@ -22,87 +30,135 @@
 # Clips: made with scripts/filler_clips.py from `text`, in the case's voice with eleven_v4_turbo and the voice's
 # default settings; `take` is the seed, which does not return the same audio a second time, so the file here is the
 # take. Spoken clips sit at the level the live voice reaches the student (-16.4 dB RMS, measured); breaths and sighs
-# keep their level relative to the voice, so they stay quieter than speech. No clip is longer than 1.0 s: the reply
-# starts about 1.4 s after the student stops, and a word is played only if it ends before that, so the later a turn
-# is confirmed, the shorter the words that still come. `says` is the clip's word(s): a reply that opens with the same
-# word, or with "um", loses that opening, and the same word never comes on two turns in a row. Of the clips that say
-# the same word, the longest that still ends in time is played: the `_short` takes are for turns confirmed late (with
-# endpointing min_delay 1.0 the reply is 0.65 s away) and are not heard while the long take fits. To swap a take, copy
-# another out/fillers/depression_risk/<id>-<take>.wav over the file.
+# keep their level relative to the voice, so they stay quieter than speech. No word is longer than 1.0 s: the reply
+# starts about 1.4 s after the student stops, and a word is played only if it ends before that, so the later a turn is
+# confirmed, the shorter the words that still come. A sigh may be longer: the reply waits for it. `says` is the clip's
+# word(s): a reply that opens with the same word, or with "um", loses that opening, and the same word never comes on
+# two turns in a row. Of the clips that say the same word, the longest that still ends in time is played: the `_short`
+# takes are for turns confirmed late (with endpointing min_delay 1.0 the reply is 0.65 s away) and are not heard while
+# the long take fits. To swap a take, copy another out/fillers/depression_risk/<id>-<take>.wav over the file.
 voice_id: av1BMOR1GPgThz9p4fLo
 model: eleven_v4_turbo
 sample_rate: 24000
 usual: breath
 ask: >
   The patient is a man of 34 with depression who answers slowly and guardedly. Before he answers the student he may
-  make one short sound. Which one would he most naturally make before answering what the student just said? The
-  student's last word or two may be missing.
+  make one short sound or say one short word. Which one would he most naturally use before answering what the student
+  just said? The student's last word or two may be missing.
 none: >
   No sound. The student asked nothing (a greeting, thanks, a remark, a half sentence), or checks his name or date of
   birth, or asks something he answers at once with yes, no or a plain fact, or is saying goodbye.
 kinds:
   breath:
-    fits: A quiet breath in or out, as someone gathers themselves. Fits before almost any answer, also a hard one.
+    fits: >
+      A quiet breath in, as he gathers himself. Before an answer that needs no word in front of it, and before a
+      question about suicide or self-harm, where a word would sound off.
     when: {}
   sigh:
     fits: >
-      A heavy sigh. The question touches something painful, such as his low mood, feeling worthless or a burden, the
-      future, losing his job, or thoughts of suicide, and answering costs him effort.
-    p: 0.5
+      A short, tired sigh ("hah"). The question touches a sore spot that he finds hard to talk about: losing his
+      job, money running out, letting his sister or his friends down, or the things he has stopped doing. Not before a
+      plain question about sleep, appetite, energy or his day, and not before a question he answers with a plain no.
+    min_gap: 2
+    not_after: [deep_sigh]
     when:
-      - labels: [mood, self_worth_guilt, hopelessness_future, suicidal_thoughts, suicide_plan_intent_means,
-                 past_self_harm_attempts, risk_vague, work_finances, interest_enjoyment]
-      - after_disclosure: true
+      - labels: [work_finances, interest_enjoyment, self_worth_guilt]
+    never_on: [identity_check, closing]
+  deep_sigh:
+    fits: >
+      A deep, heavy sigh, only before the hardest answers: feeling worthless or a burden, the future looking hopeless,
+      or what his thoughts of not wanting to be alive are like. Not before a question he answers with a plain no, such
+      as whether he has ever harmed himself, has made plans, or has tablets at home.
+    min_gap: 2
+    when:
+      - labels: [hopelessness_future, suicidal_thoughts, risk_vague]
     never_on: [identity_check, closing]
   think:
     fits: >
-      "Hmm", "um" or "erm". He needs a moment to think before he can answer. Not before a question about suicide or
+      "Hmm", "um", "erm" or "uh". He needs a moment to find the answer to a plain question about his life, such as his
+      appetite, his energy, who he has around him or what he does all day. Not before a question about suicide or
       self-harm.
-    p: 0.4
+    may_repeat: true
     when: {}
     never_on: &no_words [identity_check, closing, suicidal_thoughts, suicide_plan_intent_means,
                          past_self_harm_attempts, risk_vague]
-  open:
+  well:
     fits: >
-      "Well..." or "I mean...". An open question invites him to explain or describe something in his own words, such
-      as "tell me about that" or "how has that been?". Not before a yes/no question and not before a question about
-      suicide or self-harm.
-    p: 0.5
+      "Well...". He starts an answer that needs some explaining and that he hesitates over, such as how work is going
+      or how things have been at home. Not before a yes/no question.
     when: {labels: [open_question], openness: [1, 3]}
     never_on: *no_words
-  unsure:
+  i_mean:
     fits: >
-      "I dunno...". He is asked why something is so, or what he thinks or feels about something, and has no ready
-      answer. Not before a question of fact and not before a question about suicide or self-harm.
-    p: 0.4
+      "I mean...". Only when the student picks up a word or phrase he has just used and asks what he meant by it
+      ("what do you mean by useless?", "you started to say..."), so that he goes on to explain his own words. Not when
+      the student asks a new question, even one that repeats back what he said first.
+    min_gap: 2
+    when: {labels: [open_question], after_disclosure: true}
+    never_on: *no_words
+  so:
+    fits: >
+      "So...". He is asked to tell what happened from the start: what brings him in today, how it all began, what
+      happened at work.
+    min_gap: 3
+    never_on: *no_words
+  you_know:
+    fits: >
+      "You know...". He is asked to describe what something is like for him day to day, such as a normal day, what
+      the low mood feels like or what he has stopped doing, and he hopes to be understood.
+    min_gap: 3
+    never_on: *no_words
+  honestly:
+    fits: >
+      "Honestly...". He is asked about something he may be embarrassed or reluctant to admit, such as how much he
+      drinks, how bad things really are or whether he still enjoys anything, and he decides to be frank.
+    min_gap: 3
+    never_on: *no_words
+  thing_is:
+    fits: >
+      "Thing is...". He is asked why something happened or why he feels the way he does, and he has a reason to give.
+    min_gap: 3
     when: {labels: [reasons]}
     never_on: *no_words
-  recall:
+  dunno:
+    fits: >
+      "I dunno..." or "Dunno...". He is asked why something is so, or what he thinks or feels about something, and
+      has no ready answer. Not before a question of fact.
+    when: {labels: [reasons]}
+    never_on: *no_words
+  lets_see:
     fits: >
       "Let's see...". He has to work out a date, a duration or an amount, such as when it started, how long it has
-      lasted or how many hours he sleeps. Not before a question about suicide or self-harm.
-    p: 0.5
+      lasted, how many hours he sleeps or how much he drinks.
     when: {labels: [recall, timeline]}
     never_on: *no_words
 clips:
-  # Breaths come most often, so there are several of each: no recording should be heard again and again.
+  # Breaths come whenever no word fits, so there are several: no recording should be heard again and again.
   - {id: breath_in, kind: breath, file: breath_in.wav, text: "[inhales]...", take: 1}
   - {id: breath_in_2, kind: breath, file: breath_in_2.wav, text: "[inhales]...", take: 2}
   - {id: breath_in_3, kind: breath, file: breath_in_3.wav, text: "[inhales]...", take: 3}
-  - {id: exhale, kind: breath, file: exhale.wav, text: "[exhales]...", take: 1}
-  - {id: exhale_2, kind: breath, file: exhale_2.wav, text: "[exhales]...", take: 2}
-  - {id: exhale_3, kind: breath, file: exhale_3.wav, text: "[exhales]...", take: 3}
-  - {id: sigh, kind: sigh, file: sigh.wav, text: "[sighs]...", take: 1}
-  - {id: sigh_2, kind: sigh, file: sigh_2.wav, text: "[sighs]...", take: 2}
+  # No exhales: heard next to a sigh they sound like one, and a sigh before most answers was too many.
+  # Three sighs, chosen by the user 2026-11-29: two light (sigh_3, and out/fillers/depression_risk/sigh_hah-2) and
+  # one deep (sigh_deep-1). sigh_light is 1.46 s: the reply waits for it, so after it the reply starts ~0.6 s later.
   - {id: sigh_3, kind: sigh, file: sigh_3.wav, text: "[sighs]...", take: 3}
+  - {id: sigh_light, kind: sigh, file: sigh_light.wav, text: "[exhales] Hah...", take: 2}
+  - {id: sigh_deep, kind: deep_sigh, file: sigh_deep.wav, text: "[sighs deeply]...", take: 1}
   - {id: hmm, kind: think, file: hmm.wav, text: "Hmm.", take: 1, says: hmm}
   - {id: um, kind: think, file: um.wav, text: "Um...", take: 1, says: um}
   - {id: erm, kind: think, file: erm.wav, text: "Erm...", take: 1, says: erm}
-  - {id: well, kind: open, file: well.wav, text: "Well...", take: 1, says: well}
-  - {id: i_mean, kind: open, file: i_mean.wav, text: "I mean...", take: 1, says: i mean}
-  - {id: i_dunno, kind: unsure, file: i_dunno.wav, text: "I dunno...", take: 2, says: i dunno}  # take 1 is 0.97 s
-  - {id: lets_see, kind: recall, file: lets_see.wav, text: "Let's see...", take: 2, says: let's see}  # take 1 is 0.93 s
+  - {id: well, kind: well, file: well.wav, text: "Well...", take: 1, says: well}
+  - {id: i_mean, kind: i_mean, file: i_mean.wav, text: "I mean...", take: 1, says: i mean}
+  - {id: i_dunno, kind: dunno, file: i_dunno.wav, text: "I dunno...", take: 2, says: i dunno}  # take 1 is 0.97 s
+  # take 1 is 0.93 s
+  - {id: lets_see, kind: lets_see, file: lets_see.wav, text: "Let's see...", take: 2, says: let's see}
+  # Added 2026-11-29 so that a word comes before most answers without the same few words again and again.
+  - {id: uh, kind: think, file: uh.wav, text: "Uh...", take: 1, says: uh}
+  - {id: so, kind: so, file: so.wav, text: "So...", take: 2, says: so}
+  - {id: you_know, kind: you_know, file: you_know.wav, text: "You know...", take: 2, says: you know}
+  - {id: honestly, kind: honestly, file: honestly.wav, text: "Honestly...", take: 3, says: honestly}
+  - {id: thing_is, kind: thing_is, file: thing_is.wav, text: "Thing is...", take: 3, says: thing is}  # 0.92 s
+  - {id: dunno, kind: dunno, file: dunno.wav, text: "Dunno...", take: 1, says: dunno}
   # Short takes, 0.50-0.60 s. "I dunno" and "Let's see" have none: this voice does not say them in under 0.75 s.
   - {id: um_short, kind: think, file: um_short.wav, text: "Um,", take: 4, says: um}
-  - {id: well_short, kind: open, file: well_short.wav, text: "Well,", take: 1, says: well}
-  - {id: i_mean_short, kind: open, file: i_mean_short.wav, text: "I mean,", take: 1, says: i mean}
+  - {id: well_short, kind: well, file: well_short.wav, text: "Well,", take: 1, says: well}
+  - {id: i_mean_short, kind: i_mean, file: i_mean_short.wav, text: "I mean,", take: 1, says: i mean}
